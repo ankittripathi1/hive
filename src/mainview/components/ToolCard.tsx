@@ -21,7 +21,12 @@ function shortPath(path: string): string {
 
 // One line about what the tool call does, shown next to the tool name.
 function summarize(name: string, input: unknown): string {
-  if (name === "Bash") return strField(input, "command") ?? "";
+  // "shell" and "apply_patch" are Codex's names for running commands and editing files.
+  if (name === "Bash" || name === "shell") return strField(input, "command") ?? "";
+  if (name === "apply_patch") {
+    const changes = (input as { changes?: { path: string }[] })?.changes ?? [];
+    return changes.map((c) => shortPath(c.path)).join(", ") || "Edit files";
+  }
   if (name === "Read" || name === "Write" || name === "Edit" || name === "MultiEdit") {
     const path = strField(input, "file_path");
     return path ? shortPath(path) : "";
@@ -36,7 +41,8 @@ function summarize(name: string, input: unknown): string {
 
 // A small icon per tool kind, so the transcript is easy to scan.
 function toolIcon(name: string) {
-  if (name === "Bash") return Terminal;
+  if (name === "Bash" || name === "shell") return Terminal;
+  if (name === "apply_patch") return FileText;
   if (name === "Read" || name === "Write" || name === "Edit" || name === "MultiEdit") return FileText;
   if (name === "Glob" || name === "Grep") return Search;
   if (name === "WebFetch" || name === "WebSearch") return Globe;

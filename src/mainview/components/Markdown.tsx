@@ -1,6 +1,7 @@
 import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { rpc } from "../rpc";
 
 // Class names for each markdown element. Dark theme, compact like a chat app.
 const components: Components = {
@@ -20,8 +21,17 @@ const components: Components = {
     }
     return <code className="rounded bg-muted px-1 py-0.5 font-mono text-[0.9em]">{children}</code>;
   },
+  // Links open in the user's browser. Following them inside the app window
+  // would replace Hive's own page.
   a: ({ children, href }) => (
-    <a href={href} className="text-sky-400 underline underline-offset-2">
+    <a
+      href={href}
+      className="text-sky-400 underline underline-offset-2"
+      onClick={(e) => {
+        e.preventDefault();
+        if (href) rpc.request.openExternal({ url: href });
+      }}
+    >
       {children}
     </a>
   ),

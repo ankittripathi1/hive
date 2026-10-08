@@ -17,6 +17,7 @@ export type HiveRPC = {
       sendMessage: { params: { beeId: string; text: string }; response: void };
       setModel: { params: { beeId: string; model: string }; response: void };
       interrupt: { params: { beeId: string }; response: void };
+      openExternal: { params: { url: string }; response: void }; // opens a link in the default browser
       answerPermission: { params: { beeId: string; requestId: string; answer: PermissionAnswer }; response: void };
     };
     messages: {};
