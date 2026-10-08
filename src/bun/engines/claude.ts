@@ -10,7 +10,8 @@ import {
   type SDKMessage,
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
-import type { ModelInfo, Usage } from "../../shared/bee";
+import type { ImageRef, ModelInfo, Usage } from "../../shared/bee";
+import { readImageBase64 } from "../attachments";
 import type { Engine, EngineEvent, Runtime, SessionExtras, StartOptions } from "./types";
 
 // The user's own `claude`, so Hive runs the same version and login as their
@@ -81,9 +82,15 @@ function start(opts: StartOptions): Runtime {
     }
   })();
 
+  // Images are read from disk before sending. The chain keeps messages in
+  // the order the user sent them, even when one has bigger images to read.
+  let sending = Promise.resolve();
+
   return {
-    send(text) {
-      input.push(text);
+    send(text, images = []) {
+      sending = sending
+        .then(async () => input.push(await messageContent(text, images)))
+        .catch((err) => console.error("Could not send to Claude:", err));
     },
     setModel(model) {
       q.setModel(model).catch((err) =>
@@ -305,16 +312,33 @@ function toUsage(u: {
   };
 }
 
+// A user message for Claude: the images as base64 blocks, then the text.
+// Plain text when there are no images.
+async function messageContent(text: string, images: ImageRef[]): Promise<SDKUserMessage["message"]["content"]> {
+  if (images.length === 0) return text;
+  const blocks = await Promise.all(
+    images.map(async (img) => ({
+      type: "image" as const,
+      source: {
+        type: "base64" as const,
+        media_type: img.mediaType as "image/png" | "image/jpeg" | "image/gif" | "image/webp",
+        data: await readImageBase64(img.path),
+      },
+    })),
+  );
+  return text.trim() ? [...blocks, { type: "text" as const, text }] : blocks;
+}
+
 // The SDK reads user turns from an async iterable. This one lets Hive push a
 // message whenever the user sends one, and waits while it's empty.
 class InputQueue implements AsyncIterable<SDKUserMessage> {
   private items: SDKUserMessage[] = [];
   private wake: (() => void) | null = null;
 
-  push(text: string) {
+  push(content: SDKUserMessage["message"]["content"]) {
     this.items.push({
       type: "user",
-      message: { role: "user", content: text },
+      message: { role: "user", content },
       parent_tool_use_id: null,
     });
     this.wake?.();

@@ -2,6 +2,7 @@ import {
   emptyUsage,
   type Bee,
   type Block,
+  type ImageRef,
   type PermissionAnswer,
   type PermissionRequest,
   type PlanLimits,
@@ -138,15 +139,16 @@ export class BeeManager {
   // shows differently and is marked "[Hive]" for the model.
   // The first user message also becomes the title, so the sidebar shows what
   // each bee is for.
-  send(beeId: string, text: string, kind: "user" | "report" = "user") {
+  send(beeId: string, text: string, kind: "user" | "report" = "user", images: ImageRef[] = []) {
     const bee = this.get(beeId);
-    const title = bee.title === NEW_TITLE && kind === "user" ? titleFrom(text) : bee.title;
+    const title = bee.title === NEW_TITLE && kind === "user" ? titleFrom(text || "Image") : bee.title;
     // After a provider switch, the first message also carries the handoff brief.
     const message = kind === "report" ? `[Hive] ${text}` : text;
     const withBrief = bee.handoffBrief ? `${bee.handoffBrief}\n\n---\n\n${message}` : message;
     // A message to an archived bee brings it back to the list.
-    this.save({ ...bee, title, busy: true, archived: false, handoffBrief: undefined, blocks: [...bee.blocks, { kind, text }] });
-    this.runtimeFor(beeId).send(withBrief);
+    const block: Block = kind === "user" && images.length ? { kind, text, images } : { kind, text };
+    this.save({ ...bee, title, busy: true, archived: false, handoffBrief: undefined, blocks: [...bee.blocks, block] });
+    this.runtimeFor(beeId).send(withBrief, images);
   }
 
   // Changes the model and adds a "Switched to ..." note. A live session

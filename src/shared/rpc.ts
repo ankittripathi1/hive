@@ -1,6 +1,7 @@
 import type { RPCSchema } from "electrobun/view";
 import type {
   Bee,
+  ImageUpload,
   PermissionAnswer,
   PlanLimits,
   Project,
@@ -37,7 +38,8 @@ export type HiveRPC = {
       mergeBee: { params: { beeId: string }; response: string }; // returns what happened, in a sentence
       archiveBee: { params: { beeId: string }; response: void };
       deleteBee: { params: { beeId: string }; response: void };
-      sendMessage: { params: { beeId: string; text: string }; response: void };
+      sendMessage: { params: { beeId: string; text: string; images?: ImageUpload[] }; response: void };
+      readImage: { params: { path: string }; response: string }; // a saved attachment, as a data URL
       setModel: { params: { beeId: string; model: string }; response: void };
       switchProvider: { params: { beeId: string; provider: ProviderId; model: string }; response: void };
       interrupt: { params: { beeId: string }; response: void };

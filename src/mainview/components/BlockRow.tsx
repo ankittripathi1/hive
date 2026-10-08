@@ -1,4 +1,6 @@
-import type { Block } from "../../shared/bee";
+import { useEffect, useState } from "react";
+import type { Block, ImageRef } from "../../shared/bee";
+import { rpc } from "../rpc";
 import { Markdown } from "./Markdown";
 import { ToolCard } from "./ToolCard";
 
@@ -7,7 +9,16 @@ export function BlockRow({ block: b }: { block: Block }) {
   switch (b.kind) {
     case "user":
       return (
-        <div className="ml-auto w-fit max-w-[80%] whitespace-pre-wrap rounded-lg bg-muted px-3 py-2">{b.text}</div>
+        <div className="ml-auto w-fit max-w-[80%] space-y-2 rounded-lg bg-muted px-3 py-2">
+          {b.images && b.images.length > 0 && (
+            <div className="flex flex-wrap justify-end gap-2">
+              {b.images.map((img) => (
+                <Attachment key={img.path} image={img} />
+              ))}
+            </div>
+          )}
+          {b.text && <div className="whitespace-pre-wrap">{b.text}</div>}
+        </div>
       );
     case "text":
       return <Markdown>{b.text}</Markdown>;
@@ -25,4 +36,21 @@ export function BlockRow({ block: b }: { block: Block }) {
         </div>
       );
   }
+}
+
+// Saved images, loaded once per app run. Transcripts redraw often, and
+// reading the same file from Bun each time would be wasteful.
+const imageCache = new Map<string, Promise<string>>();
+
+// An image the user attached to a message, loaded from ~/.hive/attachments.
+function Attachment({ image }: { image: ImageRef }) {
+  const [src, setSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!imageCache.has(image.path)) imageCache.set(image.path, rpc.request.readImage({ path: image.path }));
+    imageCache.get(image.path)!.then(setSrc, () => setSrc(null));
+  }, [image.path]);
+
+  if (!src) return <div className="size-24 rounded-md bg-background/40" />;
+  return <img src={src} alt={image.name} className="max-h-48 max-w-64 rounded-md object-contain" />;
 }

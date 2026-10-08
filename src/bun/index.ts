@@ -2,6 +2,7 @@ import { BrowserView, BrowserWindow, Updater, Utils } from "electrobun/main";
 import type { HiveRPC, NotesKind } from "../shared/rpc";
 import { claudeEngine } from "./engines/claude";
 import { codexEngine } from "./engines/codex";
+import { readImageDataUrl, saveImage } from "./attachments";
 import { BeeManager } from "./beeManager";
 import { BeeStore } from "./beeStore";
 import { changeSettings, DB_PATH, loadConfig } from "./home";
@@ -95,7 +96,13 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       mergeBee: ({ beeId }) => bees.merge(beeId),
       archiveBee: ({ beeId }) => bees.archive(beeId),
       deleteBee: ({ beeId }) => bees.delete(beeId),
-      sendMessage: ({ beeId, text }) => bees.send(beeId, text),
+      // Pasted images are saved first, so the transcript and the engines
+      // work with files instead of large base64 strings.
+      sendMessage: async ({ beeId, text, images = [] }) => {
+        const saved = await Promise.all(images.map(saveImage));
+        bees.send(beeId, text, "user", saved);
+      },
+      readImage: ({ path }) => readImageDataUrl(path),
       setModel: ({ beeId, model }) => bees.setModel(beeId, model),
       switchProvider: ({ beeId, provider, model }) => bees.switchProvider(beeId, provider, model),
       interrupt: ({ beeId }) => bees.interrupt(beeId),

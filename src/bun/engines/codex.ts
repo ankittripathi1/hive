@@ -1,4 +1,4 @@
-import type { ModelInfo, Usage } from "../../shared/bee";
+import type { ImageRef, ModelInfo, Usage } from "../../shared/bee";
 import type { Engine, EngineEvent, Runtime, StartOptions } from "./types";
 
 type RpcId = number | string;
@@ -125,7 +125,7 @@ function start(opts: StartOptions): Runtime {
   let closed = false;
   let fiveHour = 0;
   let sevenDay = 0;
-  const input: string[] = [];
+  const input: { text: string; images: ImageRef[] }[] = [];
   const items = new Map<string, Item>();
   const approvals = new Map<RpcId, AbortController>();
   const server = new AppServer(opts.cwd, onMessage, onExit);
@@ -251,8 +251,12 @@ function start(opts: StartOptions): Runtime {
     pumping = true;
     try {
       while (input.length && !closed) {
-        const text = input.shift()!;
-        const content = [{ type: "text", text, text_elements: [] }];
+        const next = input.shift()!;
+        // Codex reads images straight from their saved files.
+        const content = [
+          ...next.images.map((img) => ({ type: "localImage", path: img.path })),
+          ...(next.text.trim() ? [{ type: "text", text: next.text, text_elements: [] }] : []),
+        ];
         if (turnId) {
           const active = turnId;
           try {
@@ -260,7 +264,7 @@ function start(opts: StartOptions): Runtime {
           } catch (err) {
             // If the turn finished during steering, this input belongs to the next turn.
             if (turnId === active) throw err;
-            input.unshift(text);
+            input.unshift(next);
           }
         } else {
           baseline = total;
@@ -307,9 +311,9 @@ function start(opts: StartOptions): Runtime {
 
   return {
     // Sends immediately once the thread exists, or steers its active turn.
-    send(text) {
+    send(text, images = []) {
       if (closed) return;
-      input.push(text);
+      input.push({ text, images });
       void pump().catch(fail);
     },
     // Saves the selected model for the next turn/start request.

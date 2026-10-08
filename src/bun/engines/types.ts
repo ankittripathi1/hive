@@ -1,5 +1,13 @@
 import type { z } from "zod";
-import type { ModelInfo, PermissionAnswer, PermissionRequest, PlanLimits, ProviderId, Usage } from "../../shared/bee";
+import type {
+  ImageRef,
+  ModelInfo,
+  PermissionAnswer,
+  PermissionRequest,
+  PlanLimits,
+  ProviderId,
+  Usage,
+} from "../../shared/bee";
 
 // What a running CLI tells Hive. BeeManager turns these into Bee updates.
 export type EngineEvent =
@@ -44,7 +52,7 @@ export type HiveTool = {
 // One live session for a bee. It can end or crash; the bee record stays,
 // and BeeManager starts a new runtime with resumeId on the next message.
 export interface Runtime {
-  send(text: string): void;
+  send(text: string, images?: ImageRef[]): void; // images are saved files, sent before the text
   setModel(model: string): void; // applies from the next turn
   interrupt(): void; // stop the turn, keep the session
   close(): void; // kill the process

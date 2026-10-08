@@ -3,7 +3,7 @@ import { Archive, Crown, GitBranch, GitMerge, PanelRight, Trash2 } from "lucide-
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { emptyUsage, type Bee, type ProviderId, type ProviderInfo } from "../../shared/bee";
+import { emptyUsage, type Bee, type ImageUpload, type ProviderId, type ProviderInfo } from "../../shared/bee";
 import { beeStatus, compactNumber } from "../lib/format";
 import { rpc } from "../rpc";
 import { Composer } from "./Composer";
@@ -34,14 +34,14 @@ export function ChatPane({ bee, cwd, providers, canWorktree, onCreated, codeOpen
   const models = providers.find((p) => p.id === currentProvider)?.models ?? [];
   const isQueen = bee?.role === "queen";
 
-  async function submit(text: string) {
+  async function submit(text: string, images: ImageUpload[]) {
     if (bee) {
-      await rpc.request.sendMessage({ beeId: bee.id, text });
+      await rpc.request.sendMessage({ beeId: bee.id, text, images });
       return;
     }
     const created = await rpc.request.createBee({ cwd, provider, model, worktree });
     onCreated(created);
-    await rpc.request.sendMessage({ beeId: created.id, text });
+    await rpc.request.sendMessage({ beeId: created.id, text, images });
   }
 
   // A new provider has its own models, so pick its first one. For a running

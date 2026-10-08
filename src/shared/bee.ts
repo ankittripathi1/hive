@@ -36,7 +36,7 @@ export type ProviderInfo = {
 };
 
 export type Block =
-  | { kind: "user"; text: string }
+  | { kind: "user"; text: string; images?: ImageRef[] }
   | { kind: "text"; text: string }
   | {
       kind: "tool";
@@ -48,6 +48,13 @@ export type Block =
     }
   | { kind: "note"; text: string } // Hive notes, like "Switched to opus" or "Switched from Claude Code to Codex"
   | { kind: "report"; text: string }; // Hive telling the Queen about one of its bees
+
+// An image attached to a user message. The file lives in ~/.hive/attachments.
+export type ImageRef = { path: string; mediaType: string; name: string };
+
+// An image the UI sends with a message, before Hive saves it. `data` is the
+// file as base64, without a "data:" prefix.
+export type ImageUpload = { name: string; mediaType: string; data: string };
 
 // A bee is a record Hive owns. The live session behind it can end and be resumed.
 export type Bee = {
