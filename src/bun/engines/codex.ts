@@ -1,5 +1,6 @@
+import { z } from "zod";
 import type { Access, ImageRef, ModelInfo, Usage } from "../../shared/bee";
-import type { Engine, EngineEvent, Runtime, StartOptions } from "./types";
+import type { Engine, EngineEvent, HiveTool, Runtime, StartOptions } from "./types";
 
 type RpcId = number | string;
 type RpcMessage = {
@@ -124,6 +125,8 @@ function start(opts: StartOptions): Runtime {
   let model = opts.model;
   let effort = opts.effort;
   let access = opts.access;
+  const tools = opts.extras?.tools ?? [];
+  const extraDirs = opts.extras?.extraDirs ?? [];
   let threadId: string | null = opts.resumeId ?? null;
   let turnId: string | null = null;
   let completedTurnId: string | null = null;
@@ -165,7 +168,7 @@ function start(opts: StartOptions): Runtime {
   // Routes server notifications and approval requests into Hive events.
   function onMessage(msg: RpcMessage) {
     if (msg.id !== undefined) {
-      void approve(msg).catch(fail);
+      void (msg.method === "item/tool/call" ? runTool(msg) : approve(msg)).catch(fail);
       return;
     }
     if (msg.method === "account/rateLimits/updated") {
@@ -218,6 +221,23 @@ function start(opts: StartOptions): Runtime {
         break;
       }
     }
+  }
+
+  // Runs one of Hive's tools for Codex and sends back its text. An error
+  // goes back as a failed call, so Codex can read it and try again.
+  async function runTool(msg: RpcMessage) {
+    const { tool, arguments: args } = msg.params as { tool: string; arguments: unknown };
+    const found = tools.find((t) => t.name === tool);
+    let text: string;
+    let success = true;
+    try {
+      if (!found) throw new Error(`No Hive tool named ${tool}`);
+      text = await found.run(z.object(found.input).parse(args ?? {}));
+    } catch (err) {
+      text = `Error: ${(err as Error).message}`;
+      success = false;
+    }
+    if (!closed) server.write({ id: msg.id, result: { contentItems: [{ type: "inputText", text }], success } });
   }
 
   // Asks Hive for command or file approval and replies using Codex's decision names.
@@ -283,7 +303,7 @@ function start(opts: StartOptions): Runtime {
             // null leaves the effort as it was. The UI always picks a real
             // level for Codex, since its models report their default.
             effort: effort ?? null,
-            ...accessPolicy(access),
+            ...accessPolicy(access, extraDirs),
           });
           // Notifications may complete a short turn before this reply is read.
           if (turn.status === "inProgress" && completedTurnId !== turn.id) {
@@ -317,6 +337,12 @@ function start(opts: StartOptions): Runtime {
       cwd: opts.cwd, model, approvalPolicy: accessPolicy(access).approvalPolicy,
       sandbox: access === "all" ? "danger-full-access" : "workspace-write",
       approvalsReviewer: accessPolicy(access).approvalsReviewer,
+      // Extras like the Queen's. Codex keeps the tools with the thread, so
+      // thread/resume doesn't take them again.
+      ...(opts.resumeId ? {} : {
+        developerInstructions: opts.extras?.instructions,
+        dynamicTools: tools.map(toolSpec),
+      }),
     });
     if (closed) return;
     threadId = response.thread.id;
@@ -359,7 +385,8 @@ function start(opts: StartOptions): Runtime {
 // the project and ask only when it needs more. "auto" is "edits", but Codex's
 // own reviewer answers those asks, and only risky ones reach the user.
 // "all" never asks and has no sandbox.
-function accessPolicy(access: Access) {
+// `extraDirs` are folders Codex may write to besides the project, like the Queen's notes.
+function accessPolicy(access: Access, extraDirs: string[] = []) {
   if (access === "all") {
     return { approvalPolicy: "never", approvalsReviewer: "user", sandboxPolicy: { type: "dangerFullAccess" } };
   }
@@ -368,11 +395,21 @@ function accessPolicy(access: Access) {
     approvalsReviewer: access === "auto" ? "auto_review" : "user",
     sandboxPolicy: {
       type: "workspaceWrite",
-      writableRoots: [],
+      writableRoots: extraDirs,
       networkAccess: false,
       excludeTmpdirEnvVar: false,
       excludeSlashTmp: false,
     },
+  };
+}
+
+// A Hive tool as a Codex dynamic tool, with its zod input as JSON Schema.
+function toolSpec(tool: HiveTool) {
+  return {
+    type: "function",
+    name: tool.name,
+    description: tool.description,
+    inputSchema: z.toJSONSchema(z.object(tool.input)),
   };
 }
 
@@ -413,18 +450,33 @@ function itemEvents(item: Item, completed: boolean): EngineEvent[] {
 
   const isCommand = item.type === "commandExecution";
   if (!completed) {
-    const name = isCommand ? "shell" : item.type === "fileChange" ? "apply_patch" : (item.tool ?? item.type);
+    // Dynamic tools are Hive's own, so they get the same name the Claude side uses.
+    const name = isCommand
+      ? "shell"
+      : item.type === "fileChange"
+        ? "apply_patch"
+        : item.type === "dynamicToolCall"
+          ? `mcp__hive__${item.tool}`
+          : (item.tool ?? item.type);
     const input = isCommand ? { command: item.command, cwd: item.cwd } : (item.arguments ?? item.changes ?? item);
     return [{ type: "tool_call", id: item.id, name, input }];
   }
 
   const output = isCommand
     ? (item.aggregatedOutput ?? "")
-    : (item.result ?? item.error ?? item.contentItems ?? item.changes ?? item);
+    : item.type === "dynamicToolCall"
+      ? toolText(item.contentItems)
+      : (item.result ?? item.error ?? item.contentItems ?? item.changes ?? item);
   const failedExit = item.exitCode != null && item.exitCode !== 0;
   const isError =
     item.status === "failed" || item.status === "declined" || item.success === false || item.error != null || failedExit;
   return [{ type: "tool_result", id: item.id, output: typeof output === "string" ? output : JSON.stringify(output), isError }];
+}
+
+// The text parts of a dynamic tool's result, joined.
+function toolText(contentItems: unknown): string {
+  const parts = Array.isArray(contentItems) ? (contentItems as { text?: string }[]) : [];
+  return parts.map((p) => p.text ?? "").join("\n");
 }
 
 // Owns newline-delimited JSON-RPC over one app-server process's stdio.
@@ -454,7 +506,11 @@ class AppServer {
 
   // Sends the required initialize request followed by initialized notification.
   async initialize() {
-    await this.request("initialize", { clientInfo: { name: "hive", title: "Hive", version: "1.0.0" } });
+    // experimentalApi turns on dynamic tools, which the Queen's tools use.
+    await this.request("initialize", {
+      clientInfo: { name: "hive", title: "Hive", version: "1.0.0" },
+      capabilities: { experimentalApi: true },
+    });
     this.write({ method: "initialized" });
   }
 

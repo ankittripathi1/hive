@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync, symlinkSync } from "node:fs";
 import { basename, join } from "node:path";
 import { z } from "zod";
 import type { Bee, Block, PermissionAnswer, PermissionRequest, Project } from "../shared/bee";
@@ -9,8 +9,10 @@ import { HIVE_DIR, type Config } from "./home";
 import { addProject } from "./projects";
 
 // The Queen's own instructions file. Hive creates it once and never changes
-// it again, so the user can add their own rules for the Queen there.
+// it again, so the user can add their own rules for the Queen there. Codex
+// reads AGENTS.md instead, so that name links to the same file.
 const QUEEN_NOTES = join(HIVE_DIR, "CLAUDE.md");
+const QUEEN_NOTES_CODEX = join(HIVE_DIR, "AGENTS.md");
 
 // Tools that only read. The Queen may use them anywhere without asking,
 // so it can look at every project. Anything else still asks the user.
@@ -35,6 +37,7 @@ export class Queen {
     if (!existsSync(QUEEN_NOTES)) {
       Bun.write(QUEEN_NOTES, "# Notes for the Queen\n\nAdd your own instructions for the Queen here.\n");
     }
+    if (!existsSync(QUEEN_NOTES_CODEX)) symlinkSync("CLAUDE.md", QUEEN_NOTES_CODEX);
   }
 
   // Returns the Queen's bee, creating it the first time.

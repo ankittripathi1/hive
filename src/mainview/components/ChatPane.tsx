@@ -131,14 +131,12 @@ export function ChatPane({
         onSubmit={submit}
         onStop={() => bee && rpc.request.interrupt({ beeId: bee.id })}
       >
-        {!isQueen && (
-          <Picker
-            value={currentProvider}
-            onChange={(v) => changeProvider(v as ProviderId)}
-            disabled={bee?.busy}
-            options={providers.map((p) => ({ value: p.id, label: p.name }))}
-          />
-        )}
+        <Picker
+          value={currentProvider}
+          onChange={(v) => changeProvider(v as ProviderId)}
+          disabled={bee?.busy}
+          options={providers.map((p) => ({ value: p.id, label: p.name }))}
+        />
         <Picker
           value={bee?.model ?? model}
           onChange={changeModel}
