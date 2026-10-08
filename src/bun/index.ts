@@ -82,6 +82,7 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       mergeBee: ({ beeId }) => bees.merge(beeId),
       sendMessage: ({ beeId, text }) => bees.send(beeId, text),
       setModel: ({ beeId, model }) => bees.setModel(beeId, model),
+      switchProvider: ({ beeId, provider, model }) => bees.switchProvider(beeId, provider, model),
       interrupt: ({ beeId }) => bees.interrupt(beeId),
       openExternal: ({ url }) => {
         Utils.openExternal(url);

@@ -10,6 +10,7 @@ import { applyEvent } from "./applyEvent";
 import type { BeeStore } from "./beeStore";
 import type { Engine, EngineEvent, Runtime, SessionExtras } from "./engines/types";
 import { createWorktree, mergeWorktree, removeWorktree } from "./git";
+import { handoffBrief } from "./handoff";
 
 type Hooks = {
   onBee: (bee: Bee) => void; // a bee changed
@@ -113,8 +114,11 @@ export class BeeManager {
   send(beeId: string, text: string, kind: "user" | "report" = "user") {
     const bee = this.get(beeId);
     const title = bee.title === NEW_TITLE && kind === "user" ? titleFrom(text) : bee.title;
-    this.save({ ...bee, title, busy: true, blocks: [...bee.blocks, { kind, text }] });
-    this.runtimeFor(beeId).send(kind === "report" ? `[Hive] ${text}` : text);
+    // After a provider switch, the first message also carries the handoff brief.
+    const message = kind === "report" ? `[Hive] ${text}` : text;
+    const withBrief = bee.handoffBrief ? `${bee.handoffBrief}\n\n---\n\n${message}` : message;
+    this.save({ ...bee, title, busy: true, handoffBrief: undefined, blocks: [...bee.blocks, { kind, text }] });
+    this.runtimeFor(beeId).send(withBrief);
   }
 
   // Changes the model and adds a "Switched to ..." note. A live session
@@ -132,6 +136,32 @@ export class BeeManager {
     this.waiting.get(requestId)?.(answer);
     this.waiting.delete(requestId);
     this.dropRequest(beeId, requestId);
+  }
+
+  // Moves a bee to another provider, like Claude to Codex. The old session
+  // closes, and the next message starts a new one on the new provider, with
+  // a short brief of the chat so far. The transcript, project and worktree
+  // stay the same, so in Hive it's still one conversation.
+  switchProvider(beeId: string, provider: ProviderId, model: string) {
+    const bee = this.get(beeId);
+    if (bee.provider === provider) return this.setModel(beeId, model);
+    if (bee.busy) throw new Error("The bee is still working. Switch when it stops.");
+
+    this.runtimes.get(beeId)?.close();
+    this.runtimes.delete(beeId);
+    const from = this.engines[bee.provider].name;
+    const to = this.engines[provider].name;
+    this.save({
+      ...bee,
+      provider,
+      model,
+      providerSessionId: undefined,
+      handoffBrief: handoffBrief(bee, from),
+      blocks: [
+        ...bee.blocks,
+        { kind: "note", text: `Switched from ${from} to ${to}. Your next message carries a short summary of this chat.` },
+      ],
+    });
   }
 
   // Merges a bee's branch into the branch it started from, in the project's

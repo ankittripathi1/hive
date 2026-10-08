@@ -38,7 +38,7 @@ export type Block =
       output?: string;
       isError?: boolean;
     }
-  | { kind: "note"; text: string } // "Switched to opus", later "Handoff from codex"
+  | { kind: "note"; text: string } // Hive notes, like "Switched to opus" or "Switched from Claude Code to Codex"
   | { kind: "report"; text: string }; // Hive telling the Queen about one of its bees
 
 // A bee is a record Hive owns. The live session behind it can end and be resumed.
@@ -57,6 +57,7 @@ export type Bee = {
   costUsd: number; // whole session
   permissionRequests: PermissionRequest[]; // tool calls waiting for the user's answer
   worktree?: Worktree; // set when the bee works on its own branch instead of in cwd
+  handoffBrief?: string; // after a provider switch: a summary sent with the next message
   archived: boolean; // done, like after its branch was merged; hidden from the sidebar
   createdAt: number; // ms since epoch
   updatedAt: number; // ms since epoch, changes on every update

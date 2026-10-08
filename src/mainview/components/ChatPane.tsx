@@ -44,11 +44,16 @@ export function ChatPane({ bee, cwd, providers, canWorktree, onCreated, codeOpen
     await rpc.request.sendMessage({ beeId: created.id, text });
   }
 
-  // A new provider has its own models, so pick its first one.
+  // A new provider has its own models, so pick its first one. For a running
+  // bee this is a handoff: Bun moves the chat to the other provider.
   function changeProvider(next: ProviderId) {
+    const first = providers.find((p) => p.id === next)?.models[0]?.id ?? "";
+    if (bee) {
+      rpc.request.switchProvider({ beeId: bee.id, provider: next, model: first });
+      return;
+    }
     setProvider(next);
-    const first = providers.find((p) => p.id === next)?.models[0];
-    if (first) setModel(first.id);
+    setModel(first);
   }
 
   function changeModel(next: string) {
@@ -81,10 +86,11 @@ export function ChatPane({ bee, cwd, providers, canWorktree, onCreated, codeOpen
         onSubmit={submit}
         onStop={() => bee && rpc.request.interrupt({ beeId: bee.id })}
       >
-        {!bee && (
+        {!isQueen && (
           <Picker
-            value={provider}
+            value={currentProvider}
             onChange={(v) => changeProvider(v as ProviderId)}
+            disabled={bee?.busy}
             options={providers.map((p) => ({ value: p.id, label: p.name }))}
           />
         )}

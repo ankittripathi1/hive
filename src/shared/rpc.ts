@@ -26,6 +26,7 @@ export type HiveRPC = {
       mergeBee: { params: { beeId: string }; response: string }; // returns what happened, in a sentence
       sendMessage: { params: { beeId: string; text: string }; response: void };
       setModel: { params: { beeId: string; model: string }; response: void };
+      switchProvider: { params: { beeId: string; provider: ProviderId; model: string }; response: void };
       interrupt: { params: { beeId: string }; response: void };
       openExternal: { params: { url: string }; response: void }; // opens a link in the default browser
       openInEditor: { params: { path: string }; response: void }; // a folder or file, in the user's editor
