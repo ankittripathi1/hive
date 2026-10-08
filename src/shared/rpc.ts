@@ -1,5 +1,13 @@
 import type { RPCSchema } from "electrobun/view";
-import type { Bee, PermissionAnswer, PlanLimits, Project, ProviderId, ProviderInfo } from "./bee";
+import type {
+  Bee,
+  PermissionAnswer,
+  PlanLimits,
+  Project,
+  ProviderId,
+  ProviderInfo,
+  TerminalSession,
+} from "./bee";
 import type { Config, SettingsChange } from "./config";
 import type { FileContent, FileDiff } from "./files";
 import type { NoteEntry } from "./notes";
@@ -21,6 +29,8 @@ export type HiveRPC = {
       removeProject: { params: { path: string }; response: Project[] };
       listBees: { params: {}; response: Bee[] };
       openQueen: { params: {}; response: Bee }; // creates the Queen the first time
+      listTerminalSessions: { params: { cwd: string }; response: TerminalSession[] }; // not already in Hive
+      openTerminalSession: { params: { cwd: string; sessionId: string; title: string }; response: Bee };
       listLimits: { params: {}; response: PlanLimits[] };
       createBee: { params: { cwd: string; provider: ProviderId; model: string; worktree: boolean }; response: Bee };
       mergeBee: { params: { beeId: string }; response: string }; // returns what happened, in a sentence

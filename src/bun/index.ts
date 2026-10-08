@@ -7,6 +7,7 @@ import { BeeStore } from "./beeStore";
 import { changeSettings, DB_PATH, loadConfig } from "./home";
 import { getDiff, listFiles, readFile } from "./files";
 import { createNote, listNotes, readNote, writeNote } from "./notes";
+import { listTerminalSessions, readTerminalSession } from "./terminalSessions";
 import { addProject, projectList, removeProject } from "./projects";
 import { Queen } from "./queen";
 
@@ -77,6 +78,13 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       removeProject: ({ path }) => removeProject(config, path),
       listBees: () => bees.list(),
       openQueen: () => queen.open(),
+      // Sessions from the terminal, minus the ones Hive itself runs or already opened.
+      listTerminalSessions: async ({ cwd }) => {
+        const known = new Set(bees.list().map((b) => b.providerSessionId));
+        return (await listTerminalSessions(cwd)).filter((s) => !known.has(s.sessionId));
+      },
+      openTerminalSession: async ({ cwd, sessionId, title }) =>
+        bees.importSession(cwd, sessionId, title, await readTerminalSession(cwd, sessionId), config.defaultModel),
       listLimits: () => bees.listLimits(),
       createBee: ({ cwd, provider, model, worktree }) => bees.create(cwd, provider, model, { worktree }),
       mergeBee: ({ beeId }) => bees.merge(beeId),

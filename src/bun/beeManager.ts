@@ -1,6 +1,7 @@
 import {
   emptyUsage,
   type Bee,
+  type Block,
   type PermissionAnswer,
   type PermissionRequest,
   type PlanLimits,
@@ -104,6 +105,17 @@ export class BeeManager {
     }
     this.save(bee);
     return bee;
+  }
+
+  // Turns a Claude Code session from disk into a bee, with its transcript.
+  // The session isn't started; the bee's next message resumes it.
+  importSession(cwd: string, sessionId: string, title: string, blocks: Block[], model: string): Bee {
+    const existing = this.list().find((b) => b.providerSessionId === sessionId);
+    if (existing) return existing;
+    const bee = this.create(cwd, "claude", model, { title });
+    const imported = { ...bee, providerSessionId: sessionId, blocks };
+    this.save(imported);
+    return imported;
   }
 
   // Adds a message to the transcript and sends it. Mid-turn this steers the

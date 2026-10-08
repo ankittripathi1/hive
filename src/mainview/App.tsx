@@ -10,7 +10,7 @@ import { useLimits } from "@/hooks/useLimits";
 import { useProjects } from "@/hooks/useProjects";
 import { useProviders } from "@/hooks/useProviders";
 import { useSettings } from "@/hooks/useSettings";
-import type { Bee, ProviderInfo } from "../shared/bee";
+import type { Bee, ProviderInfo, TerminalSession } from "../shared/bee";
 import { rpc } from "./rpc";
 import type { Selection, View } from "./view";
 
@@ -128,6 +128,18 @@ function ProjectView({
   defaultModel,
 }: ProjectViewProps) {
   const newest = workers.filter((b) => !b.archived).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+
+  // Terminal sessions in this project. Reloads when the project or its bees
+  // change, since opening one turns it into a bee.
+  const [terminal, setTerminal] = useState<TerminalSession[]>([]);
+  useEffect(() => {
+    rpc.request.listTerminalSessions({ cwd: path }).then(setTerminal, () => setTerminal([]));
+  }, [path, workers.length]);
+
+  async function openTerminal(session: TerminalSession) {
+    const bee = await rpc.request.openTerminalSession({ cwd: path, ...session });
+    onSelect({ kind: "bee", beeId: bee.id });
+  }
   const current: Selection = selection ?? (newest ? { kind: "bee", beeId: newest.id } : { kind: "new", cwd: path });
   const bee = current.kind === "bee" ? workers.find((b) => b.id === current.beeId) : undefined;
 
@@ -142,6 +154,8 @@ function ProjectView({
         onSelect={onSelect}
         onNew={() => onSelect({ kind: "new", cwd: path })}
         emptyText="No sessions yet."
+        terminal={terminal}
+        onOpenTerminal={openTerminal}
       />
       <ChatPane
         key={bee?.id ?? `new:${path}`}

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Archive, Crown, GitBranch, Plus } from "lucide-react";
+import { Archive, Crown, GitBranch, Plus, Terminal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { Bee, ProviderInfo } from "../../shared/bee";
+import type { Bee, ProviderInfo, TerminalSession } from "../../shared/bee";
 import { modelName, timeAgo } from "../lib/format";
 import type { Selection } from "../view";
 import { StatusDot } from "./StatusDot";
@@ -17,11 +17,14 @@ type Props = {
   onNew?: () => void; // shows a "New session" button when set
   emptyText: string;
   showProject?: boolean; // name each bee's project, for lists across projects
+  terminal?: TerminalSession[]; // Claude sessions run outside Hive in this project
+  onOpenTerminal?: (session: TerminalSession) => void;
 };
 
 // The middle column: a list of session cards, newest first. Used for one
 // project's sessions, and for the Queen's overview of all running bees.
-// Archived bees are hidden behind a toggle at the bottom.
+// Archived bees, and sessions the user ran with `claude` in a terminal, sit
+// behind toggles at the bottom.
 export function SessionList({
   title,
   subtitle,
@@ -32,9 +35,12 @@ export function SessionList({
   onNew,
   emptyText,
   showProject,
+  terminal = [],
+  onOpenTerminal,
 }: Props) {
   useNow(30_000); // keeps the "5m ago" labels fresh
   const [showArchived, setShowArchived] = useState(false);
+  const [showTerminal, setShowTerminal] = useState(false);
   const sorted = [...bees].sort((a, b) => b.updatedAt - a.updatedAt);
   const active = sorted.filter((b) => !b.archived);
   const archived = sorted.filter((b) => b.archived);
@@ -65,6 +71,29 @@ export function SessionList({
           />
         ))}
       </div>
+      {terminal.length > 0 && (
+        <div className="max-h-[40%] overflow-y-auto border-t">
+          <button
+            className="flex w-full items-center gap-2 px-4 py-2 text-xs text-muted-foreground hover:text-foreground"
+            onClick={() => setShowTerminal((s) => !s)}
+          >
+            <Terminal className="size-3.5" />
+            {showTerminal ? "Hide terminal sessions" : `From the terminal (${terminal.length})`}
+          </button>
+          {showTerminal &&
+            terminal.map((s) => (
+              <button
+                key={s.sessionId}
+                className="w-full space-y-0.5 px-4 py-1.5 text-left hover:bg-muted/60"
+                title="Open in Hive. Your next message continues this session."
+                onClick={() => onOpenTerminal?.(s)}
+              >
+                <div className="truncate text-sm">{s.title}</div>
+                <div className="text-xs text-muted-foreground">{timeAgo(s.updatedAt)} ago</div>
+              </button>
+            ))}
+        </div>
+      )}
       {archived.length > 0 && (
         <button
           className="flex items-center gap-2 border-t px-4 py-2 text-xs text-muted-foreground hover:text-foreground"

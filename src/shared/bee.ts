@@ -15,6 +15,14 @@ export const emptyUsage: Usage = {
   cacheWrite: 0,
 };
 
+// A Claude Code session found on disk for a project, like one the user ran
+// with `claude` in a terminal. Hive can open it as a bee and continue it.
+export type TerminalSession = {
+  sessionId: string;
+  title: string;
+  updatedAt: number; // ms since epoch
+};
+
 // A project folder in the sidebar. `git` is true when it's a git repo with
 // commits, so a bee can get its own worktree there.
 export type Project = { name: string; path: string; git: boolean };
