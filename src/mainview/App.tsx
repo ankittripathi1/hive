@@ -4,10 +4,12 @@ import { CodePane } from "@/components/CodePane";
 import { NavRail } from "@/components/NavRail";
 import { NotesPage } from "@/components/NotesPage";
 import { SessionList } from "@/components/SessionList";
+import { SettingsPage } from "@/components/SettingsPage";
 import { useBees } from "@/hooks/useBees";
 import { useLimits } from "@/hooks/useLimits";
 import { useProjects } from "@/hooks/useProjects";
 import { useProviders } from "@/hooks/useProviders";
+import { useSettings } from "@/hooks/useSettings";
 import type { Bee, ProviderInfo } from "../shared/bee";
 import { rpc } from "./rpc";
 import type { Selection, View } from "./view";
@@ -18,6 +20,7 @@ export default function App() {
   const providers = useProviders();
   const projects = useProjects();
   const limits = useLimits();
+  const { settings, save: saveSettings } = useSettings();
   const bees = Object.values(useBees());
   const queen = bees.find((b) => b.role === "queen");
 
@@ -85,15 +88,14 @@ export default function App() {
           onSelect={(s) => setOpenChat((prev) => ({ ...prev, [view.path]: s }))}
           codeOpen={codeOpen}
           onToggleCode={() => setCodeOpen((open) => !open)}
+          defaultModel={settings?.defaultModel ?? "sonnet"}
         />
       )}
 
       {(view.kind === "notes" || view.kind === "docs") && <NotesPage key={view.kind} kind={view.kind} />}
 
-      {view.kind === "settings" && (
-        <main className="electrobun-webkit-app-region-drag flex flex-1 items-center justify-center text-sm text-muted-foreground">
-          Coming next.
-        </main>
+      {view.kind === "settings" && settings && (
+        <SettingsPage settings={settings} providers={providers} onSave={saveSettings} />
       )}
     </div>
   );
@@ -108,12 +110,23 @@ type ProjectViewProps = {
   onSelect: (selection: Selection) => void;
   codeOpen: boolean;
   onToggleCode: () => void;
+  defaultModel: string; // for new sessions
 };
 
 // One project: its sessions in the middle column, the open chat, and the
 // code pane when it's open. With no session picked yet, it opens the newest
 // one, or a new session if none exist.
-function ProjectView({ path, workers, canWorktree, providers, selection, onSelect, codeOpen, onToggleCode }: ProjectViewProps) {
+function ProjectView({
+  path,
+  workers,
+  canWorktree,
+  providers,
+  selection,
+  onSelect,
+  codeOpen,
+  onToggleCode,
+  defaultModel,
+}: ProjectViewProps) {
   const newest = [...workers].sort((a, b) => b.updatedAt - a.updatedAt)[0];
   const current: Selection = selection ?? (newest ? { kind: "bee", beeId: newest.id } : { kind: "new", cwd: path });
   const bee = current.kind === "bee" ? workers.find((b) => b.id === current.beeId) : undefined;
@@ -139,6 +152,7 @@ function ProjectView({ path, workers, canWorktree, providers, selection, onSelec
         onCreated={(created) => onSelect({ kind: "bee", beeId: created.id })}
         codeOpen={codeOpen}
         onToggleCode={onToggleCode}
+        defaultModel={defaultModel}
       />
       {codeOpen && <CodePane key={bee?.id ?? path} cwd={path} bee={bee} />}
     </>

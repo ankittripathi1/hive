@@ -4,7 +4,7 @@ import { claudeEngine } from "./engines/claude";
 import { codexEngine } from "./engines/codex";
 import { BeeManager } from "./beeManager";
 import { BeeStore } from "./beeStore";
-import { DB_PATH, loadConfig } from "./home";
+import { changeSettings, DB_PATH, loadConfig } from "./home";
 import { getDiff, listFiles, readFile } from "./files";
 import { createNote, listNotes, readNote, writeNote } from "./notes";
 import { addProject, projectList, removeProject } from "./projects";
@@ -32,6 +32,17 @@ async function getMainViewUrl(): Promise<string> {
 
 const config = await loadConfig();
 
+// Opens the Mac folder picker and returns the chosen folder, or null.
+async function pickFolder(startIn: string): Promise<string | null> {
+  const [path] = await Utils.openFileDialog({
+    startingFolder: startIn,
+    canChooseFiles: false,
+    canChooseDirectory: true,
+    allowsMultipleSelection: false,
+  });
+  return path || null;
+}
+
 // The folder for notes or docs, from the settings.
 function notesRoot(kind: NotesKind): string {
   return kind === "notes" ? config.notesDir : config.docsDir;
@@ -54,15 +65,13 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
         return providers;
       },
       listProjects: () => projectList(config),
-      // Opens the Mac folder picker, starting in the projects folder.
-      // Cancelling it leaves the list as it was.
+      getSettings: () => config,
+      saveSettings: (change) => changeSettings(config, change),
+      pickFolder: ({ startIn }) => pickFolder(startIn),
+      // Opens the folder picker in the projects folder. Cancelling it leaves
+      // the list as it was.
       addProject: async () => {
-        const [path] = await Utils.openFileDialog({
-          startingFolder: config.projectsDir,
-          canChooseFiles: false,
-          canChooseDirectory: true,
-          allowsMultipleSelection: false,
-        });
+        const path = await pickFolder(config.projectsDir);
         return path ? addProject(config, path) : projectList(config);
       },
       removeProject: ({ path }) => removeProject(config, path),
@@ -112,7 +121,6 @@ const bees: BeeManager = new BeeManager(engines, new BeeStore(DB_PATH), {
 const queen: Queen = new Queen({
   bees,
   config,
-  defaultModel: "sonnet",
   defaultCodexModel: async () => (await codexEngine.listModels())[0]?.id ?? "",
   onProjects: (projects) => rpc.send.projectsUpdated(projects),
 });

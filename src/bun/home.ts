@@ -1,6 +1,9 @@
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { Config, SettingsChange } from "../shared/config";
+
+export type { Config };
 
 // Hive's home folder. It holds the settings, the database, and later the
 // Queen's files, worktrees, notes and docs.
@@ -8,21 +11,13 @@ export const HIVE_DIR = join(homedir(), ".hive");
 export const DB_PATH = join(HIVE_DIR, "hive.db");
 const CONFIG_PATH = join(HIVE_DIR, "config.json");
 
-// The settings in ~/.hive/config.json.
-export type Config = {
-  projectsDir: string; // where the Queen looks for projects and creates new ones
-  notesDir: string;
-  docsDir: string;
-  projects: string[]; // folders the user added to the sidebar, in the order added
-  editor: string; // command that opens a folder or file in the user's editor, like "zed" or "code"
-};
-
 const defaults: Config = {
   projectsDir: join(homedir(), "Developer"),
   notesDir: join(HIVE_DIR, "notes"),
   docsDir: join(HIVE_DIR, "docs"),
   projects: [],
   editor: "zed",
+  defaultModel: "sonnet",
 };
 
 // Reads the settings and makes sure Hive's folders exist. Keys missing from
@@ -40,4 +35,15 @@ export async function loadConfig(): Promise<Config> {
 
 export async function saveConfig(config: Config) {
   await Bun.write(CONFIG_PATH, JSON.stringify(config, null, 2) + "\n");
+}
+
+// Applies changes from the Settings page to the live config and saves it.
+// The config object is changed in place, because the rest of Hive holds on
+// to it and reads the new values from there. New folders are created.
+export async function changeSettings(config: Config, change: SettingsChange): Promise<Config> {
+  Object.assign(config, change);
+  mkdirSync(config.notesDir, { recursive: true });
+  mkdirSync(config.docsDir, { recursive: true });
+  await saveConfig(config);
+  return config;
 }

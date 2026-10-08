@@ -1,5 +1,6 @@
 import type { RPCSchema } from "electrobun/view";
 import type { Bee, PermissionAnswer, PlanLimits, Project, ProviderId, ProviderInfo } from "./bee";
+import type { Config, SettingsChange } from "./config";
 import type { FileContent, FileDiff } from "./files";
 import type { NoteEntry } from "./notes";
 
@@ -13,6 +14,9 @@ export type HiveRPC = {
     requests: {
       listProviders: { params: {}; response: ProviderInfo[] };
       listProjects: { params: {}; response: Project[] };
+      getSettings: { params: {}; response: Config };
+      saveSettings: { params: SettingsChange; response: Config };
+      pickFolder: { params: { startIn: string }; response: string | null }; // the Mac folder picker; null if cancelled
       addProject: { params: {}; response: Project[] }; // opens the folder picker
       removeProject: { params: { path: string }; response: Project[] };
       listBees: { params: {}; response: Bee[] };

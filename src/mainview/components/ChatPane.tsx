@@ -18,15 +18,16 @@ type Props = {
   onCreated: (bee: Bee) => void; // a new session got its first message
   codeOpen?: boolean; // the code pane is showing
   onToggleCode?: () => void; // shows the code pane button when set
+  defaultModel?: string; // the Claude model a new session starts with
 };
 
 // One chat: a session with a bee or the Queen, or a new session about to
 // start. The first message of a new session creates the bee with the
 // provider, model and workspace picked in the composer.
-export function ChatPane({ bee, cwd, providers, canWorktree, onCreated, codeOpen, onToggleCode }: Props) {
+export function ChatPane({ bee, cwd, providers, canWorktree, onCreated, codeOpen, onToggleCode, defaultModel }: Props) {
   // Choices for a new session. An existing bee uses its own record instead.
   const [provider, setProvider] = useState<ProviderId>("claude");
-  const [model, setModel] = useState("sonnet");
+  const [model, setModel] = useState(defaultModel ?? "sonnet");
   const [worktree, setWorktree] = useState(false);
 
   const currentProvider = bee?.provider ?? provider;

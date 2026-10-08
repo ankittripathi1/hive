@@ -22,7 +22,6 @@ const SNIPPET_CHARS = 800;
 type QueenOptions = {
   bees: BeeManager;
   config: Config;
-  defaultModel: string; // for Claude bees and the Queen
   defaultCodexModel: () => Promise<string>; // Codex has no aliases, so this asks its model list
   onProjects: (projects: Project[]) => void; // the sidebar's project list changed
 };
@@ -42,7 +41,7 @@ export class Queen {
   open(): Bee {
     const existing = this.opts.bees.list().find((b) => b.role === "queen");
     if (existing) return existing;
-    return this.opts.bees.create(HIVE_DIR, "claude", this.opts.defaultModel, { role: "queen", title: "Queen" });
+    return this.opts.bees.create(HIVE_DIR, "claude", this.opts.config.defaultModel, { role: "queen", title: "Queen" });
   }
 
   // The Queen's session setup: its rules, its tools, and the notes and docs
@@ -146,7 +145,7 @@ export class Queen {
           }
           if (!config.projects.includes(project_path)) this.opts.onProjects(await addProject(config, project_path));
           const engine = provider ?? "claude";
-          const chosen = model ?? (engine === "claude" ? this.opts.defaultModel : await this.opts.defaultCodexModel());
+          const chosen = model ?? (engine === "claude" ? config.defaultModel : await this.opts.defaultCodexModel());
           const ownBranch = worktree ?? canMakeWorktree(project_path);
           const bee = bees.create(project_path, engine, chosen, { startedBy: "queen", worktree: ownBranch });
           bees.send(bee.id, task);
