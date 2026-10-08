@@ -101,10 +101,15 @@ function ProjectRow({ project, bees, selection, onSelect, onRemove }: ProjectRow
             )}
             onClick={() => onSelect({ kind: "bee", beeId: bee.id })}
           >
+            {/* Blue: waiting for a permission answer. Pulsing amber: working. Grey: waiting for a message. */}
             <span
               className={cn(
                 "size-1.5 shrink-0 rounded-full",
-                bee.busy ? "animate-pulse bg-amber-400" : "bg-muted-foreground/50",
+                bee.permissionRequests.length > 0
+                  ? "bg-sky-500"
+                  : bee.busy
+                    ? "animate-pulse bg-amber-400"
+                    : "bg-muted-foreground/50",
               )}
             />
             <span className="truncate">{bee.title}</span>

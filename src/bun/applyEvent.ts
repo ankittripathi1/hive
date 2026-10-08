@@ -25,7 +25,7 @@ export function applyEvent(bee: Bee, e: EngineEvent): Bee {
     case "limits":
       return bee; // account-wide, BeeManager keeps it outside the bee
     case "exited":
-      return { ...bee, busy: false };
+      return { ...bee, busy: false, permissionRequests: [] };
   }
 }
 

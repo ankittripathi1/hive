@@ -1,4 +1,4 @@
-import type { ModelInfo, ProviderId, Usage } from "../../shared/bee";
+import type { ModelInfo, PermissionAnswer, PermissionRequest, ProviderId, Usage } from "../../shared/bee";
 
 // What a running CLI tells Hive. BeeManager turns these into Bee updates.
 export type EngineEvent =
@@ -15,6 +15,10 @@ export type StartOptions = {
   model: string;
   resumeId?: string;
   onEvent: (e: EngineEvent) => void;
+  // Called when the bee wants to use a tool that needs the user's OK.
+  // The bee waits until the promise resolves. The signal fires if the
+  // request is cancelled, for example when the turn is interrupted.
+  askPermission: (request: PermissionRequest, signal: AbortSignal) => Promise<PermissionAnswer>;
 };
 
 // One live session for a bee. It can end or crash; the bee record stays,

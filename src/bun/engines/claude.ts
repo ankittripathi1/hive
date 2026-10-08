@@ -1,5 +1,8 @@
 import {
   query,
+  type CanUseTool,
+  type PermissionResult,
+  type PermissionUpdate,
   type SDKMessage,
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
@@ -39,7 +42,10 @@ function start(opts: StartOptions): Runtime {
       cwd: opts.cwd,
       model: opts.model,
       resume: opts.resumeId,
+      // File edits inside the project go through. Commands and anything
+      // else that needs an OK go to canUseTool, which asks the user.
       permissionMode: "acceptEdits",
+      canUseTool: askUser(opts.askPermission),
       pathToClaudeCodeExecutable: CLAUDE_PATH,
     },
   });
@@ -82,6 +88,46 @@ function start(opts: StartOptions): Runtime {
       q.close();
     },
   };
+}
+
+// Turns Claude Code's permission check into a question for the user, and
+// the user's answer back into what Claude Code expects.
+function askUser(askPermission: StartOptions["askPermission"]): CanUseTool {
+  return async (toolName, input, options): Promise<PermissionResult> => {
+    const answer = await askPermission(
+      {
+        id: options.toolUseID,
+        toolName,
+        title: options.title ?? `Claude wants to use ${options.displayName ?? toolName}`,
+        // Bash calls carry their own short description, like "Run the tests".
+        description:
+          options.description ?? (typeof input.description === "string" ? input.description : options.decisionReason),
+        input,
+        canAlwaysAllow: !options.suppressAlwaysAllowRule && (options.suggestions?.length ?? 0) > 0,
+      },
+      options.signal,
+    );
+
+    if (answer === "deny") {
+      return { behavior: "deny", message: "The user denied this.", decisionClassification: "user_reject" };
+    }
+    if (answer === "always") {
+      return {
+        behavior: "allow",
+        updatedInput: input,
+        updatedPermissions: sessionOnly(options.suggestions ?? []),
+        decisionClassification: "user_permanent",
+      };
+    }
+    return { behavior: "allow", updatedInput: input, decisionClassification: "user_temporary" };
+  };
+}
+
+// Claude Code may suggest saving an "always allow" rule to a settings file,
+// even inside the project. Hive keeps such rules for the current session only,
+// so it never changes files in the user's repo or home folder.
+function sessionOnly(suggestions: PermissionUpdate[]): PermissionUpdate[] {
+  return suggestions.map((s) => ({ ...s, destination: "session" }));
 }
 
 // Asks Claude Code which models this account can use. It opens a session,

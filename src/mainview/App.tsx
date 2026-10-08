@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { BeeHeader } from "@/components/BeeHeader";
 import { Composer } from "@/components/Composer";
+import { PermissionPrompt } from "@/components/PermissionPrompt";
 import { Sidebar, type Selection } from "@/components/Sidebar";
 import { StatsBar } from "@/components/StatsBar";
 import { Transcript } from "@/components/Transcript";
@@ -68,6 +69,16 @@ export default function App() {
             />
             <StatsBar bee={bee} />
             <Transcript blocks={bee?.blocks ?? []} />
+            {/* Oldest request first. The next one shows after this one is answered. */}
+            {bee?.permissionRequests[0] && (
+              <PermissionPrompt
+                key={bee.permissionRequests[0].id}
+                request={bee.permissionRequests[0]}
+                onAnswer={(answer) =>
+                  rpc.request.answerPermission({ beeId: bee.id, requestId: bee.permissionRequests[0].id, answer })
+                }
+              />
+            )}
             <Composer
               placeholder={bee?.busy ? "Steer the bee..." : "Message the bee..."}
               onSubmit={submit}

@@ -1,4 +1,11 @@
-import { emptyUsage, type Bee, type PlanLimits, type ProviderId } from "../shared/bee";
+import {
+  emptyUsage,
+  type Bee,
+  type PermissionAnswer,
+  type PermissionRequest,
+  type PlanLimits,
+  type ProviderId,
+} from "../shared/bee";
 import { applyEvent } from "./applyEvent";
 import type { BeeStore } from "./beeStore";
 import type { Engine, EngineEvent, Runtime } from "./engines/types";
@@ -14,15 +21,18 @@ export class BeeManager {
   private bees = new Map<string, Bee>();
   private runtimes = new Map<string, Runtime>();
   private limits = new Map<ProviderId, PlanLimits>();
+  // Bees waiting for a permission answer, by request id. Calling it lets the bee go on.
+  private waiting = new Map<string, (answer: PermissionAnswer) => void>();
 
   // Loads saved bees. None of them has a live session after a restart, so
-  // none is busy. Their next message resumes the old conversation.
+  // none is busy and none can still be waiting for a permission answer.
+  // Their next message resumes the old conversation.
   constructor(
     private engines: Record<ProviderId, Engine>,
     private store: BeeStore,
     private listeners: Listeners,
   ) {
-    for (const bee of store.loadAll()) this.bees.set(bee.id, { ...bee, busy: false });
+    for (const bee of store.loadAll()) this.bees.set(bee.id, { ...bee, busy: false, permissionRequests: [] });
   }
 
   // The latest plan use per provider. It's account-wide, so it's not part of any bee.
@@ -45,6 +55,7 @@ export class BeeManager {
       busy: false,
       usage: emptyUsage,
       costUsd: 0,
+      permissionRequests: [],
     };
     this.save(bee);
     return bee;
@@ -70,6 +81,13 @@ export class BeeManager {
     this.runtimes.get(beeId)?.setModel(model);
   }
 
+  // The user answered a permission request. The bee goes on with its turn.
+  answerPermission(beeId: string, requestId: string, answer: PermissionAnswer) {
+    this.waiting.get(requestId)?.(answer);
+    this.waiting.delete(requestId);
+    this.dropRequest(beeId, requestId);
+  }
+
   // Stops the current turn. The session stays, so you can keep talking.
   interrupt(beeId: string) {
     this.runtimes.get(beeId)?.interrupt();
@@ -87,9 +105,27 @@ export class BeeManager {
       model: bee.model,
       resumeId: bee.providerSessionId,
       onEvent: (e) => this.handle(beeId, runtime, e),
+      askPermission: (request, signal) => this.askPermission(beeId, request, signal),
     });
     this.runtimes.set(beeId, runtime);
     return runtime;
+  }
+
+  // Shows the request on the bee and waits for answerPermission(). If the
+  // engine cancels the request (turn interrupted), it counts as a deny.
+  private askPermission(beeId: string, request: PermissionRequest, signal: AbortSignal) {
+    const bee = this.get(beeId);
+    this.save({ ...bee, permissionRequests: [...bee.permissionRequests, request] });
+    return new Promise<PermissionAnswer>((resolve) => {
+      this.waiting.set(request.id, resolve);
+      signal.addEventListener("abort", () => this.answerPermission(beeId, request.id, "deny"), { once: true });
+    });
+  }
+
+  private dropRequest(beeId: string, requestId: string) {
+    const bee = this.bees.get(beeId);
+    if (!bee || !bee.permissionRequests.some((r) => r.id === requestId)) return;
+    this.save({ ...bee, permissionRequests: bee.permissionRequests.filter((r) => r.id !== requestId) });
   }
 
   private handle(beeId: string, runtime: Runtime, e: EngineEvent) {

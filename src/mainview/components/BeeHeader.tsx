@@ -20,7 +20,8 @@ type Props = {
 export function BeeHeader({ bee, cwd, providers, provider, model, onProviderChange, onModelChange, onStop }: Props) {
   const current = bee?.provider ?? provider;
   const models = providers.find((p) => p.id === current)?.models ?? [];
-  const status = !bee ? "new" : bee.busy ? "working" : "waiting";
+  const needsYou = (bee?.permissionRequests.length ?? 0) > 0;
+  const status = !bee ? "new" : needsYou ? "needs you" : bee.busy ? "working" : "waiting";
   const projectName = cwd.split("/").pop();
 
   return (
@@ -53,7 +54,12 @@ export function BeeHeader({ bee, cwd, providers, provider, model, onProviderChan
           ))}
         </SelectContent>
       </Select>
-      <Badge variant={bee?.busy ? "default" : "secondary"}>{status}</Badge>
+      <Badge
+        variant={bee?.busy ? "default" : "secondary"}
+        className={needsYou ? "bg-sky-500 text-white" : undefined}
+      >
+        {status}
+      </Badge>
       {bee?.busy && (
         <Button variant="destructive" size="sm" onClick={onStop}>
           Stop

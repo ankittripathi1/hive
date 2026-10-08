@@ -51,7 +51,21 @@ export type Bee = {
   busy: boolean; // a turn is running
   usage: Usage; // whole session
   costUsd: number; // whole session
+  permissionRequests: PermissionRequest[]; // tool calls waiting for the user's answer
 };
+
+// A tool call the bee wants to make and the user must allow or deny.
+export type PermissionRequest = {
+  id: string; // the tool call's id
+  toolName: string;
+  title: string; // a full sentence, like "Claude wants to run bun test"
+  description?: string;
+  input: unknown; // the tool's input, like { command: "bun test" }
+  canAlwaysAllow: boolean; // false when "always allow" would grant more than this one call
+};
+
+// "always" allows this kind of call for the rest of the session.
+export type PermissionAnswer = "allow" | "always" | "deny";
 
 // How much of the subscription's usage windows is used, from 0 to 1.
 // It belongs to the account, not to one bee, so Hive keeps one per provider.

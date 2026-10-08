@@ -63,6 +63,7 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       sendMessage: ({ beeId, text }) => bees.send(beeId, text),
       setModel: ({ beeId, model }) => bees.setModel(beeId, model),
       interrupt: ({ beeId }) => bees.interrupt(beeId),
+      answerPermission: ({ beeId, requestId, answer }) => bees.answerPermission(beeId, requestId, answer),
     },
     messages: {},
   },
