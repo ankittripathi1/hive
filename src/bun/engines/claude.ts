@@ -24,6 +24,7 @@ const CLAUDE_PATH = Bun.which("claude") ?? undefined;
 const PERMISSION_MODES: Record<Access, PermissionMode> = {
   ask: "default",
   edits: "acceptEdits",
+  auto: "auto", // a classifier approves or denies, and asks through canUseTool when unsure
   all: "bypassPermissions",
 };
 

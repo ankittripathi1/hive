@@ -316,7 +316,7 @@ function start(opts: StartOptions): Runtime {
       ...(opts.resumeId ? { threadId: opts.resumeId } : {}),
       cwd: opts.cwd, model, approvalPolicy: accessPolicy(access).approvalPolicy,
       sandbox: access === "all" ? "danger-full-access" : "workspace-write",
-      approvalsReviewer: "user",
+      approvalsReviewer: accessPolicy(access).approvalsReviewer,
     });
     if (closed) return;
     threadId = response.thread.id;
@@ -356,11 +356,16 @@ function start(opts: StartOptions): Runtime {
 
 // Hive's access choices as Codex approval and sandbox settings for turn/start.
 // "ask" asks before anything but safe reads. "edits" lets Codex work inside
-// the project and ask only when it needs more. "all" never asks and has no sandbox.
+// the project and ask only when it needs more. "auto" is "edits", but Codex's
+// own reviewer answers those asks, and only risky ones reach the user.
+// "all" never asks and has no sandbox.
 function accessPolicy(access: Access) {
-  if (access === "all") return { approvalPolicy: "never", sandboxPolicy: { type: "dangerFullAccess" } };
+  if (access === "all") {
+    return { approvalPolicy: "never", approvalsReviewer: "user", sandboxPolicy: { type: "dangerFullAccess" } };
+  }
   return {
     approvalPolicy: access === "ask" ? "untrusted" : "on-request",
+    approvalsReviewer: access === "auto" ? "auto_review" : "user",
     sandboxPolicy: {
       type: "workspaceWrite",
       writableRoots: [],

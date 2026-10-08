@@ -67,12 +67,14 @@ export type ImageUpload = { name: string; mediaType: string; data: string };
 
 // How much a bee may do without asking the user.
 // "ask": ask before edits and commands. "edits": file edits in the project go
-// through, commands still ask. "all": nothing asks.
-export type Access = "ask" | "edits" | "all";
+// through, commands still ask. "auto": a reviewer model approves safe calls
+// and asks the user only about risky ones. "all": nothing asks.
+export type Access = "ask" | "edits" | "auto" | "all";
 
 export const ACCESS_LABELS: Record<Access, string> = {
   ask: "Ask me",
   edits: "Auto-accept edits",
+  auto: "Auto",
   all: "Approve everything",
 };
 
