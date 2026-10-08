@@ -5,6 +5,7 @@ import { codexEngine } from "./engines/codex";
 import { readImageDataUrl, saveImage } from "./attachments";
 import { BeeManager } from "./beeManager";
 import { BeeStore } from "./beeStore";
+import { setUpMenu } from "./menu";
 import { changeSettings, DB_PATH, loadConfig } from "./home";
 import { getDiff, listFiles, readFile } from "./files";
 import { createNote, listNotes, readNote, writeNote } from "./notes";
@@ -152,6 +153,7 @@ const queen: Queen = new Queen({
   onProjects: (projects) => rpc.send.projectsUpdated(projects),
 });
 
+setUpMenu();
 const url = await getMainViewUrl();
 
 new BrowserWindow({
