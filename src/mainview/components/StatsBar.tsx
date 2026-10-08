@@ -1,9 +1,8 @@
-import type { Usage } from "../../bun/engines/types";
+import { emptyUsage, type Bee } from "../../shared/bee";
 
-type Props = { usage: Usage; costUsd: number | null };
-
-// One line of numbers for the current bee: tokens, cache and cost.
-export function StatsBar({ usage, costUsd }: Props) {
+// Whole-session numbers for the current bee: tokens, cache, cost and plan limits.
+export function StatsBar({ bee }: { bee?: Bee }) {
+  const usage = bee?.usage ?? emptyUsage;
   const totalIn = usage.input + usage.cacheRead + usage.cacheWrite;
   const hit = totalIn ? Math.round((usage.cacheRead / totalIn) * 100) : 0;
 
@@ -14,7 +13,13 @@ export function StatsBar({ usage, costUsd }: Props) {
       <Stat label="cache read" value={usage.cacheRead} />
       <Stat label="cache write" value={usage.cacheWrite} />
       <Stat label="hit" value={`${hit}%`} />
-      <Stat label="cost" value={costUsd === null ? "-" : `$${costUsd.toFixed(4)}`} />
+      <Stat label="cost" value={`$${(bee?.costUsd ?? 0).toFixed(4)}`} />
+      {bee?.limits && (
+        <>
+          <Stat label="5h" value={`${Math.round(bee.limits.fiveHour * 100)}%`} />
+          <Stat label="7d" value={`${Math.round(bee.limits.sevenDay * 100)}%`} />
+        </>
+      )}
     </div>
   );
 }

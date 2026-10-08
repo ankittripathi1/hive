@@ -1,19 +1,24 @@
 import type { RPCSchema } from "electrobun/view";
-import type { BeeEvent } from "../bun/engines/types";
+import type { Bee, ProviderId, ProviderInfo } from "./bee";
 
+// The contract between Bun and the UI.
+// "bun" = what Bun handles. "webview" = what the UI handles.
 export type HiveRPC = {
   bun: RPCSchema<{
     requests: {
-      startBee: { params: { cwd: string; model: string; task: string }; response: { beeId: string } }
-      sendToBee: { params: { beeId: string; text: string }; response: void };
-      stopBee: { params: { beeId: string }; response: void };
+      listProviders: { params: {}; response: ProviderInfo[] };
+      listBees: { params: {}; response: Bee[] };
+      createBee: { params: { cwd: string; provider: ProviderId; model: string }; response: Bee };
+      sendMessage: { params: { beeId: string; text: string }; response: void };
+      setModel: { params: { beeId: string; model: string }; response: void };
+      interrupt: { params: { beeId: string }; response: void };
     };
     messages: {};
   }>;
   webview: RPCSchema<{
     requests: {};
     messages: {
-      beeEvent: { beeId: string; event: BeeEvent }
-    }
+      beeUpdated: Bee;
+    };
   }>;
-}
+};

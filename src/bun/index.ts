@@ -1,7 +1,7 @@
 import { BrowserView, BrowserWindow, Updater } from "electrobun/main";
-import type { Bee } from "./engines/types";
 import type { HiveRPC } from "../shared/rpc";
-import { startClaudeBee } from "./engines/claude-cli";
+import { claudeEngine } from "./engines/claude-cli";
+import { BeeManager } from "./beeManager";
 
 const DEV_SERVER_PORT = 5173;
 const DEV_SERVER_URL = `http://localhost:${DEV_SERVER_PORT}`;
@@ -23,36 +23,29 @@ async function getMainViewUrl(): Promise<string> {
   return "views://mainview/index.html";
 }
 
-// Bees started from the UI, by id.
-const bees = new Map<string, Bee>();
+const engines = { claude: claudeEngine };
 
-// Requests the UI can make. Bee events go back as "beeEvent" messages.
+// Requests the UI can make. Bee changes go back as "beeUpdated" messages.
 const rpc = BrowserView.defineRPC<HiveRPC>({
   maxRequestTime: Infinity,
   handlers: {
     requests: {
-      startBee({ cwd, model, task }) {
-        const beeId = crypto.randomUUID();
-        const bee = startClaudeBee({
-          cwd,
-          model,
-          onEvent: (event) => rpc.send.beeEvent({ beeId, event }),
-        });
-        bees.set(beeId, bee);
-        bee.send(task);
-        return { beeId };
-      },
-      sendToBee({ beeId, text }) {
-        bees.get(beeId)?.send(text);
-      },
-      stopBee({ beeId }) {
-        bees.get(beeId)?.stop();
-        bees.delete(beeId);
-      },
+      listProviders: () =>
+        Promise.all(
+          Object.values(engines).map(async (e) => ({ id: e.id, name: e.name, models: await e.listModels() })),
+        ),
+      listBees: () => bees.list(),
+      createBee: ({ cwd, provider, model }) => bees.create(cwd, provider, model),
+      sendMessage: ({ beeId, text }) => bees.send(beeId, text),
+      setModel: ({ beeId, model }) => bees.setModel(beeId, model),
+      interrupt: ({ beeId }) => bees.interrupt(beeId),
     },
     messages: {},
   },
 });
+
+// Every bee change is pushed to the UI.
+const bees = new BeeManager(engines, (bee) => rpc.send.beeUpdated(bee));
 
 const url = await getMainViewUrl();
 

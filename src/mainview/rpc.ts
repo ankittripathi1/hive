@@ -1,8 +1,8 @@
 import { Electroview } from "electrobun/view";
-import type { BeeEvent } from "../bun/engines/types";
+import type { Bee } from "../shared/bee";
 import type { HiveRPC } from "../shared/rpc";
 
-type Listener = (beeId: string, event: BeeEvent) => void;
+type Listener = (bee: Bee) => void;
 const listeners = new Set<Listener>();
 
 export const rpc = Electroview.defineRPC<HiveRPC>({
@@ -10,14 +10,15 @@ export const rpc = Electroview.defineRPC<HiveRPC>({
   handlers: {
     requests: {},
     messages: {
-      beeEvent: ({ beeId, event }) => listeners.forEach((l) => l(beeId, event)),
+      beeUpdated: (bee) => listeners.forEach((l) => l(bee)),
     },
   },
 });
 
 new Electroview({ rpc });
 
-export function onBeeEvent(l: Listener) {
+// Subscribe to bee changes. Returns an unsubscribe function for useEffect.
+export function onBeeUpdated(l: Listener) {
   listeners.add(l);
   return () => {
     listeners.delete(l);
