@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ChatPane } from "@/components/ChatPane";
 import { CodePane } from "@/components/CodePane";
 import { NavRail } from "@/components/NavRail";
+import { NotesPage } from "@/components/NotesPage";
 import { SessionList } from "@/components/SessionList";
 import { useBees } from "@/hooks/useBees";
 import { useLimits } from "@/hooks/useLimits";
@@ -87,7 +88,9 @@ export default function App() {
         />
       )}
 
-      {(view.kind === "notes" || view.kind === "docs" || view.kind === "settings") && (
+      {(view.kind === "notes" || view.kind === "docs") && <NotesPage key={view.kind} kind={view.kind} />}
+
+      {view.kind === "settings" && (
         <main className="electrobun-webkit-app-region-drag flex flex-1 items-center justify-center text-sm text-muted-foreground">
           Coming next.
         </main>

@@ -1,11 +1,12 @@
 import { BrowserView, BrowserWindow, Updater, Utils } from "electrobun/main";
-import type { HiveRPC } from "../shared/rpc";
+import type { HiveRPC, NotesKind } from "../shared/rpc";
 import { claudeEngine } from "./engines/claude";
 import { codexEngine } from "./engines/codex";
 import { BeeManager } from "./beeManager";
 import { BeeStore } from "./beeStore";
 import { DB_PATH, loadConfig } from "./home";
 import { getDiff, listFiles, readFile } from "./files";
+import { createNote, listNotes, readNote, writeNote } from "./notes";
 import { addProject, projectList, removeProject } from "./projects";
 import { Queen } from "./queen";
 
@@ -30,6 +31,11 @@ async function getMainViewUrl(): Promise<string> {
 }
 
 const config = await loadConfig();
+
+// The folder for notes or docs, from the settings.
+function notesRoot(kind: NotesKind): string {
+  return kind === "notes" ? config.notesDir : config.docsDir;
+}
 const engines = { claude: claudeEngine, codex: codexEngine };
 
 // Requests the UI can make. Bee changes go back as "beeUpdated" messages.
@@ -80,6 +86,12 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       listFiles: ({ cwd }) => listFiles(cwd),
       readFile: ({ cwd, path }) => readFile(cwd, path),
       getDiff: ({ cwd, base }) => getDiff(cwd, base),
+      // Notes and docs live in the folders from the settings. The UI only
+      // names which one, so it can't point these at other folders.
+      listNotes: ({ kind }) => listNotes(notesRoot(kind)),
+      readNote: ({ kind, path }) => readNote(notesRoot(kind), path),
+      writeNote: ({ kind, path, content }) => writeNote(notesRoot(kind), path, content),
+      createNote: ({ kind, path }) => createNote(notesRoot(kind), path),
       answerPermission: ({ beeId, requestId, answer }) => bees.answerPermission(beeId, requestId, answer),
     },
     messages: {},

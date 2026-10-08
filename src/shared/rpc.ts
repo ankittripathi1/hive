@@ -1,6 +1,10 @@
 import type { RPCSchema } from "electrobun/view";
 import type { Bee, PermissionAnswer, PlanLimits, Project, ProviderId, ProviderInfo } from "./bee";
 import type { FileContent, FileDiff } from "./files";
+import type { NoteEntry } from "./notes";
+
+// Which folder a notes request is about. Bun maps it to the folder in the settings.
+export type NotesKind = "notes" | "docs";
 
 // The contract between Bun and the UI.
 // "bun" = what Bun handles. "webview" = what the UI handles.
@@ -24,6 +28,10 @@ export type HiveRPC = {
       listFiles: { params: { cwd: string }; response: string[] };
       readFile: { params: { cwd: string; path: string }; response: FileContent };
       getDiff: { params: { cwd: string; base?: string }; response: FileDiff[] }; // base: compare to this branch
+      listNotes: { params: { kind: NotesKind }; response: NoteEntry[] };
+      readNote: { params: { kind: NotesKind; path: string }; response: string };
+      writeNote: { params: { kind: NotesKind; path: string; content: string }; response: void };
+      createNote: { params: { kind: NotesKind; path: string }; response: string }; // returns the final path
       answerPermission: { params: { beeId: string; requestId: string; answer: PermissionAnswer }; response: void };
     };
     messages: {};
