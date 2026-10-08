@@ -55,7 +55,7 @@ export function Composer({ placeholder, busy, onSubmit, onStop, children }: Prop
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-4">
+    <div className="w-full px-6 pb-4">
       <div
         className={cn(
           "rounded-2xl border border-input bg-card shadow-[0_12px_30px_-14px_rgba(120,80,20,0.35)] focus-within:border-primary/50",

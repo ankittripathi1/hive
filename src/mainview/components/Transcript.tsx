@@ -29,7 +29,7 @@ function groupTools(blocks: Block[]): (Block | ToolBlock[])[] {
   return out;
 }
 
-// The chat's messages in a centered reading column. Scrolls to the newest
+// The chat's messages, across the full width of the chat. Scrolls to the newest
 // block when one is added.
 export function Transcript({ blocks, empty }: Props) {
   const endRef = useRef<HTMLDivElement>(null);
@@ -44,7 +44,7 @@ export function Transcript({ blocks, empty }: Props) {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-3xl space-y-4 px-6 py-6 text-[14.5px] leading-relaxed">
+      <div className="space-y-4 px-6 py-6 text-[14.5px] leading-relaxed">
         {groupTools(blocks).map((item, i) =>
           Array.isArray(item) ? <ToolGroup key={i} blocks={item} /> : <BlockRow key={i} block={item} />,
         )}

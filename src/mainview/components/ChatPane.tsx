@@ -114,7 +114,7 @@ export function ChatPane({
 
       {/* Oldest request first. The next one shows after this one is answered. */}
       {bee?.permissionRequests[0] && (
-        <div className="mx-auto w-full max-w-3xl px-4">
+        <div className="w-full px-6">
           <PermissionPrompt
             key={bee.permissionRequests[0].id}
             request={bee.permissionRequests[0]}
