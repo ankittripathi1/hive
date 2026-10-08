@@ -1,7 +1,7 @@
 {
-	"name": "electrobun-react-tailwind-vite",
+	"name": "hive",
 	"version": "1.0.0",
-	"description": "Electrobun app with React, Tailwind CSS, and Vite HMR",
+	"description": "A desktop control room for coding agents: a Queen agent that runs worker bees on Claude Code and Codex.",
 	"dependencies": {
 		"@anthropic-ai/claude-agent-sdk": "^0.3.293",
 		"@fontsource-variable/geist": "^5.3.0",
