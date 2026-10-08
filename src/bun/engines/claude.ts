@@ -128,17 +128,28 @@ function start(opts: StartOptions): Runtime {
   };
 }
 
-// Turns Hive's session extras into SDK options. Hive's tools become an
-// in-process MCP server named "hive", so Claude sees them as mcp__hive__<name>.
+// Claude Code reads and edits files through the shell more and more, like
+// `sed -n` to read and python scripts to edit. Hive's "auto-accept edits"
+// only covers the Edit and Write tools, so each shell edit asks the user.
+const FILE_TOOLS_RULE =
+  "Read files with the Read tool, not cat, head, tail or sed. Change files with the Edit or Write tool, " +
+  "not python, sed, perl or shell redirects. The user can let Hive auto-accept Edit and Write, " +
+  "but a shell command that changes files always waits for their OK.";
+
+// Turns Hive's session extras into SDK options. Every session gets Claude
+// Code's own system prompt, plus FILE_TOOLS_RULE and any extra instructions.
+// Hive's tools become an in-process MCP server named "hive", so Claude sees
+// them as mcp__hive__<name>.
 // askUser() lets them run without a prompt, since they are Hive's own code.
 function extraOptions(extras: SessionExtras | undefined): Partial<Options> {
-  if (!extras) return {};
-  const tools = extras.tools ?? [];
+  const tools = extras?.tools ?? [];
   return {
-    systemPrompt: extras.instructions
-      ? { type: "preset", preset: "claude_code", append: extras.instructions }
-      : undefined,
-    additionalDirectories: extras.extraDirs,
+    systemPrompt: {
+      type: "preset",
+      preset: "claude_code",
+      append: [FILE_TOOLS_RULE, extras?.instructions].filter(Boolean).join("\n\n"),
+    },
+    additionalDirectories: extras?.extraDirs,
     mcpServers: tools.length
       ? {
           hive: createSdkMcpServer({
