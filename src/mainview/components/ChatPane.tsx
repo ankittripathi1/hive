@@ -110,7 +110,7 @@ export function ChatPane({
     <main className="flex min-w-0 flex-1 flex-col">
       <ChatHeader bee={bee} cwd={cwd} codeOpen={codeOpen} onToggleCode={onToggleCode} />
 
-      <Transcript blocks={bee?.blocks ?? []} empty={<EmptyChat isQueen={isQueen} cwd={cwd} />} />
+      <Transcript blocks={bee?.blocks ?? []} busy={!!bee?.busy} empty={<EmptyChat isQueen={isQueen} cwd={cwd} />} />
 
       {/* Oldest request first. The next one shows after this one is answered. */}
       {bee?.permissionRequests[0] && (

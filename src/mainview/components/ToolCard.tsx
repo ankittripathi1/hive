@@ -135,7 +135,7 @@ function toolKind(block: ToolBlock): ToolKind {
 }
 
 // "Read 3 files, 2 searches, ran 1 command". Counts calls, not distinct files.
-function groupSummary(blocks: ToolBlock[]): string {
+export function groupSummary(blocks: ToolBlock[]): string {
   const count = (kind: ToolKind) => blocks.filter((b) => toolKind(b) === kind).length;
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const parts = [
