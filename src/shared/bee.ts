@@ -1,5 +1,5 @@
-// "codex" gets added here later. A string union stays readable in JSON and SQLite.
-export type ProviderId = "claude";
+// The agent CLIs Hive can run. A string union stays readable in JSON and SQLite.
+export type ProviderId = "claude" | "codex";
 
 export type Usage = {
   input: number;

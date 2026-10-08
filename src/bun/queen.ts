@@ -21,7 +21,8 @@ const SNIPPET_CHARS = 800;
 type QueenOptions = {
   bees: BeeManager;
   config: Config;
-  defaultModel: string;
+  defaultModel: string; // for Claude bees and the Queen
+  defaultCodexModel: () => Promise<string>; // Codex has no aliases, so this asks its model list
   onProjects: (projects: Project[]) => void; // the sidebar's project list changed
 };
 
@@ -122,14 +123,23 @@ export class Queen {
         {
           project_path: z.string().describe("Absolute path of the project folder."),
           task: z.string().describe("The full task for the bee. It can't see this chat, so include all context."),
-          model: z.string().optional().describe("Model alias, like sonnet, opus or haiku. Defaults to sonnet."),
+          provider: z
+            .enum(["claude", "codex"])
+            .optional()
+            .describe("Which agent runs the bee: claude (Claude Code) or codex. Defaults to claude."),
+          model: z
+            .string()
+            .optional()
+            .describe("Model id. For claude: sonnet, opus or haiku (default sonnet). For codex: leave empty for its default."),
         },
-        async ({ project_path, task, model }) => {
+        async ({ project_path, task, provider, model }) => {
           if (!existsSync(project_path) || !statSync(project_path).isDirectory()) {
             throw new Error(`${project_path} is not a folder.`);
           }
           if (!config.projects.includes(project_path)) this.opts.onProjects(await addProject(config, project_path));
-          const bee = bees.create(project_path, "claude", model ?? this.opts.defaultModel, { startedBy: "queen" });
+          const engine = provider ?? "claude";
+          const chosen = model ?? (engine === "claude" ? this.opts.defaultModel : await this.opts.defaultCodexModel());
+          const bee = bees.create(project_path, engine, chosen, { startedBy: "queen" });
           bees.send(bee.id, task);
           return `Started bee ${bee.id} in ${basename(project_path)}.`;
         },

@@ -160,7 +160,7 @@ function LimitsFooter({ limits }: { limits: PlanLimits[] }) {
     <div className="space-y-1 border-t px-5 py-3 text-xs text-muted-foreground tabular-nums">
       {limits.map((l) => (
         <div key={l.provider} className="flex justify-between">
-          <span>{l.provider === "claude" ? "Claude plan" : l.provider}</span>
+          <span>{l.provider === "claude" ? "Claude plan" : "Codex plan"}</span>
           <span>
             5h <span className="text-foreground">{Math.round(l.fiveHour * 100)}%</span> · 7d{" "}
             <span className="text-foreground">{Math.round(l.sevenDay * 100)}%</span>

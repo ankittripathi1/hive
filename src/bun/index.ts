@@ -1,6 +1,7 @@
 import { BrowserView, BrowserWindow, Updater, Utils } from "electrobun/main";
 import type { HiveRPC } from "../shared/rpc";
 import { claudeEngine } from "./engines/claude";
+import { codexEngine } from "./engines/codex";
 import { BeeManager } from "./beeManager";
 import { BeeStore } from "./beeStore";
 import { DB_PATH, loadConfig } from "./home";
@@ -28,7 +29,7 @@ async function getMainViewUrl(): Promise<string> {
 }
 
 const config = await loadConfig();
-const engines = { claude: claudeEngine };
+const engines = { claude: claudeEngine, codex: codexEngine };
 
 // Requests the UI can make. Bee changes go back as "beeUpdated" messages.
 const rpc = BrowserView.defineRPC<HiveRPC>({
@@ -86,6 +87,7 @@ const queen: Queen = new Queen({
   bees,
   config,
   defaultModel: "sonnet",
+  defaultCodexModel: async () => (await codexEngine.listModels())[0]?.id ?? "",
   onProjects: (projects) => rpc.send.projectsUpdated(projects),
 });
 
