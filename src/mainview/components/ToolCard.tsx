@@ -35,7 +35,12 @@ function summarize(name: string, input: unknown): string {
   if (name === "WebFetch") return strField(input, "url") ?? "";
   if (name === "WebSearch") return strField(input, "query") ?? "";
   if (name === "TodoWrite") return "Updated todo list";
-  if (name.startsWith("mcp__hive__")) return `Hive: ${name.slice("mcp__hive__".length)}`;
+  if (name.startsWith("mcp__hive__")) {
+    // Hive's own tools: the action, plus the project or bee it's about.
+    const action = name.slice("mcp__hive__".length);
+    const target = strField(input, "project_path")?.split("/").pop() ?? strField(input, "bee_id")?.slice(0, 8);
+    return target ? `${action} · ${target}` : action;
+  }
   return JSON.stringify(input)?.slice(0, 80) ?? "";
 }
 
@@ -71,7 +76,7 @@ export function ToolCard({ block }: { block: ToolBlock }) {
         ) : (
           <Icon className={cn("size-3.5 shrink-0", block.isError && "text-destructive")} />
         )}
-        <span className="shrink-0 font-medium">{block.name}</span>
+        <span className="shrink-0 font-medium">{block.name.startsWith("mcp__hive__") ? "Hive" : block.name}</span>
         <span className="min-w-0 flex-1 truncate text-muted-foreground" title={summary}>
           {summary}
         </span>

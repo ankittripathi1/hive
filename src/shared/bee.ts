@@ -58,6 +58,8 @@ export type Bee = {
   permissionRequests: PermissionRequest[]; // tool calls waiting for the user's answer
   worktree?: Worktree; // set when the bee works on its own branch instead of in cwd
   archived: boolean; // done, like after its branch was merged; hidden from the sidebar
+  createdAt: number; // ms since epoch
+  updatedAt: number; // ms since epoch, changes on every update
 };
 
 // A bee's own git worktree. The session runs in `path`, on `branch`, which

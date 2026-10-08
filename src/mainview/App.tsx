@@ -1,118 +1,132 @@
-import { useState } from "react";
-import { BeeHeader } from "@/components/BeeHeader";
-import { Composer } from "@/components/Composer";
-import { PermissionPrompt } from "@/components/PermissionPrompt";
-import { Sidebar, type Selection } from "@/components/Sidebar";
-import { StatsBar } from "@/components/StatsBar";
-import { Transcript } from "@/components/Transcript";
+import { useEffect, useState } from "react";
+import { ChatPane } from "@/components/ChatPane";
+import { NavRail } from "@/components/NavRail";
+import { SessionList } from "@/components/SessionList";
 import { useBees } from "@/hooks/useBees";
 import { useLimits } from "@/hooks/useLimits";
 import { useProjects } from "@/hooks/useProjects";
 import { useProviders } from "@/hooks/useProviders";
+import type { Bee, ProviderInfo } from "../shared/bee";
 import { rpc } from "./rpc";
-import type { ProviderId } from "../shared/bee";
+import type { Selection, View } from "./view";
 
+// The whole window: the nav rail on the left, then a middle column and the
+// main area, which depend on the view the nav rail picked.
 export default function App() {
   const providers = useProviders();
   const projects = useProjects();
   const limits = useLimits();
-  const bees = useBees();
-  const [selection, setSelection] = useState<Selection | null>(null);
+  const bees = Object.values(useBees());
+  const queen = bees.find((b) => b.role === "queen");
 
-  // Choices for the next new session. Once a bee exists, its own record wins.
-  const [provider, setProvider] = useState<ProviderId>("claude");
-  const [model, setModel] = useState("sonnet");
-  const [worktree, setWorktree] = useState(false);
+  const [view, setView] = useState<View>({ kind: "queen" });
+  // The open chat per project, so coming back to a project shows the same session.
+  const [openChat, setOpenChat] = useState<Record<string, Selection>>({});
 
-  const bee = selection?.kind === "bee" ? bees[selection.beeId] : undefined;
-  const queen = Object.values(bees).find((b) => b.role === "queen");
+  // The Queen always exists. Bun creates her on first use.
+  useEffect(() => {
+    rpc.request.openQueen({});
+  }, []);
 
-  // Opens the Queen's chat. Bun creates the Queen the first time.
-  async function openQueen() {
-    const q = await rpc.request.openQueen({});
-    setSelection({ kind: "bee", beeId: q.id });
-  }
-  const cwd = selection?.kind === "new" ? selection.cwd : bee?.cwd;
+  const workers = bees.filter((b) => b.role === "worker" && !b.archived);
 
-  // In a new session, the first message creates the bee and selects it.
-  // After that, messages go to the bee, even mid-turn.
-  async function submit(text: string) {
-    if (selection?.kind === "new") {
-      const created = await rpc.request.createBee({ cwd: selection.cwd, provider, model, worktree });
-      setSelection({ kind: "bee", beeId: created.id });
-      await rpc.request.sendMessage({ beeId: created.id, text });
-    } else if (bee) {
-      await rpc.request.sendMessage({ beeId: bee.id, text });
-    }
-  }
-
-  // A new provider has its own models, so pick its first one.
-  function changeProvider(next: ProviderId) {
-    setProvider(next);
-    const first = providers.find((p) => p.id === next)?.models[0];
-    if (first) setModel(first.id);
-  }
-
-  function changeModel(next: string) {
-    setModel(next);
-    if (bee) rpc.request.setModel({ beeId: bee.id, model: next });
+  // Opens a bee in its project's view, for example from the Queen's overview.
+  function openBee(beeId: string) {
+    const bee = bees.find((b) => b.id === beeId);
+    if (!bee) return;
+    setOpenChat((prev) => ({ ...prev, [bee.cwd]: { kind: "bee", beeId } }));
+    setView({ kind: "project", path: bee.cwd });
   }
 
   return (
     <div className="flex h-screen bg-background text-foreground">
-      <Sidebar
-        projects={projects.projects}
-        bees={Object.values(bees)}
+      <NavRail
+        view={view}
+        onView={setView}
         queen={queen}
-        onOpenQueen={openQueen}
+        projects={projects.projects}
+        bees={bees}
         limits={limits}
-        selection={selection}
-        onSelect={setSelection}
         onAddProject={projects.add}
         onRemoveProject={projects.remove}
       />
-      <main className="flex min-w-0 flex-1 flex-col">
-        {cwd ? (
-          <>
-            <BeeHeader
-              bee={bee}
-              cwd={cwd}
-              providers={providers}
-              provider={provider}
-              model={model}
-              onProviderChange={changeProvider}
-              onModelChange={changeModel}
-              onStop={() => bee && rpc.request.interrupt({ beeId: bee.id })}
-              canWorktree={!!projects.projects.find((p) => p.path === cwd)?.git}
-              worktree={worktree}
-              onWorktreeChange={setWorktree}
-              onMerge={() => bee && rpc.request.mergeBee({ beeId: bee.id })}
-            />
-            <StatsBar bee={bee} />
-            <Transcript blocks={bee?.blocks ?? []} />
-            {/* Oldest request first. The next one shows after this one is answered. */}
-            {bee?.permissionRequests[0] && (
-              <PermissionPrompt
-                key={bee.permissionRequests[0].id}
-                request={bee.permissionRequests[0]}
-                onAnswer={(answer) =>
-                  rpc.request.answerPermission({ beeId: bee.id, requestId: bee.permissionRequests[0].id, answer })
-                }
-              />
-            )}
-            <Composer
-              placeholder={
-                bee?.role === "queen" ? "Message the Queen..." : bee?.busy ? "Steer the bee..." : "Message the bee..."
-              }
-              onSubmit={submit}
-            />
-          </>
-        ) : (
-          <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-            Talk to the Queen, or add a project on the left and press + to start a session.
-          </div>
-        )}
-      </main>
+
+      {view.kind === "queen" && (
+        <>
+          <SessionList
+            title="Bees"
+            subtitle="Every open session, in all projects"
+            bees={workers}
+            providers={providers}
+            selection={null}
+            onSelect={(s) => s.kind === "bee" && openBee(s.beeId)}
+            emptyText="No bees yet. Ask the Queen to start one, or open a project."
+            showProject
+          />
+          {queen ? (
+            <ChatPane key={queen.id} bee={queen} cwd={queen.cwd} providers={providers} canWorktree={false} onCreated={() => {}} />
+          ) : (
+            <main className="flex-1" />
+          )}
+        </>
+      )}
+
+      {view.kind === "project" && (
+        <ProjectView
+          path={view.path}
+          workers={workers.filter((b) => b.cwd === view.path)}
+          canWorktree={!!projects.projects.find((p) => p.path === view.path)?.git}
+          providers={providers}
+          selection={openChat[view.path]}
+          onSelect={(s) => setOpenChat((prev) => ({ ...prev, [view.path]: s }))}
+        />
+      )}
+
+      {(view.kind === "notes" || view.kind === "docs" || view.kind === "settings") && (
+        <main className="electrobun-webkit-app-region-drag flex flex-1 items-center justify-center text-sm text-muted-foreground">
+          Coming next.
+        </main>
+      )}
     </div>
+  );
+}
+
+type ProjectViewProps = {
+  path: string;
+  workers: Bee[];
+  canWorktree: boolean;
+  providers: ProviderInfo[];
+  selection: Selection | undefined;
+  onSelect: (selection: Selection) => void;
+};
+
+// One project: its sessions in the middle column and the open chat. With no
+// session picked yet, it opens the newest one, or a new session if none exist.
+function ProjectView({ path, workers, canWorktree, providers, selection, onSelect }: ProjectViewProps) {
+  const newest = [...workers].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const current: Selection = selection ?? (newest ? { kind: "bee", beeId: newest.id } : { kind: "new", cwd: path });
+  const bee = current.kind === "bee" ? workers.find((b) => b.id === current.beeId) : undefined;
+
+  return (
+    <>
+      <SessionList
+        title={path.split("/").pop() ?? path}
+        subtitle={path}
+        bees={workers}
+        providers={providers}
+        selection={current}
+        onSelect={onSelect}
+        onNew={() => onSelect({ kind: "new", cwd: path })}
+        emptyText="No sessions yet."
+      />
+      <ChatPane
+        key={bee?.id ?? `new:${path}`}
+        bee={bee}
+        cwd={path}
+        providers={providers}
+        canWorktree={canWorktree}
+        onCreated={(created) => onSelect({ kind: "bee", beeId: created.id })}
+      />
+    </>
   );
 }

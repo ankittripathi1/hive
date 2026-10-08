@@ -54,6 +54,8 @@ export class BeeManager {
         role: saved.role ?? "worker",
         startedBy: saved.startedBy ?? "user",
         archived: saved.archived ?? false,
+        createdAt: saved.createdAt ?? Date.now(),
+        updatedAt: saved.updatedAt ?? Date.now(),
       };
       this.bees.set(bee.id, { ...bee, busy: false, permissionRequests: [] });
     }
@@ -87,6 +89,8 @@ export class BeeManager {
       costUsd: 0,
       permissionRequests: [],
       archived: false,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
     };
     if (opts.worktree) {
       // If git can't make a worktree, the bee still works, just in cwd.
@@ -235,7 +239,9 @@ export class BeeManager {
     return bee;
   }
 
-  private save(bee: Bee) {
+  // Stores a changed bee, stamps the time, and tells the UI.
+  private save(changed: Bee) {
+    const bee = { ...changed, updatedAt: Date.now() };
     this.bees.set(bee.id, bee);
     this.store.save(bee);
     this.hooks.onBee(bee);

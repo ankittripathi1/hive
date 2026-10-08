@@ -1,24 +1,33 @@
 import { useEffect, useRef } from "react";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Block } from "../../shared/bee";
 import { BlockRow } from "./BlockRow";
 
-// The bee's transcript. Scrolls to the newest block.
-export function Transcript({ blocks }: { blocks: Block[] }) {
+type Props = {
+  blocks: Block[];
+  empty: React.ReactNode; // shown in the middle while there are no blocks
+};
+
+// The chat's messages in a centered reading column. Scrolls to the newest
+// block when one is added.
+export function Transcript({ blocks, empty }: Props) {
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
   }, [blocks.length]);
 
+  if (blocks.length === 0) {
+    return <div className="flex min-h-0 flex-1 items-center justify-center p-8">{empty}</div>;
+  }
+
   return (
-    <ScrollArea className="min-h-0 flex-1">
-      <div className="space-y-2 p-3 text-sm">
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto max-w-3xl space-y-4 px-6 py-6 text-sm">
         {blocks.map((b, i) => (
           <BlockRow key={i} block={b} />
         ))}
         <div ref={endRef} />
       </div>
-    </ScrollArea>
+    </div>
   );
 }

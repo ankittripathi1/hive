@@ -101,5 +101,7 @@ new BrowserWindow({
   title: "Hive",
   url,
   rpc,
-  frame: { width: 1100, height: 750, x: 200, y: 200 },
+  // Hidden title bar with the traffic lights inset into the app's own top bar.
+  titleBarStyle: "hiddenInset",
+  frame: { width: 1440, height: 900, x: 120, y: 80 },
 })
