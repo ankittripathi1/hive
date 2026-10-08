@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Crown, GitBranch, Plus } from "lucide-react";
+import { Archive, Crown, GitBranch, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Bee, ProviderInfo } from "../../shared/bee";
@@ -21,6 +21,7 @@ type Props = {
 
 // The middle column: a list of session cards, newest first. Used for one
 // project's sessions, and for the Queen's overview of all running bees.
+// Archived bees are hidden behind a toggle at the bottom.
 export function SessionList({
   title,
   subtitle,
@@ -33,7 +34,10 @@ export function SessionList({
   showProject,
 }: Props) {
   useNow(30_000); // keeps the "5m ago" labels fresh
+  const [showArchived, setShowArchived] = useState(false);
   const sorted = [...bees].sort((a, b) => b.updatedAt - a.updatedAt);
+  const active = sorted.filter((b) => !b.archived);
+  const archived = sorted.filter((b) => b.archived);
 
   return (
     <section className="flex w-72 shrink-0 flex-col border-r">
@@ -49,8 +53,8 @@ export function SessionList({
         )}
       </header>
       <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
-        {sorted.length === 0 && <p className="px-2 py-6 text-center text-sm text-muted-foreground">{emptyText}</p>}
-        {sorted.map((bee) => (
+        {active.length === 0 && <p className="px-2 py-6 text-center text-sm text-muted-foreground">{emptyText}</p>}
+        {[...active, ...(showArchived ? archived : [])].map((bee) => (
           <SessionCard
             key={bee.id}
             bee={bee}
@@ -61,6 +65,15 @@ export function SessionList({
           />
         ))}
       </div>
+      {archived.length > 0 && (
+        <button
+          className="flex items-center gap-2 border-t px-4 py-2 text-xs text-muted-foreground hover:text-foreground"
+          onClick={() => setShowArchived((s) => !s)}
+        >
+          <Archive className="size-3.5" />
+          {showArchived ? "Hide archived" : `Show archived (${archived.length})`}
+        </button>
+      )}
     </section>
   );
 }
@@ -83,6 +96,7 @@ function SessionCard({ bee, providers, active, showProject, onClick }: CardProps
       className={cn(
         "w-full space-y-1 rounded-lg px-3 py-2 text-left hover:bg-muted/60",
         active && "bg-muted hover:bg-muted",
+        bee.archived && "opacity-60",
       )}
     >
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">

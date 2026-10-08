@@ -14,6 +14,7 @@ import { handoffBrief } from "./handoff";
 
 type Hooks = {
   onBee: (bee: Bee) => void; // a bee changed
+  onBeeDeleted: (beeId: string) => void; // a bee was deleted
   onLimits: (limits: PlanLimits) => void; // a provider reported new plan use
   // A bee finished a turn, or started waiting for a permission answer.
   onAttention?: (bee: Bee, reason: "turn_done" | "permission") => void;
@@ -117,7 +118,8 @@ export class BeeManager {
     // After a provider switch, the first message also carries the handoff brief.
     const message = kind === "report" ? `[Hive] ${text}` : text;
     const withBrief = bee.handoffBrief ? `${bee.handoffBrief}\n\n---\n\n${message}` : message;
-    this.save({ ...bee, title, busy: true, handoffBrief: undefined, blocks: [...bee.blocks, { kind, text }] });
+    // A message to an archived bee brings it back to the list.
+    this.save({ ...bee, title, busy: true, archived: false, handoffBrief: undefined, blocks: [...bee.blocks, { kind, text }] });
     this.runtimeFor(beeId).send(withBrief);
   }
 
@@ -147,8 +149,7 @@ export class BeeManager {
     if (bee.provider === provider) return this.setModel(beeId, model);
     if (bee.busy) throw new Error("The bee is still working. Switch when it stops.");
 
-    this.runtimes.get(beeId)?.close();
-    this.runtimes.delete(beeId);
+    this.closeRuntime(beeId);
     const from = this.engines[bee.provider].name;
     const to = this.engines[provider].name;
     this.save({
@@ -177,8 +178,7 @@ export class BeeManager {
     const wt = bee.worktree;
     const result = mergeWorktree(bee.cwd, wt, bee.title);
     if (result.ok) {
-      this.runtimes.get(beeId)?.close();
-      this.runtimes.delete(beeId);
+      this.closeRuntime(beeId);
       removeWorktree(bee.cwd, wt);
       const text = `${result.summary} The worktree was removed and this bee is archived.`;
       this.save({ ...bee, worktree: undefined, archived: true, blocks: [...bee.blocks, { kind: "note", text }] });
@@ -199,6 +199,31 @@ export class BeeManager {
       return `${result.message} Asked the bee to rebase and fix it. Merge again when it's done.`;
     }
     return result.message;
+  }
+
+  // Hides a bee from the lists and closes its session. Its transcript and
+  // worktree stay, and a new message brings it back.
+  archive(beeId: string) {
+    this.closeRuntime(beeId);
+    this.save({ ...this.get(beeId), busy: false, archived: true });
+  }
+
+  // Deletes a bee for good: its record, its worktree and branch (even with
+  // unmerged work), and the provider's own copy of the session.
+  async delete(beeId: string) {
+    const bee = this.get(beeId);
+    if (bee.role === "queen") throw new Error("The Queen can't be deleted.");
+    this.closeRuntime(beeId);
+    if (bee.worktree) removeWorktree(bee.cwd, bee.worktree);
+    if (bee.providerSessionId) {
+      const cwd = bee.worktree?.path ?? bee.cwd;
+      await this.engines[bee.provider].deleteSession?.(bee.providerSessionId, cwd).catch(() => {
+        // Already gone, or never saved. Nothing to clean up.
+      });
+    }
+    this.bees.delete(beeId);
+    this.store.delete(beeId);
+    this.hooks.onBeeDeleted(beeId);
   }
 
   // Stops the current turn. The session stays, so you can keep talking.
@@ -239,6 +264,12 @@ export class BeeManager {
       this.waiting.set(request.id, resolve);
       signal.addEventListener("abort", () => this.answerPermission(beeId, request.id, "deny"), { once: true });
     });
+  }
+
+  // Ends the bee's live session, if it has one.
+  private closeRuntime(beeId: string) {
+    this.runtimes.get(beeId)?.close();
+    this.runtimes.delete(beeId);
   }
 
   private dropRequest(beeId: string, requestId: string) {

@@ -80,6 +80,8 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       listLimits: () => bees.listLimits(),
       createBee: ({ cwd, provider, model, worktree }) => bees.create(cwd, provider, model, { worktree }),
       mergeBee: ({ beeId }) => bees.merge(beeId),
+      archiveBee: ({ beeId }) => bees.archive(beeId),
+      deleteBee: ({ beeId }) => bees.delete(beeId),
       sendMessage: ({ beeId, text }) => bees.send(beeId, text),
       setModel: ({ beeId, model }) => bees.setModel(beeId, model),
       switchProvider: ({ beeId, provider, model }) => bees.switchProvider(beeId, provider, model),
@@ -113,6 +115,7 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
 // the bees it started.
 const bees: BeeManager = new BeeManager(engines, new BeeStore(DB_PATH), {
   onBee: (bee) => rpc.send.beeUpdated(bee),
+  onBeeDeleted: (beeId) => rpc.send.beeDeleted({ beeId }),
   onLimits: (limits) => rpc.send.limitsUpdated(limits),
   onAttention: (bee, reason) => queen.report(bee, reason),
   extrasFor: (bee) => (bee.role === "queen" ? queen.extras() : undefined),

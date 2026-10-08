@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Crown, GitBranch, GitMerge, PanelRight } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Archive, Crown, GitBranch, GitMerge, PanelRight, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -152,6 +152,12 @@ function ChatHeader({ bee, cwd, codeOpen, onToggleCode }: HeaderProps) {
             Merge
           </Button>
         )}
+        {bee && !isQueen && !bee.archived && (
+          <Button size="icon-sm" variant="ghost" title="Archive: hide it, keep the transcript" onClick={() => rpc.request.archiveBee({ beeId: bee.id })}>
+            <Archive />
+          </Button>
+        )}
+        {bee && !isQueen && <DeleteButton beeId={bee.id} hasWorktree={!!bee.worktree} />}
         {onToggleCode && (
           <Button
             size="icon-sm"
@@ -165,6 +171,32 @@ function ChatHeader({ bee, cwd, codeOpen, onToggleCode }: HeaderProps) {
         )}
       </div>
     </header>
+  );
+}
+
+// Deletes a bee after a second click within a few seconds, since it can't be
+// undone: the transcript, the worktree and branch, and the saved session go.
+function DeleteButton({ beeId, hasWorktree }: { beeId: string; hasWorktree: boolean }) {
+  const [armed, setArmed] = useState(false);
+
+  useEffect(() => {
+    if (!armed) return;
+    const id = setTimeout(() => setArmed(false), 3000);
+    return () => clearTimeout(id);
+  }, [armed]);
+
+  if (!armed) {
+    return (
+      <Button size="icon-sm" variant="ghost" title="Delete this session" onClick={() => setArmed(true)}>
+        <Trash2 />
+      </Button>
+    );
+  }
+  return (
+    <Button size="sm" variant="destructive" onClick={() => rpc.request.deleteBee({ beeId })}>
+      <Trash2 />
+      {hasWorktree ? "Delete with its branch?" : "Delete for good?"}
+    </Button>
   );
 }
 

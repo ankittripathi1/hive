@@ -1,5 +1,6 @@
 import {
   createSdkMcpServer,
+  deleteSession,
   query,
   tool,
   type CanUseTool,
@@ -33,6 +34,9 @@ export const claudeEngine: Engine = {
     return modelsCache;
   },
   start,
+  // Removes the session's file from ~/.claude/projects, so deleted sessions
+  // don't show up in `claude --resume` either.
+  deleteSession: (sessionId, cwd) => deleteSession(sessionId, { dir: cwd }),
 };
 
 // Starts one Claude Code session. Messages pushed with send() go in as user

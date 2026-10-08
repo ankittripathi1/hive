@@ -56,4 +56,7 @@ export interface Engine {
   name: string;
   listModels(): Promise<ModelInfo[]>;
   start(opts: StartOptions): Runtime;
+  // Deletes the provider's own saved copy of a session, when it keeps one.
+  // `cwd` is the folder the session ran in.
+  deleteSession?(sessionId: string, cwd: string): Promise<void>;
 }

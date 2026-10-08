@@ -35,7 +35,7 @@ export default function App() {
     rpc.request.openQueen({});
   }, []);
 
-  const workers = bees.filter((b) => b.role === "worker" && !b.archived);
+  const workers = bees.filter((b) => b.role === "worker");
 
   // Opens a bee in its project's view, for example from the Queen's overview.
   function openBee(beeId: string) {
@@ -63,7 +63,7 @@ export default function App() {
           <SessionList
             title="Bees"
             subtitle="Every open session, in all projects"
-            bees={workers}
+            bees={workers.filter((b) => !b.archived)}
             providers={providers}
             selection={null}
             onSelect={(s) => s.kind === "bee" && openBee(s.beeId)}
@@ -127,7 +127,7 @@ function ProjectView({
   onToggleCode,
   defaultModel,
 }: ProjectViewProps) {
-  const newest = [...workers].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const newest = workers.filter((b) => !b.archived).sort((a, b) => b.updatedAt - a.updatedAt)[0];
   const current: Selection = selection ?? (newest ? { kind: "bee", beeId: newest.id } : { kind: "new", cwd: path });
   const bee = current.kind === "bee" ? workers.find((b) => b.id === current.beeId) : undefined;
 

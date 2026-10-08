@@ -22,6 +22,11 @@ export class BeeStore {
     return rows.map((row) => JSON.parse(row.data));
   }
 
+  // Removes a bee for good.
+  delete(beeId: string) {
+    this.db.query("DELETE FROM bees WHERE id = ?1").run(beeId);
+  }
+
   // Inserts the bee, or replaces the saved copy.
   save(bee: Bee) {
     this.db
