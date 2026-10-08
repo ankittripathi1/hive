@@ -1,7 +1,10 @@
-import { BrowserView, BrowserWindow, Updater } from "electrobun/main";
+import { BrowserView, BrowserWindow, Updater, Utils } from "electrobun/main";
 import type { HiveRPC } from "../shared/rpc";
 import { claudeEngine } from "./engines/claude";
 import { BeeManager } from "./beeManager";
+import { BeeStore } from "./beeStore";
+import { DB_PATH, loadConfig } from "./home";
+import { addProject, projectList, removeProject } from "./projects";
 
 const DEV_SERVER_PORT = 5173;
 const DEV_SERVER_URL = `http://localhost:${DEV_SERVER_PORT}`;
@@ -23,6 +26,7 @@ async function getMainViewUrl(): Promise<string> {
   return "views://mainview/index.html";
 }
 
+const config = await loadConfig();
 const engines = { claude: claudeEngine };
 
 // Requests the UI can make. Bee changes go back as "beeUpdated" messages.
@@ -40,7 +44,21 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
         console.log("listProviders:", providers.map((p) => `${p.name} has ${p.models.length} models`).join(", "));
         return providers;
       },
+      listProjects: () => projectList(config),
+      // Opens the Mac folder picker, starting in the projects folder.
+      // Cancelling it leaves the list as it was.
+      addProject: async () => {
+        const [path] = await Utils.openFileDialog({
+          startingFolder: config.projectsDir,
+          canChooseFiles: false,
+          canChooseDirectory: true,
+          allowsMultipleSelection: false,
+        });
+        return path ? addProject(config, path) : projectList(config);
+      },
+      removeProject: ({ path }) => removeProject(config, path),
       listBees: () => bees.list(),
+      listLimits: () => bees.listLimits(),
       createBee: ({ cwd, provider, model }) => bees.create(cwd, provider, model),
       sendMessage: ({ beeId, text }) => bees.send(beeId, text),
       setModel: ({ beeId, model }) => bees.setModel(beeId, model),
@@ -50,8 +68,11 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
   },
 });
 
-// Every bee change is pushed to the UI.
-const bees = new BeeManager(engines, (bee) => rpc.send.beeUpdated(bee));
+// Bees are saved in ~/.hive/hive.db. Every change is pushed to the UI.
+const bees = new BeeManager(engines, new BeeStore(DB_PATH), {
+  onBee: (bee) => rpc.send.beeUpdated(bee),
+  onLimits: (limits) => rpc.send.limitsUpdated(limits),
+});
 
 const url = await getMainViewUrl();
 

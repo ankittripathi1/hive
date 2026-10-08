@@ -1,5 +1,5 @@
 import type { RPCSchema } from "electrobun/view";
-import type { Bee, ProviderId, ProviderInfo } from "./bee";
+import type { Bee, PlanLimits, Project, ProviderId, ProviderInfo } from "./bee";
 
 // The contract between Bun and the UI.
 // "bun" = what Bun handles. "webview" = what the UI handles.
@@ -7,7 +7,11 @@ export type HiveRPC = {
   bun: RPCSchema<{
     requests: {
       listProviders: { params: {}; response: ProviderInfo[] };
+      listProjects: { params: {}; response: Project[] };
+      addProject: { params: {}; response: Project[] }; // opens the folder picker
+      removeProject: { params: { path: string }; response: Project[] };
       listBees: { params: {}; response: Bee[] };
+      listLimits: { params: {}; response: PlanLimits[] };
       createBee: { params: { cwd: string; provider: ProviderId; model: string }; response: Bee };
       sendMessage: { params: { beeId: string; text: string }; response: void };
       setModel: { params: { beeId: string; model: string }; response: void };
@@ -19,6 +23,7 @@ export type HiveRPC = {
     requests: {};
     messages: {
       beeUpdated: Bee;
+      limitsUpdated: PlanLimits;
     };
   }>;
 };

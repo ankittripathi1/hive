@@ -1,56 +1,84 @@
 import { useState } from "react";
 import { BeeHeader } from "@/components/BeeHeader";
+import { Composer } from "@/components/Composer";
+import { Sidebar, type Selection } from "@/components/Sidebar";
 import { StatsBar } from "@/components/StatsBar";
 import { Transcript } from "@/components/Transcript";
-import { Composer } from "@/components/Composer";
 import { useBees } from "@/hooks/useBees";
+import { useLimits } from "@/hooks/useLimits";
+import { useProjects } from "@/hooks/useProjects";
 import { useProviders } from "@/hooks/useProviders";
 import { rpc } from "./rpc";
 import type { ProviderId } from "../shared/bee";
 
 export default function App() {
   const providers = useProviders();
+  const projects = useProjects();
+  const limits = useLimits();
   const bees = useBees();
-  const [beeId, setBeeId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<Selection | null>(null);
 
-  // Choices for the next new bee. Once a bee exists, its own record wins.
-  const [cwd, setCwd] = useState("/Users/ankittripathi/Developer/hive");
+  // Choices for the next new session. Once a bee exists, its own record wins.
   const [provider, setProvider] = useState<ProviderId>("claude");
   const [model, setModel] = useState("sonnet");
 
-  const bee = beeId ? bees[beeId] : undefined;
+  const bee = selection?.kind === "bee" ? bees[selection.beeId] : undefined;
+  const cwd = selection?.kind === "new" ? selection.cwd : bee?.cwd;
 
-  // The first message creates the bee. Later messages go to it, even mid-turn.
+  // In a new session, the first message creates the bee and selects it.
+  // After that, messages go to the bee, even mid-turn.
   async function submit(text: string) {
-    let id = beeId;
-    if (!id) {
-      id = (await rpc.request.createBee({ cwd, provider, model })).id;
-      setBeeId(id);
+    if (selection?.kind === "new") {
+      const created = await rpc.request.createBee({ cwd: selection.cwd, provider, model });
+      setSelection({ kind: "bee", beeId: created.id });
+      await rpc.request.sendMessage({ beeId: created.id, text });
+    } else if (bee) {
+      await rpc.request.sendMessage({ beeId: bee.id, text });
     }
-    await rpc.request.sendMessage({ beeId: id, text });
   }
 
   function changeModel(next: string) {
     setModel(next);
-    if (beeId) rpc.request.setModel({ beeId, model: next });
+    if (bee) rpc.request.setModel({ beeId: bee.id, model: next });
   }
 
   return (
-    <div className="flex h-screen flex-col bg-background text-foreground">
-      <BeeHeader
-        bee={bee}
-        providers={providers}
-        cwd={cwd}
-        provider={provider}
-        model={model}
-        onCwdChange={setCwd}
-        onProviderChange={setProvider}
-        onModelChange={changeModel}
-        onStop={() => beeId && rpc.request.interrupt({ beeId })}
+    <div className="flex h-screen bg-background text-foreground">
+      <Sidebar
+        projects={projects.projects}
+        bees={Object.values(bees)}
+        limits={limits}
+        selection={selection}
+        onSelect={setSelection}
+        onAddProject={projects.add}
+        onRemoveProject={projects.remove}
       />
-      <StatsBar bee={bee} />
-      <Transcript blocks={bee?.blocks ?? []} />
-      <Composer placeholder={bee?.busy ? "Steer the bee..." : "Message the bee..."} onSubmit={submit} />
+      <main className="flex min-w-0 flex-1 flex-col">
+        {cwd ? (
+          <>
+            <BeeHeader
+              bee={bee}
+              cwd={cwd}
+              providers={providers}
+              provider={provider}
+              model={model}
+              onProviderChange={setProvider}
+              onModelChange={changeModel}
+              onStop={() => bee && rpc.request.interrupt({ beeId: bee.id })}
+            />
+            <StatsBar bee={bee} />
+            <Transcript blocks={bee?.blocks ?? []} />
+            <Composer
+              placeholder={bee?.busy ? "Steer the bee..." : "Message the bee..."}
+              onSubmit={submit}
+            />
+          </>
+        ) : (
+          <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+            Add a project on the left, then press + to start a session.
+          </div>
+        )}
+      </main>
     </div>
   );
 }

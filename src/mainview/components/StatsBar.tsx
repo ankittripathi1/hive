@@ -1,6 +1,7 @@
 import { emptyUsage, type Bee } from "../../shared/bee";
 
-// Whole-session numbers for the current bee: tokens, cache, cost and plan limits.
+// Whole-session numbers for the current bee: tokens, cache and cost.
+// Plan limits are account-wide, so they live in the sidebar instead.
 export function StatsBar({ bee }: { bee?: Bee }) {
   const usage = bee?.usage ?? emptyUsage;
   const totalIn = usage.input + usage.cacheRead + usage.cacheWrite;
@@ -14,12 +15,6 @@ export function StatsBar({ bee }: { bee?: Bee }) {
       <Stat label="cache write" value={usage.cacheWrite} />
       <Stat label="hit" value={`${hit}%`} />
       <Stat label="cost" value={`$${(bee?.costUsd ?? 0).toFixed(4)}`} />
-      {bee?.limits && (
-        <>
-          <Stat label="5h" value={`${Math.round(bee.limits.fiveHour * 100)}%`} />
-          <Stat label="7d" value={`${Math.round(bee.limits.sevenDay * 100)}%`} />
-        </>
-      )}
     </div>
   );
 }

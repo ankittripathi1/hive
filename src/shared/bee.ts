@@ -15,6 +15,9 @@ export const emptyUsage: Usage = {
   cacheWrite: 0,
 };
 
+// A folder in the projects folder.
+export type Project = { name: string; path: string };
+
 export type ModelInfo = { id: string; name: string; description?: string };
 
 export type ProviderInfo = {
@@ -48,5 +51,8 @@ export type Bee = {
   busy: boolean; // a turn is running
   usage: Usage; // whole session
   costUsd: number; // whole session
-  limits?: { fiveHour: number; sevenDay: number }; // subscription use, 0 to 1
 };
+
+// How much of the subscription's usage windows is used, from 0 to 1.
+// It belongs to the account, not to one bee, so Hive keeps one per provider.
+export type PlanLimits = { provider: ProviderId; fiveHour: number; sevenDay: number };

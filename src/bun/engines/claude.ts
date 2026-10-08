@@ -93,11 +93,16 @@ async function fetchModels(): Promise<ModelInfo[]> {
   });
   try {
     const models = await q.supportedModels();
-    return models.map((m) => ({
-      id: m.value,
-      name: m.displayName,
-      description: m.description,
-    }));
+    return (
+      models
+        // "default" is another name for one of the other models, so it would show twice.
+        .filter((m) => m.value !== "default")
+        .map((m) => ({
+          id: m.value,
+          name: m.displayName,
+          description: m.description,
+        }))
+    );
   } finally {
     q.close();
   }

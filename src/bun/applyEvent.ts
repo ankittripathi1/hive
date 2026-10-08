@@ -23,7 +23,7 @@ export function applyEvent(bee: Bee, e: EngineEvent): Bee {
     case "turn_done":
       return { ...bee, busy: false, usage: addUsage(bee.usage, e.usage), costUsd: bee.costUsd + e.costUsd };
     case "limits":
-      return { ...bee, limits: { fiveHour: e.fiveHour, sevenDay: e.sevenDay } };
+      return bee; // account-wide, BeeManager keeps it outside the bee
     case "exited":
       return { ...bee, busy: false };
   }

@@ -1,18 +1,34 @@
-import { basename } from "node:path";
-import { emptyUsage, type Bee, type ProviderId } from "../shared/bee";
+import { emptyUsage, type Bee, type PlanLimits, type ProviderId } from "../shared/bee";
 import { applyEvent } from "./applyEvent";
+import type { BeeStore } from "./beeStore";
 import type { Engine, EngineEvent, Runtime } from "./engines/types";
 
+type Listeners = {
+  onBee: (bee: Bee) => void; // a bee changed
+  onLimits: (limits: PlanLimits) => void; // a provider reported new plan use
+};
+
 // Owns every bee. A bee is a record; a runtime is the live session behind it.
-// A runtime can end or crash. The bee and its transcript stay.
+// A runtime can end or crash. The bee and its transcript stay, saved in the store.
 export class BeeManager {
   private bees = new Map<string, Bee>();
   private runtimes = new Map<string, Runtime>();
+  private limits = new Map<ProviderId, PlanLimits>();
 
+  // Loads saved bees. None of them has a live session after a restart, so
+  // none is busy. Their next message resumes the old conversation.
   constructor(
     private engines: Record<ProviderId, Engine>,
-    private onChange: (bee: Bee) => void,
-  ) {}
+    private store: BeeStore,
+    private listeners: Listeners,
+  ) {
+    for (const bee of store.loadAll()) this.bees.set(bee.id, { ...bee, busy: false });
+  }
+
+  // The latest plan use per provider. It's account-wide, so it's not part of any bee.
+  listLimits(): PlanLimits[] {
+    return [...this.limits.values()];
+  }
 
   list(): Bee[] {
     return [...this.bees.values()];
@@ -21,7 +37,7 @@ export class BeeManager {
   create(cwd: string, provider: ProviderId, model: string): Bee {
     const bee: Bee = {
       id: crypto.randomUUID(),
-      title: basename(cwd),
+      title: "New session",
       cwd,
       provider,
       model,
@@ -35,10 +51,12 @@ export class BeeManager {
   }
 
   // Adds the user's message to the transcript and sends it. Mid-turn this
-  // steers the bee, since Claude Code reads it right away.
+  // steers the bee, since Claude Code reads it right away. The first message
+  // also becomes the bee's title, so the sidebar shows what each bee is for.
   send(beeId: string, text: string) {
     const bee = this.get(beeId);
-    this.save({ ...bee, busy: true, blocks: [...bee.blocks, { kind: "user", text }] });
+    const title = bee.blocks.length === 0 ? titleFrom(text) : bee.title;
+    this.save({ ...bee, title, busy: true, blocks: [...bee.blocks, { kind: "user", text }] });
     this.runtimeFor(beeId).send(text);
   }
 
@@ -78,6 +96,13 @@ export class BeeManager {
     // Ignore events from a session that is no longer the bee's live one.
     if (this.runtimes.get(beeId) !== runtime) return;
     if (e.type === "exited") this.runtimes.delete(beeId);
+    if (e.type === "limits") {
+      const bee = this.get(beeId);
+      const limits = { provider: bee.provider, fiveHour: e.fiveHour, sevenDay: e.sevenDay };
+      this.limits.set(bee.provider, limits);
+      this.listeners.onLimits(limits);
+      return;
+    }
     this.save(applyEvent(this.get(beeId), e));
   }
 
@@ -89,6 +114,13 @@ export class BeeManager {
 
   private save(bee: Bee) {
     this.bees.set(bee.id, bee);
-    this.onChange(bee);
+    this.store.save(bee);
+    this.listeners.onBee(bee);
   }
+}
+
+// A short one-line title from a message: the first line, cut at 50 characters.
+function titleFrom(text: string): string {
+  const line = text.trim().split("\n")[0];
+  return line.length > 50 ? `${line.slice(0, 50)}...` : line;
 }
