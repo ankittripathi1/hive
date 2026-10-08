@@ -1,4 +1,4 @@
-import { FolderPlus, Plus, X } from "lucide-react";
+import { Crown, FolderPlus, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Bee, PlanLimits, Project } from "../../shared/bee";
@@ -9,6 +9,8 @@ export type Selection = { kind: "bee"; beeId: string } | { kind: "new"; cwd: str
 type Props = {
   projects: Project[];
   bees: Bee[];
+  queen?: Bee;
+  onOpenQueen: () => void;
   limits: PlanLimits[];
   selection: Selection | null;
   onSelect: (selection: Selection) => void;
@@ -18,14 +20,37 @@ type Props = {
 
 // Left column: the Queen on top, the projects the user added with their
 // sessions, and the plan limits at the bottom.
-export function Sidebar({ projects, bees, limits, selection, onSelect, onAddProject, onRemoveProject }: Props) {
+export function Sidebar({
+  projects,
+  bees,
+  queen,
+  onOpenQueen,
+  limits,
+  selection,
+  onSelect,
+  onAddProject,
+  onRemoveProject,
+}: Props) {
   const beesByCwd = new Map<string, Bee[]>();
-  for (const b of bees) beesByCwd.set(b.cwd, [...(beesByCwd.get(b.cwd) ?? []), b]);
+  for (const b of bees) {
+    if (b.role === "worker") beesByCwd.set(b.cwd, [...(beesByCwd.get(b.cwd) ?? []), b]);
+  }
+  const queenActive = !!queen && selection?.kind === "bee" && selection.beeId === queen.id;
 
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r">
       <div className="border-b p-3">
-        <div className="rounded-md px-2 py-1.5 text-sm text-muted-foreground">Queen (coming soon)</div>
+        <button
+          className={cn(
+            "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted",
+            queenActive && "bg-muted",
+          )}
+          onClick={onOpenQueen}
+        >
+          <Crown className="size-4 text-amber-400" />
+          <span className="flex-1 font-medium">Queen</span>
+          {queen && <StatusDot bee={queen} />}
+        </button>
       </div>
       <div className="flex items-center justify-between px-5 pt-3 pb-1">
         <span className="text-xs font-medium text-muted-foreground uppercase">Projects</span>
@@ -101,22 +126,30 @@ function ProjectRow({ project, bees, selection, onSelect, onRemove }: ProjectRow
             )}
             onClick={() => onSelect({ kind: "bee", beeId: bee.id })}
           >
-            {/* Blue: waiting for a permission answer. Pulsing amber: working. Grey: waiting for a message. */}
-            <span
-              className={cn(
-                "size-1.5 shrink-0 rounded-full",
-                bee.permissionRequests.length > 0
-                  ? "bg-sky-500"
-                  : bee.busy
-                    ? "animate-pulse bg-amber-400"
-                    : "bg-muted-foreground/50",
-              )}
-            />
-            <span className="truncate">{bee.title}</span>
+            <StatusDot bee={bee} />
+            <span className="min-w-0 flex-1 truncate">{bee.title}</span>
+            {bee.startedBy === "queen" && <Crown className="size-3 shrink-0 text-amber-400/70" aria-label="Started by the Queen" />}
           </button>
         );
       })}
     </div>
+  );
+}
+
+// A bee's state as a dot. Blue: waiting for a permission answer.
+// Pulsing amber: working. Grey: waiting for a message.
+function StatusDot({ bee }: { bee: Bee }) {
+  return (
+    <span
+      className={cn(
+        "size-1.5 shrink-0 rounded-full",
+        bee.permissionRequests.length > 0
+          ? "bg-sky-500"
+          : bee.busy
+            ? "animate-pulse bg-amber-400"
+            : "bg-muted-foreground/50",
+      )}
+    />
   );
 }
 

@@ -24,6 +24,13 @@ export default function App() {
   const [model, setModel] = useState("sonnet");
 
   const bee = selection?.kind === "bee" ? bees[selection.beeId] : undefined;
+  const queen = Object.values(bees).find((b) => b.role === "queen");
+
+  // Opens the Queen's chat. Bun creates the Queen the first time.
+  async function openQueen() {
+    const q = await rpc.request.openQueen({});
+    setSelection({ kind: "bee", beeId: q.id });
+  }
   const cwd = selection?.kind === "new" ? selection.cwd : bee?.cwd;
 
   // In a new session, the first message creates the bee and selects it.
@@ -48,6 +55,8 @@ export default function App() {
       <Sidebar
         projects={projects.projects}
         bees={Object.values(bees)}
+        queen={queen}
+        onOpenQueen={openQueen}
         limits={limits}
         selection={selection}
         onSelect={setSelection}
@@ -80,13 +89,15 @@ export default function App() {
               />
             )}
             <Composer
-              placeholder={bee?.busy ? "Steer the bee..." : "Message the bee..."}
+              placeholder={
+                bee?.role === "queen" ? "Message the Queen..." : bee?.busy ? "Steer the bee..." : "Message the bee..."
+              }
               onSubmit={submit}
             />
           </>
         ) : (
           <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-            Add a project on the left, then press + to start a session.
+            Talk to the Queen, or add a project on the left and press + to start a session.
           </div>
         )}
       </main>

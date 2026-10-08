@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import type { ModelInfo, PermissionAnswer, PermissionRequest, ProviderId, Usage } from "../../shared/bee";
 
 // What a running CLI tells Hive. BeeManager turns these into Bee updates.
@@ -19,6 +20,25 @@ export type StartOptions = {
   // The bee waits until the promise resolves. The signal fires if the
   // request is cancelled, for example when the turn is interrupted.
   askPermission: (request: PermissionRequest, signal: AbortSignal) => Promise<PermissionAnswer>;
+  // Extra setup for special sessions, like the Queen. Engines that can't
+  // support a part simply skip it.
+  extras?: SessionExtras;
+};
+
+export type SessionExtras = {
+  instructions?: string; // added to the end of the agent's system prompt
+  tools?: HiveTool[]; // Hive's own tools, which run inside Hive's process
+  extraDirs?: string[]; // folders the agent may also work in, besides cwd
+};
+
+// A tool Hive gives to an agent. `input` describes the arguments with zod,
+// and `run` returns the text the agent sees as the tool's result.
+// Build one with hiveTool() so `run` gets typed arguments.
+export type HiveTool = {
+  name: string;
+  description: string;
+  input: z.ZodRawShape;
+  run: (args: Record<string, unknown>) => Promise<string>;
 };
 
 // One live session for a bee. It can end or crash; the bee record stays,

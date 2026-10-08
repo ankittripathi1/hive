@@ -1,13 +1,16 @@
 import {
+  createSdkMcpServer,
   query,
+  tool,
   type CanUseTool,
+  type Options,
   type PermissionResult,
   type PermissionUpdate,
   type SDKMessage,
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import type { ModelInfo, Usage } from "../../shared/bee";
-import type { Engine, EngineEvent, Runtime, StartOptions } from "./types";
+import type { Engine, EngineEvent, Runtime, SessionExtras, StartOptions } from "./types";
 
 // The user's own `claude`, so Hive runs the same version and login as their
 // terminal. If it's missing, the SDK falls back to its bundled copy.
@@ -47,6 +50,7 @@ function start(opts: StartOptions): Runtime {
       permissionMode: "acceptEdits",
       canUseTool: askUser(opts.askPermission),
       pathToClaudeCodeExecutable: CLAUDE_PATH,
+      ...extraOptions(opts.extras),
     },
   });
 
@@ -90,10 +94,43 @@ function start(opts: StartOptions): Runtime {
   };
 }
 
+// Turns Hive's session extras into SDK options. Hive's tools become an
+// in-process MCP server named "hive", so Claude sees them as mcp__hive__<name>.
+// askUser() lets them run without a prompt, since they are Hive's own code.
+function extraOptions(extras: SessionExtras | undefined): Partial<Options> {
+  if (!extras) return {};
+  const tools = extras.tools ?? [];
+  return {
+    systemPrompt: extras.instructions
+      ? { type: "preset", preset: "claude_code", append: extras.instructions }
+      : undefined,
+    additionalDirectories: extras.extraDirs,
+    mcpServers: tools.length
+      ? {
+          hive: createSdkMcpServer({
+            name: "hive",
+            tools: tools.map((t) =>
+              tool(t.name, t.description, t.input, async (args) => {
+                try {
+                  return { content: [{ type: "text", text: await t.run(args) }] };
+                } catch (err) {
+                  return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
+                }
+              }),
+            ),
+          }),
+        }
+      : undefined,
+  };
+}
+
 // Turns Claude Code's permission check into a question for the user, and
 // the user's answer back into what Claude Code expects.
 function askUser(askPermission: StartOptions["askPermission"]): CanUseTool {
   return async (toolName, input, options): Promise<PermissionResult> => {
+    // Hive's own tools (an in-process server this SDK host registered).
+    if (options.mcpServer?.source === "sdk") return { behavior: "allow", updatedInput: input };
+
     const answer = await askPermission(
       {
         id: options.toolUseID,

@@ -22,13 +22,13 @@ export function BeeHeader({ bee, cwd, providers, provider, model, onProviderChan
   const models = providers.find((p) => p.id === current)?.models ?? [];
   const needsYou = (bee?.permissionRequests.length ?? 0) > 0;
   const status = !bee ? "new" : needsYou ? "needs you" : bee.busy ? "working" : "waiting";
-  const projectName = cwd.split("/").pop();
+  const subtitle = bee?.role === "queen" ? "Your main agent, in ~/.hive" : cwd.split("/").pop();
 
   return (
     <header className="flex items-center gap-2 border-b p-3">
       <div className="min-w-0 flex-1">
         <div className="truncate font-medium">{bee?.title ?? "New session"}</div>
-        <div className="truncate text-xs text-muted-foreground">{projectName}</div>
+        <div className="truncate text-xs text-muted-foreground">{subtitle}</div>
       </div>
       <Select value={current} onValueChange={(v) => onProviderChange(v as ProviderId)} disabled={!!bee}>
         <SelectTrigger className="w-36">

@@ -5,6 +5,7 @@ import { BeeManager } from "./beeManager";
 import { BeeStore } from "./beeStore";
 import { DB_PATH, loadConfig } from "./home";
 import { addProject, projectList, removeProject } from "./projects";
+import { Queen } from "./queen";
 
 const DEV_SERVER_PORT = 5173;
 const DEV_SERVER_URL = `http://localhost:${DEV_SERVER_PORT}`;
@@ -58,6 +59,7 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       },
       removeProject: ({ path }) => removeProject(config, path),
       listBees: () => bees.list(),
+      openQueen: () => queen.open(),
       listLimits: () => bees.listLimits(),
       createBee: ({ cwd, provider, model }) => bees.create(cwd, provider, model),
       sendMessage: ({ beeId, text }) => bees.send(beeId, text),
@@ -70,9 +72,21 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
 });
 
 // Bees are saved in ~/.hive/hive.db. Every change is pushed to the UI.
-const bees = new BeeManager(engines, new BeeStore(DB_PATH), {
+// The Queen hooks in: its session setup, its free reads, and reports about
+// the bees it started.
+const bees: BeeManager = new BeeManager(engines, new BeeStore(DB_PATH), {
   onBee: (bee) => rpc.send.beeUpdated(bee),
   onLimits: (limits) => rpc.send.limitsUpdated(limits),
+  onAttention: (bee, reason) => queen.report(bee, reason),
+  extrasFor: (bee) => (bee.role === "queen" ? queen.extras() : undefined),
+  autoAnswer: (bee, request) => queen.autoAnswer(bee, request),
+});
+
+const queen: Queen = new Queen({
+  bees,
+  config,
+  defaultModel: "sonnet",
+  onProjects: (projects) => rpc.send.projectsUpdated(projects),
 });
 
 const url = await getMainViewUrl();

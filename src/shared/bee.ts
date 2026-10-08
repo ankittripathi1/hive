@@ -37,11 +37,14 @@ export type Block =
       output?: string;
       isError?: boolean;
     }
-  | { kind: "note"; text: string }; // "Switched to opus", later "Handoff from codex"
+  | { kind: "note"; text: string } // "Switched to opus", later "Handoff from codex"
+  | { kind: "report"; text: string }; // Hive telling the Queen about one of its bees
 
 // A bee is a record Hive owns. The live session behind it can end and be resumed.
 export type Bee = {
   id: string;
+  role: "queen" | "worker"; // there is one Queen; every other session is a worker
+  startedBy: "user" | "queen"; // the Queen gets reports about the bees it started
   title: string;
   cwd: string;
   provider: ProviderId;

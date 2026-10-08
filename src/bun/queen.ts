@@ -1,0 +1,249 @@
+import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { basename, join } from "node:path";
+import { z } from "zod";
+import type { Bee, Block, PermissionAnswer, PermissionRequest, Project } from "../shared/bee";
+import type { BeeManager } from "./beeManager";
+import type { HiveTool, SessionExtras } from "./engines/types";
+import { HIVE_DIR, type Config } from "./home";
+import { addProject } from "./projects";
+
+// The Queen's own instructions file. Hive creates it once and never changes
+// it again, so the user can add their own rules for the Queen there.
+const QUEEN_NOTES = join(HIVE_DIR, "CLAUDE.md");
+
+// Tools that only read. The Queen may use them anywhere without asking,
+// so it can look at every project. Anything else still asks the user.
+const READ_ONLY_TOOLS = new Set(["Read", "Glob", "Grep", "LS"]);
+
+// How much of a bee's transcript the Queen sees in a report or read_bee.
+const SNIPPET_CHARS = 800;
+
+type QueenOptions = {
+  bees: BeeManager;
+  config: Config;
+  defaultModel: string;
+  onProjects: (projects: Project[]) => void; // the sidebar's project list changed
+};
+
+// The Queen: the main agent the user talks to. It lives in ~/.hive, can read
+// every project, and works through worker bees, which it starts and steers
+// with Hive's tools. Hive reports back to it when one of its bees finishes a
+// turn or needs the user.
+export class Queen {
+  constructor(private opts: QueenOptions) {
+    if (!existsSync(QUEEN_NOTES)) {
+      Bun.write(QUEEN_NOTES, "# Notes for the Queen\n\nAdd your own instructions for the Queen here.\n");
+    }
+  }
+
+  // Returns the Queen's bee, creating it the first time.
+  open(): Bee {
+    const existing = this.opts.bees.list().find((b) => b.role === "queen");
+    if (existing) return existing;
+    return this.opts.bees.create(HIVE_DIR, "claude", this.opts.defaultModel, { role: "queen", title: "Queen" });
+  }
+
+  // The Queen's session setup: its rules, its tools, and the notes and docs
+  // folders, which it may write to without asking.
+  extras(): SessionExtras {
+    const { config } = this.opts;
+    return {
+      instructions: queenInstructions(config),
+      tools: this.tools(),
+      extraDirs: [config.notesDir, config.docsDir],
+    };
+  }
+
+  // Lets the Queen read anywhere without a prompt. Returns undefined for
+  // everything else, so the user is asked as usual.
+  autoAnswer(bee: Bee, request: PermissionRequest): PermissionAnswer | undefined {
+    if (bee.role === "queen" && READ_ONLY_TOOLS.has(request.toolName)) return "allow";
+    return undefined;
+  }
+
+  // Tells the Queen about a bee it started: it finished a turn, or it waits
+  // for the user. Bees the user started on their own are not reported.
+  report(bee: Bee, reason: "turn_done" | "permission") {
+    if (bee.startedBy !== "queen") return;
+    const queen = this.opts.bees.list().find((b) => b.role === "queen");
+    if (!queen) return;
+
+    const who = `Bee "${bee.title}" (id ${bee.id}) in ${basename(bee.cwd)}`;
+    const text =
+      reason === "permission"
+        ? `${who} is waiting for the user to allow: ${bee.permissionRequests.at(-1)?.title}. Tell the user to open its tab.`
+        : `${who} finished its turn. Its last message:\n${lastText(bee.blocks)}`;
+    this.opts.bees.send(queen.id, text, "report");
+  }
+
+  // The tools the Queen gets. Each returns plain text for the model to read.
+  private tools(): HiveTool[] {
+    const { bees, config } = this.opts;
+
+    return [
+      hiveTool(
+        "list_projects",
+        "List the project folders in the projects folder, and the projects added to Hive's sidebar.",
+        {},
+        async () => {
+          const folders = readdirSync(config.projectsDir, { withFileTypes: true })
+            .filter((e) => e.isDirectory() && !e.name.startsWith("."))
+            .map((e) => join(config.projectsDir, e.name));
+          const all = [...new Set([...config.projects, ...folders])];
+          return all
+            .map((path) => {
+              const count = bees.list().filter((b) => b.cwd === path && b.role === "worker").length;
+              const added = config.projects.includes(path) ? ", in sidebar" : "";
+              return `${basename(path)}: ${path} (${count} sessions${added})`;
+            })
+            .join("\n");
+        },
+      ),
+
+      hiveTool(
+        "create_project",
+        "Create a new, empty project folder in the projects folder, run git init in it, and add it to the sidebar. " +
+          "Ask the user before you call this.",
+        { name: z.string().regex(/^[\w.-]+$/).describe("Folder name, like dsa-notes. Letters, numbers, - _ . only.") },
+        async ({ name }) => {
+          const path = join(config.projectsDir, name);
+          if (existsSync(path)) throw new Error(`${path} already exists.`);
+          mkdirSync(path, { recursive: true });
+          Bun.spawnSync(["git", "init", "-q"], { cwd: path });
+          this.opts.onProjects(await addProject(config, path));
+          return `Created ${path} and added it to the sidebar.`;
+        },
+      ),
+
+      hiveTool(
+        "start_bee",
+        "Start a worker bee: a new coding session in a project folder, with a task. " +
+          "It runs on its own; Hive reports to you when it finishes a turn or needs the user. Returns the bee's id.",
+        {
+          project_path: z.string().describe("Absolute path of the project folder."),
+          task: z.string().describe("The full task for the bee. It can't see this chat, so include all context."),
+          model: z.string().optional().describe("Model alias, like sonnet, opus or haiku. Defaults to sonnet."),
+        },
+        async ({ project_path, task, model }) => {
+          if (!existsSync(project_path) || !statSync(project_path).isDirectory()) {
+            throw new Error(`${project_path} is not a folder.`);
+          }
+          if (!config.projects.includes(project_path)) this.opts.onProjects(await addProject(config, project_path));
+          const bee = bees.create(project_path, "claude", model ?? this.opts.defaultModel, { startedBy: "queen" });
+          bees.send(bee.id, task);
+          return `Started bee ${bee.id} in ${basename(project_path)}.`;
+        },
+      ),
+
+      hiveTool("list_bees", "List all worker bees with their id, project, title and status.", {}, async () => {
+        const workers = bees.list().filter((b) => b.role === "worker");
+        if (workers.length === 0) return "No bees yet.";
+        return workers
+          .map((b) => `${b.id} | ${basename(b.cwd)} | ${b.title} | ${status(b)} | started by ${b.startedBy}`)
+          .join("\n");
+      }),
+
+      hiveTool(
+        "read_bee",
+        "Read a bee's status and its last few transcript entries.",
+        {
+          bee_id: z.string(),
+          last: z.number().int().min(1).max(20).optional().describe("How many entries. Defaults to 6."),
+        },
+        async ({ bee_id, last }) => {
+          const bee = worker(bees, bee_id);
+          const entries = bee.blocks.slice(-(last ?? 6)).map(describeBlock).join("\n\n");
+          return `${bee.title} in ${bee.cwd}\nStatus: ${status(bee)}\n\n${entries}`;
+        },
+      ),
+
+      hiveTool(
+        "message_bee",
+        "Send a message to a bee. If it is working, this steers it right away.",
+        { bee_id: z.string(), text: z.string() },
+        async ({ bee_id, text }) => {
+          bees.send(worker(bees, bee_id).id, text);
+          return "Sent.";
+        },
+      ),
+
+      hiveTool(
+        "stop_bee",
+        "Stop a bee's current turn. The bee keeps its conversation and can be messaged again.",
+        { bee_id: z.string() },
+        async ({ bee_id }) => {
+          bees.interrupt(worker(bees, bee_id).id);
+          return "Stopped.";
+        },
+      ),
+    ];
+  }
+}
+
+// The Queen's rules, added to its system prompt. They name the folders from
+// the settings, so they are built on every session start.
+function queenInstructions(config: Config): string {
+  return `
+# You are the Queen of Hive
+
+Hive is the user's desktop app for running coding agents. You are the main agent the user talks to.
+Your home folder is ${HIVE_DIR}. The user's projects are in ${config.projectsDir}.
+
+## How you work
+- You do the thinking and planning with the user. Worker bees do the coding. Use start_bee to give a bee a task in a project folder. Write the task so a bee with no other context can do it.
+- You can read any project to understand it. Don't edit files in projects yourself; give that work to a bee.
+- Small writing jobs you do yourself: notes go in ${config.notesDir}, longer documents in ${config.docsDir}, as Markdown files in sensible subfolders (like notes/dsa/two-pointers.md).
+- Before you create a project folder with create_project, ask the user once and wait for a yes.
+- Messages that start with "[Hive report]" come from Hive, not the user. They tell you a bee finished a turn or needs the user. Tell the user in one or two sentences what happened, then wait. Don't give the bee its next task unless the user asked you to.
+- Bees never merge or push on their own. Merging happens only when the user says so.
+- Keep answers short and plain.
+`.trim();
+}
+
+// Wraps a tool so `run` gets arguments typed from its zod shape.
+function hiveTool<S extends z.ZodRawShape>(
+  name: string,
+  description: string,
+  input: S,
+  run: (args: z.infer<z.ZodObject<S>>) => Promise<string>,
+): HiveTool {
+  return { name, description, input, run: (args) => run(args as z.infer<z.ZodObject<S>>) };
+}
+
+// Finds a worker bee by id, or throws a clear error the Queen can read.
+function worker(bees: BeeManager, beeId: string): Bee {
+  const bee = bees.find(beeId);
+  if (!bee || bee.role !== "worker") throw new Error(`No bee with id ${beeId}. Use list_bees.`);
+  return bee;
+}
+
+// A bee's status in a few words.
+function status(bee: Bee): string {
+  if (bee.permissionRequests.length > 0) return "waiting for the user's permission";
+  return bee.busy ? "working" : "idle, waiting for a message";
+}
+
+// The bee's last text message, cut short, for a report.
+function lastText(blocks: Block[]): string {
+  const text = blocks.findLast((b) => b.kind === "text");
+  return text && text.kind === "text" ? cut(text.text) : "(no text)";
+}
+
+// One transcript entry as a short line of text, for read_bee.
+function describeBlock(b: Block): string {
+  switch (b.kind) {
+    case "user":
+      return `User: ${cut(b.text)}`;
+    case "text":
+      return `Bee: ${cut(b.text)}`;
+    case "tool":
+      return `Tool ${b.name}: ${cut(JSON.stringify(b.input), 200)}${b.isError ? " (failed)" : ""}`;
+    case "note":
+    case "report":
+      return `Note: ${cut(b.text)}`;
+  }
+}
+
+function cut(text: string, max = SNIPPET_CHARS): string {
+  return text.length > max ? `${text.slice(0, max)}...` : text;
+}

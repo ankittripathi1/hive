@@ -8,11 +8,24 @@ import {
 } from "../shared/bee";
 import { applyEvent } from "./applyEvent";
 import type { BeeStore } from "./beeStore";
-import type { Engine, EngineEvent, Runtime } from "./engines/types";
+import type { Engine, EngineEvent, Runtime, SessionExtras } from "./engines/types";
 
-type Listeners = {
+type Hooks = {
   onBee: (bee: Bee) => void; // a bee changed
   onLimits: (limits: PlanLimits) => void; // a provider reported new plan use
+  // A bee finished a turn, or started waiting for a permission answer.
+  onAttention?: (bee: Bee, reason: "turn_done" | "permission") => void;
+  // Extra setup for a bee's session, like the Queen's tools. Asked each time a session starts.
+  extrasFor?: (bee: Bee) => SessionExtras | undefined;
+  // Answers a permission request without asking the user, or returns
+  // undefined to ask. The Queen uses it to read any project freely.
+  autoAnswer?: (bee: Bee, request: PermissionRequest) => PermissionAnswer | undefined;
+};
+
+type CreateOptions = {
+  role?: Bee["role"];
+  startedBy?: Bee["startedBy"];
+  title?: string;
 };
 
 // Owns every bee. A bee is a record; a runtime is the live session behind it.
@@ -30,9 +43,13 @@ export class BeeManager {
   constructor(
     private engines: Record<ProviderId, Engine>,
     private store: BeeStore,
-    private listeners: Listeners,
+    private hooks: Hooks,
   ) {
-    for (const bee of store.loadAll()) this.bees.set(bee.id, { ...bee, busy: false, permissionRequests: [] });
+    for (const saved of store.loadAll()) {
+      // Bees saved before roles existed are workers started by the user.
+      const bee: Bee = { ...saved, role: saved.role ?? "worker", startedBy: saved.startedBy ?? "user" };
+      this.bees.set(bee.id, { ...bee, busy: false, permissionRequests: [] });
+    }
   }
 
   // The latest plan use per provider. It's account-wide, so it's not part of any bee.
@@ -44,10 +61,16 @@ export class BeeManager {
     return [...this.bees.values()];
   }
 
-  create(cwd: string, provider: ProviderId, model: string): Bee {
+  find(beeId: string): Bee | undefined {
+    return this.bees.get(beeId);
+  }
+
+  create(cwd: string, provider: ProviderId, model: string, opts: CreateOptions = {}): Bee {
     const bee: Bee = {
       id: crypto.randomUUID(),
-      title: "New session",
+      role: opts.role ?? "worker",
+      startedBy: opts.startedBy ?? "user",
+      title: opts.title ?? NEW_TITLE,
       cwd,
       provider,
       model,
@@ -61,14 +84,16 @@ export class BeeManager {
     return bee;
   }
 
-  // Adds the user's message to the transcript and sends it. Mid-turn this
-  // steers the bee, since Claude Code reads it right away. The first message
-  // also becomes the bee's title, so the sidebar shows what each bee is for.
-  send(beeId: string, text: string) {
+  // Adds a message to the transcript and sends it. Mid-turn this steers the
+  // bee, since Claude Code reads it right away. A "report" is Hive writing to
+  // the Queen about a bee; it shows differently and is marked for the model.
+  // The first user message also becomes the title, so the sidebar shows what
+  // each bee is for.
+  send(beeId: string, text: string, kind: "user" | "report" = "user") {
     const bee = this.get(beeId);
-    const title = bee.blocks.length === 0 ? titleFrom(text) : bee.title;
-    this.save({ ...bee, title, busy: true, blocks: [...bee.blocks, { kind: "user", text }] });
-    this.runtimeFor(beeId).send(text);
+    const title = bee.title === NEW_TITLE && kind === "user" ? titleFrom(text) : bee.title;
+    this.save({ ...bee, title, busy: true, blocks: [...bee.blocks, { kind, text }] });
+    this.runtimeFor(beeId).send(kind === "report" ? `[Hive report] ${text}` : text);
   }
 
   // Changes the model and adds a "Switched to ..." note. A live session
@@ -106,6 +131,7 @@ export class BeeManager {
       resumeId: bee.providerSessionId,
       onEvent: (e) => this.handle(beeId, runtime, e),
       askPermission: (request, signal) => this.askPermission(beeId, request, signal),
+      extras: this.hooks.extrasFor?.(bee),
     });
     this.runtimes.set(beeId, runtime);
     return runtime;
@@ -115,7 +141,12 @@ export class BeeManager {
   // engine cancels the request (turn interrupted), it counts as a deny.
   private askPermission(beeId: string, request: PermissionRequest, signal: AbortSignal) {
     const bee = this.get(beeId);
-    this.save({ ...bee, permissionRequests: [...bee.permissionRequests, request] });
+    const auto = this.hooks.autoAnswer?.(bee, request);
+    if (auto) return Promise.resolve(auto);
+
+    const waitingBee = { ...bee, permissionRequests: [...bee.permissionRequests, request] };
+    this.save(waitingBee);
+    this.hooks.onAttention?.(waitingBee, "permission");
     return new Promise<PermissionAnswer>((resolve) => {
       this.waiting.set(request.id, resolve);
       signal.addEventListener("abort", () => this.answerPermission(beeId, request.id, "deny"), { once: true });
@@ -136,10 +167,12 @@ export class BeeManager {
       const bee = this.get(beeId);
       const limits = { provider: bee.provider, fiveHour: e.fiveHour, sevenDay: e.sevenDay };
       this.limits.set(bee.provider, limits);
-      this.listeners.onLimits(limits);
+      this.hooks.onLimits(limits);
       return;
     }
-    this.save(applyEvent(this.get(beeId), e));
+    const bee = applyEvent(this.get(beeId), e);
+    this.save(bee);
+    if (e.type === "turn_done") this.hooks.onAttention?.(bee, "turn_done");
   }
 
   private get(beeId: string): Bee {
@@ -151,9 +184,12 @@ export class BeeManager {
   private save(bee: Bee) {
     this.bees.set(bee.id, bee);
     this.store.save(bee);
-    this.listeners.onBee(bee);
+    this.hooks.onBee(bee);
   }
 }
+
+// The title a bee has until its first message names it.
+const NEW_TITLE = "New session";
 
 // A short one-line title from a message: the first line, cut at 50 characters.
 function titleFrom(text: string): string {
