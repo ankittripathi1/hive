@@ -5,6 +5,7 @@ import { codexEngine } from "./engines/codex";
 import { BeeManager } from "./beeManager";
 import { BeeStore } from "./beeStore";
 import { DB_PATH, loadConfig } from "./home";
+import { getDiff, listFiles, readFile } from "./files";
 import { addProject, projectList, removeProject } from "./projects";
 import { Queen } from "./queen";
 
@@ -70,6 +71,15 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       openExternal: ({ url }) => {
         Utils.openExternal(url);
       },
+      // Runs the editor from the settings, like `zed <path>`. Falls back to
+      // macOS `open` when that command isn't installed.
+      openInEditor: ({ path }) => {
+        const editor = Bun.which(config.editor);
+        Bun.spawn(editor ? [editor, path] : ["open", path]);
+      },
+      listFiles: ({ cwd }) => listFiles(cwd),
+      readFile: ({ cwd, path }) => readFile(cwd, path),
+      getDiff: ({ cwd, base }) => getDiff(cwd, base),
       answerPermission: ({ beeId, requestId, answer }) => bees.answerPermission(beeId, requestId, answer),
     },
     messages: {},

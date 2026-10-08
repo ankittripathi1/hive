@@ -14,6 +14,7 @@ export type Config = {
   notesDir: string;
   docsDir: string;
   projects: string[]; // folders the user added to the sidebar, in the order added
+  editor: string; // command that opens a folder or file in the user's editor, like "zed" or "code"
 };
 
 const defaults: Config = {
@@ -21,6 +22,7 @@ const defaults: Config = {
   notesDir: join(HIVE_DIR, "notes"),
   docsDir: join(HIVE_DIR, "docs"),
   projects: [],
+  editor: "zed",
 };
 
 // Reads the settings and makes sure Hive's folders exist. Keys missing from

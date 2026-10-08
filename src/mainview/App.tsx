@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ChatPane } from "@/components/ChatPane";
+import { CodePane } from "@/components/CodePane";
 import { NavRail } from "@/components/NavRail";
 import { SessionList } from "@/components/SessionList";
 import { useBees } from "@/hooks/useBees";
@@ -22,6 +23,8 @@ export default function App() {
   const [view, setView] = useState<View>({ kind: "queen" });
   // The open chat per project, so coming back to a project shows the same session.
   const [openChat, setOpenChat] = useState<Record<string, Selection>>({});
+  // The code pane stays open or closed across projects, like a window layout.
+  const [codeOpen, setCodeOpen] = useState(false);
 
   // The Queen always exists. Bun creates her on first use.
   useEffect(() => {
@@ -79,6 +82,8 @@ export default function App() {
           providers={providers}
           selection={openChat[view.path]}
           onSelect={(s) => setOpenChat((prev) => ({ ...prev, [view.path]: s }))}
+          codeOpen={codeOpen}
+          onToggleCode={() => setCodeOpen((open) => !open)}
         />
       )}
 
@@ -98,11 +103,14 @@ type ProjectViewProps = {
   providers: ProviderInfo[];
   selection: Selection | undefined;
   onSelect: (selection: Selection) => void;
+  codeOpen: boolean;
+  onToggleCode: () => void;
 };
 
-// One project: its sessions in the middle column and the open chat. With no
-// session picked yet, it opens the newest one, or a new session if none exist.
-function ProjectView({ path, workers, canWorktree, providers, selection, onSelect }: ProjectViewProps) {
+// One project: its sessions in the middle column, the open chat, and the
+// code pane when it's open. With no session picked yet, it opens the newest
+// one, or a new session if none exist.
+function ProjectView({ path, workers, canWorktree, providers, selection, onSelect, codeOpen, onToggleCode }: ProjectViewProps) {
   const newest = [...workers].sort((a, b) => b.updatedAt - a.updatedAt)[0];
   const current: Selection = selection ?? (newest ? { kind: "bee", beeId: newest.id } : { kind: "new", cwd: path });
   const bee = current.kind === "bee" ? workers.find((b) => b.id === current.beeId) : undefined;
@@ -126,7 +134,10 @@ function ProjectView({ path, workers, canWorktree, providers, selection, onSelec
         providers={providers}
         canWorktree={canWorktree}
         onCreated={(created) => onSelect({ kind: "bee", beeId: created.id })}
+        codeOpen={codeOpen}
+        onToggleCode={onToggleCode}
       />
+      {codeOpen && <CodePane key={bee?.id ?? path} cwd={path} bee={bee} />}
     </>
   );
 }

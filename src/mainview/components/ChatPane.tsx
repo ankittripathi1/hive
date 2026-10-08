@@ -122,9 +122,9 @@ function ChatHeader({ bee, cwd, codeOpen, onToggleCode }: HeaderProps) {
     <header className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-3 border-b px-4">
       <div className="flex min-w-0 flex-1 items-center gap-2">
         {isQueen && <Crown className="size-4 shrink-0 text-primary" />}
-        <span className="truncate text-sm font-medium">{bee?.title ?? "New session"}</span>
+        <span className="min-w-24 truncate text-sm font-medium">{bee?.title ?? "New session"}</span>
         {!isQueen && (
-          <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-1 truncate text-xs text-muted-foreground">
             {project}
             {bee?.worktree && (
               <>
@@ -136,7 +136,8 @@ function ChatHeader({ bee, cwd, codeOpen, onToggleCode }: HeaderProps) {
         )}
       </div>
       {bee && <StatusPill bee={bee} />}
-      {bee && <Stats bee={bee} />}
+      {/* The numbers need room. With the code pane open, they make way for the title. */}
+      {bee && !codeOpen && <Stats bee={bee} />}
       <div className="electrobun-webkit-app-region-no-drag flex items-center gap-1">
         {bee?.worktree && !bee.busy && (
           <Button size="sm" variant="secondary" onClick={() => rpc.request.mergeBee({ beeId: bee.id })}>

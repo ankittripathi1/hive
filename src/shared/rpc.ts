@@ -1,5 +1,6 @@
 import type { RPCSchema } from "electrobun/view";
 import type { Bee, PermissionAnswer, PlanLimits, Project, ProviderId, ProviderInfo } from "./bee";
+import type { FileContent, FileDiff } from "./files";
 
 // The contract between Bun and the UI.
 // "bun" = what Bun handles. "webview" = what the UI handles.
@@ -19,6 +20,10 @@ export type HiveRPC = {
       setModel: { params: { beeId: string; model: string }; response: void };
       interrupt: { params: { beeId: string }; response: void };
       openExternal: { params: { url: string }; response: void }; // opens a link in the default browser
+      openInEditor: { params: { path: string }; response: void }; // a folder or file, in the user's editor
+      listFiles: { params: { cwd: string }; response: string[] };
+      readFile: { params: { cwd: string; path: string }; response: FileContent };
+      getDiff: { params: { cwd: string; base?: string }; response: FileDiff[] }; // base: compare to this branch
       answerPermission: { params: { beeId: string; requestId: string; answer: PermissionAnswer }; response: void };
     };
     messages: {};
