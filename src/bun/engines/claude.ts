@@ -4,6 +4,7 @@ import {
   query,
   tool,
   type CanUseTool,
+  type EffortLevel,
   type Options,
   type PermissionResult,
   type PermissionUpdate,
@@ -50,6 +51,7 @@ function start(opts: StartOptions): Runtime {
     options: {
       cwd: opts.cwd,
       model: opts.model,
+      effort: opts.effort as EffortLevel | undefined,
       resume: opts.resumeId,
       // File edits inside the project go through. Commands and anything
       // else that needs an OK go to canUseTool, which asks the user.
@@ -95,6 +97,12 @@ function start(opts: StartOptions): Runtime {
     setModel(model) {
       q.setModel(model).catch((err) =>
         console.error("Could not switch model:", err),
+      );
+    },
+    // Changes effort in the live session. null goes back to the model's default.
+    setEffort(effort) {
+      q.applyFlagSettings({ effortLevel: (effort as EffortLevel | undefined) ?? null }).catch((err) =>
+        console.error("Could not change effort:", err),
       );
     },
     interrupt() {
@@ -221,6 +229,7 @@ async function fetchModels(): Promise<ModelInfo[]> {
           id: m.value,
           name: m.displayName,
           description: m.description,
+          efforts: m.supportsEffort ? m.supportedEffortLevels : undefined,
         }))
     );
   } finally {

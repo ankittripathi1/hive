@@ -22,6 +22,7 @@ export type EngineEvent =
 export type StartOptions = {
   cwd: string;
   model: string;
+  effort?: string; // unset: the model's default
   resumeId?: string;
   onEvent: (e: EngineEvent) => void;
   // Called when the bee wants to use a tool that needs the user's OK.
@@ -54,6 +55,7 @@ export type HiveTool = {
 export interface Runtime {
   send(text: string, images?: ImageRef[]): void; // images are saved files, sent before the text
   setModel(model: string): void; // applies from the next turn
+  setEffort(effort: string | undefined): void; // applies from the next turn; undefined: the model's default
   interrupt(): void; // stop the turn, keep the session
   close(): void; // kill the process
 }

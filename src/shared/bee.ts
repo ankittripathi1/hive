@@ -27,7 +27,16 @@ export type TerminalSession = {
 // commits, so a bee can get its own worktree there.
 export type Project = { name: string; path: string; git: boolean };
 
-export type ModelInfo = { id: string; name: string; description?: string };
+// `efforts` lists the reasoning effort levels the model takes, like "low" or
+// "high". Empty or missing when the model has no effort setting.
+// `defaultEffort` is what it uses when none is picked, when the provider says.
+export type ModelInfo = {
+  id: string;
+  name: string;
+  description?: string;
+  efforts?: string[];
+  defaultEffort?: string;
+};
 
 export type ProviderInfo = {
   id: ProviderId;
@@ -65,6 +74,7 @@ export type Bee = {
   cwd: string;
   provider: ProviderId;
   model: string;
+  effort?: string; // reasoning effort, like "high"; unset means the model's default
   providerSessionId?: string; // the CLI's own session id, used for --resume
   blocks: Block[];
   busy: boolean; // a turn is running

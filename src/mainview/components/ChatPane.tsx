@@ -28,10 +28,13 @@ export function ChatPane({ bee, cwd, providers, canWorktree, onCreated, codeOpen
   // Choices for a new session. An existing bee uses its own record instead.
   const [provider, setProvider] = useState<ProviderId>("claude");
   const [model, setModel] = useState(defaultModel ?? "sonnet");
+  const [effort, setEffort] = useState<string | undefined>();
   const [worktree, setWorktree] = useState(false);
 
   const currentProvider = bee?.provider ?? provider;
   const models = providers.find((p) => p.id === currentProvider)?.models ?? [];
+  const currentModel = models.find((m) => m.id === (bee?.model ?? model));
+  const currentEffort = bee ? bee.effort : effort;
   const isQueen = bee?.role === "queen";
 
   async function submit(text: string, images: ImageUpload[]) {
@@ -39,7 +42,7 @@ export function ChatPane({ bee, cwd, providers, canWorktree, onCreated, codeOpen
       await rpc.request.sendMessage({ beeId: bee.id, text, images });
       return;
     }
-    const created = await rpc.request.createBee({ cwd, provider, model, worktree });
+    const created = await rpc.request.createBee({ cwd, provider, model, effort, worktree });
     onCreated(created);
     await rpc.request.sendMessage({ beeId: created.id, text, images });
   }
@@ -54,11 +57,27 @@ export function ChatPane({ bee, cwd, providers, canWorktree, onCreated, codeOpen
     }
     setProvider(next);
     setModel(first);
+    setEffort(undefined);
   }
 
+  // Keeps the effort when the new model has that level too. If not, it
+  // falls back to the new model's default.
   function changeModel(next: string) {
-    if (bee) rpc.request.setModel({ beeId: bee.id, model: next });
-    else setModel(next);
+    const info = models.find((m) => m.id === next);
+    const keep = !currentEffort || info?.efforts?.includes(currentEffort);
+    const nextEffort = keep ? currentEffort : info?.defaultEffort;
+    if (bee) {
+      rpc.request.setModel({ beeId: bee.id, model: next });
+      if (!keep) rpc.request.setEffort({ beeId: bee.id, effort: nextEffort ?? null });
+      return;
+    }
+    setModel(next);
+    setEffort(nextEffort);
+  }
+
+  function changeEffort(next: string) {
+    if (bee) rpc.request.setEffort({ beeId: bee.id, effort: next });
+    else setEffort(next);
   }
 
   return (
@@ -101,6 +120,16 @@ export function ChatPane({ bee, cwd, providers, canWorktree, onCreated, codeOpen
           placeholder={models.length ? "Model" : "Loading models..."}
           options={models.map((m) => ({ value: m.id, label: m.name }))}
         />
+        {/* Only for models that have effort levels. */}
+        {!!currentModel?.efforts?.length && (
+          <Picker
+            value={currentEffort ?? currentModel.defaultEffort ?? ""}
+            onChange={changeEffort}
+            disabled={bee?.busy}
+            placeholder="Default effort"
+            options={currentModel.efforts.map((e) => ({ value: e, label: effortLabel(e) }))}
+          />
+        )}
         {!bee && canWorktree && (
           <Picker
             value={worktree ? "worktree" : "local"}
@@ -254,6 +283,12 @@ function EmptyChat({ isQueen, cwd }: { isQueen: boolean; cwd: string }) {
       <p className="text-sm text-muted-foreground">in {cwd}</p>
     </div>
   );
+}
+
+// "xhigh" reads as "Extra high effort", "low" as "Low effort".
+function effortLabel(effort: string): string {
+  const name = effort === "xhigh" ? "Extra high" : effort.charAt(0).toUpperCase() + effort.slice(1);
+  return `${name} effort`;
 }
 
 type PickerProps = {

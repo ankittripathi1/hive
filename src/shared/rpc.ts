@@ -34,13 +34,17 @@ export type HiveRPC = {
       openTerminalSession: { params: { cwd: string; sessionId: string; title: string }; response: Bee };
       listLimits: { params: {}; response: PlanLimits[] };
       refreshLimits: { params: {}; response: void }; // asks the providers now, for the refresh button
-      createBee: { params: { cwd: string; provider: ProviderId; model: string; worktree: boolean }; response: Bee };
+      createBee: {
+        params: { cwd: string; provider: ProviderId; model: string; effort?: string; worktree: boolean };
+        response: Bee;
+      };
       mergeBee: { params: { beeId: string }; response: string }; // returns what happened, in a sentence
       archiveBee: { params: { beeId: string }; response: void };
       deleteBee: { params: { beeId: string }; response: void };
       sendMessage: { params: { beeId: string; text: string; images?: ImageUpload[] }; response: void };
       readImage: { params: { path: string }; response: string }; // a saved attachment, as a data URL
       setModel: { params: { beeId: string; model: string }; response: void };
+      setEffort: { params: { beeId: string; effort: string | null }; response: void }; // null: the model's default
       switchProvider: { params: { beeId: string; provider: ProviderId; model: string }; response: void };
       interrupt: { params: { beeId: string }; response: void };
       openExternal: { params: { url: string }; response: void }; // opens a link in the default browser

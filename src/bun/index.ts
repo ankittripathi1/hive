@@ -93,7 +93,7 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
         return bees.listLimits();
       },
       refreshLimits: () => bees.refreshLimits(true),
-      createBee: ({ cwd, provider, model, worktree }) => bees.create(cwd, provider, model, { worktree }),
+      createBee: ({ cwd, provider, model, effort, worktree }) => bees.create(cwd, provider, model, { effort, worktree }),
       mergeBee: ({ beeId }) => bees.merge(beeId),
       archiveBee: ({ beeId }) => bees.archive(beeId),
       deleteBee: ({ beeId }) => bees.delete(beeId),
@@ -105,6 +105,7 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       },
       readImage: ({ path }) => readImageDataUrl(path),
       setModel: ({ beeId, model }) => bees.setModel(beeId, model),
+      setEffort: ({ beeId, effort }) => bees.setEffort(beeId, effort ?? undefined),
       switchProvider: ({ beeId, provider, model }) => bees.switchProvider(beeId, provider, model),
       interrupt: ({ beeId }) => bees.interrupt(beeId),
       openExternal: ({ url }) => {

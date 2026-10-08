@@ -12,7 +12,13 @@ type RpcMessage = {
 type Turn = { id: string; status: string; error?: { message: string } | null };
 type ThreadResponse = { thread: { id: string }; model: string };
 type ModelPage = {
-  data: { model: string; displayName: string; description: string }[];
+  data: {
+    model: string;
+    displayName: string;
+    description: string;
+    supportedReasoningEfforts?: { reasoningEffort: string }[];
+    defaultReasoningEffort?: string;
+  }[];
   nextCursor: string | null;
 };
 type Tokens = { inputTokens: number; outputTokens: number; cachedInputTokens: number };
@@ -102,6 +108,8 @@ async function fetchModels(): Promise<ModelInfo[]> {
       const page: ModelPage = await server.request("model/list", { cursor });
       models.push(...page.data.map((m) => ({
         id: m.model, name: m.displayName, description: m.description,
+        efforts: m.supportedReasoningEfforts?.map((e) => e.reasoningEffort),
+        defaultEffort: m.defaultReasoningEffort,
       })));
       cursor = page.nextCursor;
     } while (cursor);
@@ -114,6 +122,7 @@ async function fetchModels(): Promise<ModelInfo[]> {
 // Starts or resumes one thread and keeps its server alive between turns.
 function start(opts: StartOptions): Runtime {
   let model = opts.model;
+  let effort = opts.effort;
   let threadId: string | null = opts.resumeId ?? null;
   let turnId: string | null = null;
   let completedTurnId: string | null = null;
@@ -268,7 +277,12 @@ function start(opts: StartOptions): Runtime {
           }
         } else {
           baseline = total;
-          const { turn } = await server.request<{ turn: Turn }>("turn/start", { threadId, model, input: content });
+          const { turn } = await server.request<{ turn: Turn }>("turn/start", {
+            threadId, model, input: content,
+            // null leaves the effort as it was. The UI always picks a real
+            // level for Codex, since its models report their default.
+            effort: effort ?? null,
+          });
           // Notifications may complete a short turn before this reply is read.
           if (turn.status === "inProgress" && completedTurnId !== turn.id) {
             turnId = turn.id;
@@ -318,6 +332,8 @@ function start(opts: StartOptions): Runtime {
     },
     // Saves the selected model for the next turn/start request.
     setModel(nextModel) { model = nextModel; },
+    // Saves the effort for the next turn/start request, which applies it from then on.
+    setEffort(nextEffort) { effort = nextEffort; },
     // Also remembers an interrupt requested while turn/start is in flight.
     interrupt() {
       input.length = 0;

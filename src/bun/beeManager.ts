@@ -31,6 +31,7 @@ type CreateOptions = {
   role?: Bee["role"];
   startedBy?: Bee["startedBy"];
   title?: string;
+  effort?: string; // unset: the model's default
   worktree?: boolean; // work on a new branch in its own folder, not in cwd
 };
 
@@ -101,6 +102,7 @@ export class BeeManager {
       cwd,
       provider,
       model,
+      effort: opts.effort,
       blocks: [],
       busy: false,
       usage: emptyUsage,
@@ -161,6 +163,16 @@ export class BeeManager {
     this.runtimes.get(beeId)?.setModel(model);
   }
 
+  // Changes the reasoning effort and adds a note. A live session applies it
+  // from the next turn. Undefined goes back to the model's default.
+  setEffort(beeId: string, effort: string | undefined) {
+    const bee = this.get(beeId);
+    if (bee.effort === effort) return;
+    const text = effort ? `Effort set to ${effort}` : "Effort back to the model's default";
+    this.save({ ...bee, effort, blocks: [...bee.blocks, { kind: "note", text }] });
+    this.runtimes.get(beeId)?.setEffort(effort);
+  }
+
   // The user answered a permission request. The bee goes on with its turn.
   answerPermission(beeId: string, requestId: string, answer: PermissionAnswer) {
     this.waiting.get(requestId)?.(answer);
@@ -184,6 +196,7 @@ export class BeeManager {
       ...bee,
       provider,
       model,
+      effort: undefined, // effort levels differ between providers
       providerSessionId: undefined,
       handoffBrief: handoffBrief(bee, from),
       blocks: [
@@ -269,6 +282,7 @@ export class BeeManager {
     const runtime: Runtime = this.engines[bee.provider].start({
       cwd: bee.worktree?.path ?? bee.cwd,
       model: bee.model,
+      effort: bee.effort,
       resumeId: bee.providerSessionId,
       onEvent: (e) => this.handle(beeId, runtime, e),
       askPermission: (request, signal) => this.askPermission(beeId, request, signal),
