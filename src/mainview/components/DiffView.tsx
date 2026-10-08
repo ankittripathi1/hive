@@ -62,8 +62,8 @@ function FileSection({ diff, initiallyOpen }: { diff: FileDiff; initiallyOpen: b
                 {hunk.lines.map((line, lineIndex) => (
                   <div key={lineIndex} className={cn(
                     "flex leading-5",
-                    line.kind === "add" && "bg-emerald-500/10 text-emerald-300",
-                    line.kind === "del" && "bg-red-500/10 text-red-300",
+                    line.kind === "add" && "bg-added/10 text-added",
+                    line.kind === "del" && "bg-removed/10 text-removed",
                   )}>
                     <span aria-hidden="true" className="w-12 shrink-0 select-none pr-2 text-right text-muted-foreground">{line.oldNo}</span>
                     <span aria-hidden="true" className="w-12 shrink-0 select-none pr-2 text-right text-muted-foreground">{line.newNo}</span>

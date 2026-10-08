@@ -23,7 +23,12 @@ type Props = {
 export function NavRail({ view, onView, queen, projects, bees, limits, onAddProject, onRemoveProject }: Props) {
   return (
     <nav className="flex w-56 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground">
-      <div className="electrobun-webkit-app-region-drag h-11 shrink-0" />
+      <div className="electrobun-webkit-app-region-drag shrink-0 px-4 pt-11 pb-3">
+        <div className="flex items-center gap-2.5">
+          <HiveMark />
+          <span className="font-heading text-xl font-semibold tracking-tight">Hive</span>
+        </div>
+      </div>
 
       <div className="space-y-0.5 px-2">
         <NavItem active={view.kind === "queen"} onClick={() => onView({ kind: "queen" })}>
@@ -42,7 +47,7 @@ export function NavRail({ view, onView, queen, projects, bees, limits, onAddProj
       </div>
 
       <div className="mt-5 flex items-center justify-between px-4 pb-1">
-        <span className="text-xs text-muted-foreground">Projects</span>
+        <span className="text-[11px] font-medium tracking-widest text-muted-foreground uppercase">Projects</span>
         <button className="text-muted-foreground hover:text-foreground" title="Add a project folder" onClick={onAddProject}>
           <Plus className="size-4" />
         </button>
@@ -97,6 +102,15 @@ export function NavRail({ view, onView, queen, projects, bees, limits, onAddProj
   );
 }
 
+// Hive's logo: a honey hexagon with a small hole, like one cell of a comb.
+function HiveMark() {
+  return (
+    <span className="hex grid h-6 w-[22px] place-items-center bg-primary">
+      <span className="hex h-2.5 w-[9px] bg-sidebar" />
+    </span>
+  );
+}
+
 type NavItemProps = {
   active: boolean;
   onClick: () => void;
@@ -113,7 +127,7 @@ function NavItem({ active, onClick, children, className, title }: NavItemProps) 
       onClick={onClick}
       className={cn(
         "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-sidebar-accent",
-        active && "bg-sidebar-accent text-sidebar-accent-foreground",
+        active && "bg-sidebar-accent text-sidebar-accent-foreground shadow-[0_1px_0_var(--border)]",
         className,
       )}
     >
@@ -131,7 +145,7 @@ function RefreshLimits() {
   }
   return (
     <div className="flex items-center justify-between px-2 text-xs text-muted-foreground">
-      <span>Plan use</span>
+      <span className="text-[11px] font-medium tracking-widest uppercase">Plan use</span>
       <button className="hover:text-foreground" title="Check plan use now" disabled={busy} onClick={refresh}>
         <RefreshCw className={cn("size-3", busy && "animate-spin")} />
       </button>

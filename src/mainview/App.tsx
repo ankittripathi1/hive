@@ -145,6 +145,9 @@ function ProjectView({
 
   return (
     <>
+      {/* While the code pane is open, the session list steps aside so the chat
+          and the diff both have room. Closing the pane brings it back. */}
+      {!codeOpen && (
       <SessionList
         title={path.split("/").pop() ?? path}
         subtitle={path}
@@ -157,6 +160,7 @@ function ProjectView({
         terminal={terminal}
         onOpenTerminal={openTerminal}
       />
+      )}
       <ChatPane
         key={bee?.id ?? `new:${path}`}
         bee={bee}

@@ -129,7 +129,7 @@ function ChatHeader({ bee, cwd, codeOpen, onToggleCode }: HeaderProps) {
     <header className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-3 border-b px-4">
       <div className="flex min-w-0 flex-1 items-center gap-2">
         {isQueen && <Crown className="size-4 shrink-0 text-primary" />}
-        <span className="min-w-24 truncate text-sm font-medium">{bee?.title ?? "New session"}</span>
+        <span className="min-w-24 truncate font-heading text-[15px] font-semibold">{bee?.title ?? "New session"}</span>
         {!isQueen && (
           <span className="flex min-w-0 items-center gap-1 truncate text-xs text-muted-foreground">
             {project}
@@ -207,8 +207,8 @@ function StatusPill({ bee }: { bee: Bee }) {
     <span
       className={cn(
         "shrink-0 rounded-full px-2 py-0.5 text-xs",
-        status === "needs you" && "bg-sky-400/15 text-sky-300",
-        status === "working" && "bg-primary/15 text-primary",
+        status === "needs you" && "bg-ask/10 text-ask",
+        status === "working" && "bg-primary/10 text-primary",
         status === "waiting" && "bg-muted text-muted-foreground",
       )}
     >
@@ -240,7 +240,7 @@ function EmptyChat({ isQueen, cwd }: { isQueen: boolean; cwd: string }) {
     return (
       <div className="space-y-2 text-center">
         <Crown className="mx-auto size-8 text-primary" />
-        <div className="text-lg font-medium">The Queen</div>
+        <div className="font-heading text-2xl font-semibold">The Queen</div>
         <p className="max-w-sm text-sm text-muted-foreground">
           Talk through an idea, ask about any project, or hand off work. The Queen starts worker bees and tells you
           when they're done.
@@ -250,7 +250,7 @@ function EmptyChat({ isQueen, cwd }: { isQueen: boolean; cwd: string }) {
   }
   return (
     <div className="space-y-1 text-center">
-      <div className="text-lg font-medium">New session</div>
+      <div className="font-heading text-2xl font-semibold">New session</div>
       <p className="text-sm text-muted-foreground">in {cwd}</p>
     </div>
   );

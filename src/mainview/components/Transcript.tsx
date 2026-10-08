@@ -22,7 +22,7 @@ export function Transcript({ blocks, empty }: Props) {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-3xl space-y-4 px-6 py-6 text-sm">
+      <div className="mx-auto max-w-3xl space-y-4 px-6 py-6 text-[14.5px] leading-relaxed">
         {blocks.map((b, i) => (
           <BlockRow key={i} block={b} />
         ))}

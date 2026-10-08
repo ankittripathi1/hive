@@ -58,7 +58,7 @@ export function Composer({ placeholder, busy, onSubmit, onStop, children }: Prop
     <div className="mx-auto w-full max-w-3xl px-4 pb-4">
       <div
         className={cn(
-          "rounded-xl border bg-card shadow-lg shadow-black/20 focus-within:border-primary/40",
+          "rounded-2xl border border-input bg-card shadow-[0_12px_30px_-14px_rgba(120,80,20,0.35)] focus-within:border-primary/50",
           dragging && "border-primary/60 bg-primary/5",
         )}
         onDragOver={(e) => {
@@ -140,6 +140,9 @@ export function Composer({ placeholder, busy, onSubmit, onStop, children }: Prop
             <ArrowUp />
           </Button>
         </div>
+      </div>
+      <div className="mt-1.5 px-2 text-[11.5px] text-muted-foreground">
+        Enter to send · Shift+Enter for a new line · ⌘V pastes images
       </div>
     </div>
   );

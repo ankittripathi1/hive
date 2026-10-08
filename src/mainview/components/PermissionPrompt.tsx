@@ -13,13 +13,13 @@ export function PermissionPrompt({ request, onAnswer }: Props) {
   const detail = typeof input?.command === "string" ? input.command : JSON.stringify(request.input, null, 2);
 
   return (
-    <div className="mx-3 mb-3 space-y-3 rounded-lg border border-amber-400/40 bg-amber-400/5 p-3 text-sm">
+    <div className="mx-3 mb-3 space-y-3 rounded-xl border border-ask/30 bg-ask/5 p-4 text-sm">
       <div>
         <div className="font-medium">{request.title}</div>
         {request.description && <div className="text-muted-foreground">{request.description}</div>}
       </div>
       <pre className="max-h-40 overflow-auto rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap">{detail}</pre>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={() => onAnswer("allow")}>
           Allow once
         </Button>

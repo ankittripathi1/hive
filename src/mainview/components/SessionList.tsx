@@ -46,10 +46,10 @@ export function SessionList({
   const archived = sorted.filter((b) => b.archived);
 
   return (
-    <section className="flex w-72 shrink-0 flex-col border-r">
+    <section className="flex w-72 shrink-0 flex-col border-r bg-sidebar/50">
       <header className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-2 border-b px-3">
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium">{title}</div>
+          <div className="truncate font-heading text-[15px] font-semibold">{title}</div>
           {subtitle && <div className="truncate text-xs text-muted-foreground">{subtitle}</div>}
         </div>
         {onNew && (
@@ -123,8 +123,8 @@ function SessionCard({ bee, providers, active, showProject, onClick }: CardProps
     <button
       onClick={onClick}
       className={cn(
-        "w-full space-y-1 rounded-lg px-3 py-2 text-left hover:bg-muted/60",
-        active && "bg-muted hover:bg-muted",
+        "w-full space-y-1 rounded-xl border border-transparent px-3 py-2.5 text-left hover:bg-card/70",
+        active && "border-border bg-card shadow-[0_6px_18px_-10px_rgba(120,80,20,0.4)] hover:bg-card",
         bee.archived && "opacity-60",
       )}
     >

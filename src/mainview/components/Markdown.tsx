@@ -5,9 +5,9 @@ import { rpc } from "../rpc";
 
 // Class names for each markdown element. Dark theme, compact like a chat app.
 const components: Components = {
-  h1: ({ children }) => <h1 className="mt-3 mb-1 text-base font-semibold">{children}</h1>,
-  h2: ({ children }) => <h2 className="mt-3 mb-1 text-base font-semibold">{children}</h2>,
-  h3: ({ children }) => <h3 className="mt-2 mb-1 text-sm font-semibold">{children}</h3>,
+  h1: ({ children }) => <h1 className="mt-3 mb-1 font-heading text-xl font-semibold">{children}</h1>,
+  h2: ({ children }) => <h2 className="mt-3 mb-1 font-heading text-lg font-semibold">{children}</h2>,
+  h3: ({ children }) => <h3 className="mt-2 mb-1 font-heading text-base font-semibold">{children}</h3>,
   p: ({ children }) => <p className="mb-2 leading-relaxed last:mb-0">{children}</p>,
   ul: ({ children }) => <ul className="mb-2 list-disc space-y-0.5 pl-5 last:mb-0">{children}</ul>,
   ol: ({ children }) => <ol className="mb-2 list-decimal space-y-0.5 pl-5 last:mb-0">{children}</ol>,
@@ -26,7 +26,7 @@ const components: Components = {
   a: ({ children, href }) => (
     <a
       href={href}
-      className="text-sky-400 underline underline-offset-2"
+      className="text-primary underline underline-offset-2"
       onClick={(e) => {
         e.preventDefault();
         if (href) rpc.request.openExternal({ url: href });

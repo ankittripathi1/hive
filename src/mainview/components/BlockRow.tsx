@@ -9,9 +9,9 @@ export function BlockRow({ block: b }: { block: Block }) {
   switch (b.kind) {
     case "user":
       return (
-        <div className="ml-auto w-fit max-w-[80%] space-y-2 rounded-lg bg-muted px-3 py-2">
+        <div className="ml-auto w-fit max-w-[80%] space-y-2 rounded-2xl rounded-br-sm bg-bubble px-3.5 py-2.5">
           {b.images && b.images.length > 0 && (
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex flex-wrap gap-2">
               {b.images.map((img) => (
                 <Attachment key={img.path} image={img} />
               ))}
@@ -30,8 +30,8 @@ export function BlockRow({ block: b }: { block: Block }) {
       // Hive itself writing to the agent: a report to the Queen, or a request
       // to a bee (like "commit your changes"). Not typed by the user.
       return (
-        <div className="border-l-2 border-amber-400/60 pl-3 text-xs text-muted-foreground">
-          <div className="mb-1 font-medium text-amber-400/80">From Hive</div>
+        <div className="rounded-r-xl border-l-2 border-primary bg-primary/5 px-3.5 py-2.5 text-[13px] text-muted-foreground">
+          <div className="mb-1 text-[11px] font-semibold tracking-widest text-primary uppercase">From Hive</div>
           <Markdown>{b.text}</Markdown>
         </div>
       );
