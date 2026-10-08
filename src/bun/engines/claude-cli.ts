@@ -1,4 +1,4 @@
-import { Bee, BeeEvent, Usage } from "./types";
+import type { Bee, BeeEvent, Usage } from "./types";
 
 type Options = {
   cwd: string;
@@ -7,7 +7,7 @@ type Options = {
   onEvent: (e: BeeEvent) => void;
 }
 
-export function startClaudeBee(opts: Options) {
+export function startClaudeBee(opts: Options): Bee {
   const args = [
     "claude", "-p",
     "--input-format", "stream-json",
