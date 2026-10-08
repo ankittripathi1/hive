@@ -18,6 +18,7 @@ const defaults: Config = {
   projects: [],
   editor: "zed",
   defaultModel: "sonnet",
+  defaultAccess: "edits",
 };
 
 // Reads the settings and makes sure Hive's folders exist. Keys missing from

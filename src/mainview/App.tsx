@@ -10,7 +10,7 @@ import { useLimits } from "@/hooks/useLimits";
 import { useProjects } from "@/hooks/useProjects";
 import { useProviders } from "@/hooks/useProviders";
 import { useSettings } from "@/hooks/useSettings";
-import type { Bee, ProviderInfo, TerminalSession } from "../shared/bee";
+import type { Access, Bee, ProviderInfo, TerminalSession } from "../shared/bee";
 import { rpc } from "./rpc";
 import type { Selection, View } from "./view";
 
@@ -89,6 +89,7 @@ export default function App() {
           codeOpen={codeOpen}
           onToggleCode={() => setCodeOpen((open) => !open)}
           defaultModel={settings?.defaultModel ?? "sonnet"}
+          defaultAccess={settings?.defaultAccess ?? "edits"}
         />
       )}
 
@@ -111,6 +112,7 @@ type ProjectViewProps = {
   codeOpen: boolean;
   onToggleCode: () => void;
   defaultModel: string; // for new sessions
+  defaultAccess: Access; // for new sessions
 };
 
 // One project: its sessions in the middle column, the open chat, and the
@@ -126,6 +128,7 @@ function ProjectView({
   codeOpen,
   onToggleCode,
   defaultModel,
+  defaultAccess,
 }: ProjectViewProps) {
   const newest = workers.filter((b) => !b.archived).sort((a, b) => b.updatedAt - a.updatedAt)[0];
 
@@ -171,6 +174,7 @@ function ProjectView({
         codeOpen={codeOpen}
         onToggleCode={onToggleCode}
         defaultModel={defaultModel}
+        defaultAccess={defaultAccess}
       />
       {codeOpen && <CodePane key={bee?.id ?? path} cwd={path} bee={bee} />}
     </>

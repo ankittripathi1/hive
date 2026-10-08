@@ -1,5 +1,7 @@
 import {
+  ACCESS_LABELS,
   emptyUsage,
+  type Access,
   type Bee,
   type Block,
   type ImageRef,
@@ -32,6 +34,7 @@ type CreateOptions = {
   startedBy?: Bee["startedBy"];
   title?: string;
   effort?: string; // unset: the model's default
+  access?: Access; // default "edits"
   worktree?: boolean; // work on a new branch in its own folder, not in cwd
 };
 
@@ -60,6 +63,7 @@ export class BeeManager {
         role: saved.role ?? "worker",
         startedBy: saved.startedBy ?? "user",
         archived: saved.archived ?? false,
+        access: saved.access ?? "edits", // what every bee had before access could change
         createdAt: saved.createdAt ?? Date.now(),
         updatedAt: saved.updatedAt ?? Date.now(),
       };
@@ -103,6 +107,7 @@ export class BeeManager {
       provider,
       model,
       effort: opts.effort,
+      access: opts.access ?? "edits",
       blocks: [],
       busy: false,
       usage: emptyUsage,
@@ -126,10 +131,10 @@ export class BeeManager {
 
   // Turns a Claude Code session from disk into a bee, with its transcript.
   // The session isn't started; the bee's next message resumes it.
-  importSession(cwd: string, sessionId: string, title: string, blocks: Block[], model: string): Bee {
+  importSession(cwd: string, sessionId: string, title: string, blocks: Block[], model: string, access: Access): Bee {
     const existing = this.list().find((b) => b.providerSessionId === sessionId);
     if (existing) return existing;
-    const bee = this.create(cwd, "claude", model, { title });
+    const bee = this.create(cwd, "claude", model, { title, access });
     const imported = { ...bee, providerSessionId: sessionId, blocks };
     this.save(imported);
     return imported;
@@ -171,6 +176,15 @@ export class BeeManager {
     const text = effort ? `Effort set to ${effort}` : "Effort back to the model's default";
     this.save({ ...bee, effort, blocks: [...bee.blocks, { kind: "note", text }] });
     this.runtimes.get(beeId)?.setEffort(effort);
+  }
+
+  // Changes what the bee may do without asking, and adds a note.
+  setAccess(beeId: string, access: Access) {
+    const bee = this.get(beeId);
+    if (bee.access === access) return;
+    const text = `Permissions: ${ACCESS_LABELS[access]}`;
+    this.save({ ...bee, access, blocks: [...bee.blocks, { kind: "note", text }] });
+    this.runtimes.get(beeId)?.setAccess(access);
   }
 
   // The user answered a permission request. The bee goes on with its turn.
@@ -283,6 +297,7 @@ export class BeeManager {
       cwd: bee.worktree?.path ?? bee.cwd,
       model: bee.model,
       effort: bee.effort,
+      access: bee.access,
       resumeId: bee.providerSessionId,
       onEvent: (e) => this.handle(beeId, runtime, e),
       askPermission: (request, signal) => this.askPermission(beeId, request, signal),

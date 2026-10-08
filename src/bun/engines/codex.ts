@@ -1,4 +1,4 @@
-import type { ImageRef, ModelInfo, Usage } from "../../shared/bee";
+import type { Access, ImageRef, ModelInfo, Usage } from "../../shared/bee";
 import type { Engine, EngineEvent, Runtime, StartOptions } from "./types";
 
 type RpcId = number | string;
@@ -123,6 +123,7 @@ async function fetchModels(): Promise<ModelInfo[]> {
 function start(opts: StartOptions): Runtime {
   let model = opts.model;
   let effort = opts.effort;
+  let access = opts.access;
   let threadId: string | null = opts.resumeId ?? null;
   let turnId: string | null = null;
   let completedTurnId: string | null = null;
@@ -282,6 +283,7 @@ function start(opts: StartOptions): Runtime {
             // null leaves the effort as it was. The UI always picks a real
             // level for Codex, since its models report their default.
             effort: effort ?? null,
+            ...accessPolicy(access),
           });
           // Notifications may complete a short turn before this reply is read.
           if (turn.status === "inProgress" && completedTurnId !== turn.id) {
@@ -312,7 +314,8 @@ function start(opts: StartOptions): Runtime {
     await server.initialize();
     const response = await server.request<ThreadResponse>(opts.resumeId ? "thread/resume" : "thread/start", {
       ...(opts.resumeId ? { threadId: opts.resumeId } : {}),
-      cwd: opts.cwd, model, approvalPolicy: "untrusted", sandbox: "workspace-write",
+      cwd: opts.cwd, model, approvalPolicy: accessPolicy(access).approvalPolicy,
+      sandbox: access === "all" ? "danger-full-access" : "workspace-write",
       approvalsReviewer: "user",
     });
     if (closed) return;
@@ -334,6 +337,8 @@ function start(opts: StartOptions): Runtime {
     setModel(nextModel) { model = nextModel; },
     // Saves the effort for the next turn/start request, which applies it from then on.
     setEffort(nextEffort) { effort = nextEffort; },
+    // Saves the access for the next turn/start request.
+    setAccess(nextAccess) { access = nextAccess; },
     // Also remembers an interrupt requested while turn/start is in flight.
     interrupt() {
       input.length = 0;
@@ -345,6 +350,23 @@ function start(opts: StartOptions): Runtime {
       closed = true;
       abortApprovals();
       server.close();
+    },
+  };
+}
+
+// Hive's access choices as Codex approval and sandbox settings for turn/start.
+// "ask" asks before anything but safe reads. "edits" lets Codex work inside
+// the project and ask only when it needs more. "all" never asks and has no sandbox.
+function accessPolicy(access: Access) {
+  if (access === "all") return { approvalPolicy: "never", sandboxPolicy: { type: "dangerFullAccess" } };
+  return {
+    approvalPolicy: access === "ask" ? "untrusted" : "on-request",
+    sandboxPolicy: {
+      type: "workspaceWrite",
+      writableRoots: [],
+      networkAccess: false,
+      excludeTmpdirEnvVar: false,
+      excludeSlashTmp: false,
     },
   };
 }

@@ -1,5 +1,6 @@
 import type { RPCSchema } from "electrobun/view";
 import type {
+  Access,
   Bee,
   ImageUpload,
   PermissionAnswer,
@@ -35,7 +36,7 @@ export type HiveRPC = {
       listLimits: { params: {}; response: PlanLimits[] };
       refreshLimits: { params: {}; response: void }; // asks the providers now, for the refresh button
       createBee: {
-        params: { cwd: string; provider: ProviderId; model: string; effort?: string; worktree: boolean };
+        params: { cwd: string; provider: ProviderId; model: string; effort?: string; access: Access; worktree: boolean };
         response: Bee;
       };
       mergeBee: { params: { beeId: string }; response: string }; // returns what happened, in a sentence
@@ -45,6 +46,7 @@ export type HiveRPC = {
       readImage: { params: { path: string }; response: string }; // a saved attachment, as a data URL
       setModel: { params: { beeId: string; model: string }; response: void };
       setEffort: { params: { beeId: string; effort: string | null }; response: void }; // null: the model's default
+      setAccess: { params: { beeId: string; access: Access }; response: void };
       switchProvider: { params: { beeId: string; provider: ProviderId; model: string }; response: void };
       interrupt: { params: { beeId: string }; response: void };
       openExternal: { params: { url: string }; response: void }; // opens a link in the default browser

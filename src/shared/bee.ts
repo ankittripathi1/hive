@@ -65,6 +65,17 @@ export type ImageRef = { path: string; mediaType: string; name: string };
 // file as base64, without a "data:" prefix.
 export type ImageUpload = { name: string; mediaType: string; data: string };
 
+// How much a bee may do without asking the user.
+// "ask": ask before edits and commands. "edits": file edits in the project go
+// through, commands still ask. "all": nothing asks.
+export type Access = "ask" | "edits" | "all";
+
+export const ACCESS_LABELS: Record<Access, string> = {
+  ask: "Ask me",
+  edits: "Auto-accept edits",
+  all: "Approve everything",
+};
+
 // A bee is a record Hive owns. The live session behind it can end and be resumed.
 export type Bee = {
   id: string;
@@ -75,6 +86,7 @@ export type Bee = {
   provider: ProviderId;
   model: string;
   effort?: string; // reasoning effort, like "high"; unset means the model's default
+  access: Access;
   providerSessionId?: string; // the CLI's own session id, used for --resume
   blocks: Block[];
   busy: boolean; // a turn is running

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Config, SettingsChange } from "../../shared/config";
-import type { ProviderInfo } from "../../shared/bee";
+import { ACCESS_LABELS, type Access, type ProviderInfo } from "../../shared/bee";
 import { rpc } from "../rpc";
 
 type Props = {
@@ -13,8 +13,8 @@ type Props = {
   onSave: (change: SettingsChange) => Promise<void>;
 };
 
-// The settings form: Hive's folders, the editor command, and the default
-// model. Changes are kept in a draft until Save.
+// The settings form: Hive's folders, the editor command, and the defaults
+// for new sessions. Changes are kept in a draft until Save.
 export function SettingsPage({ settings, providers, onSave }: Props) {
   const [draft, setDraft] = useState<SettingsChange>({});
   const [saved, setSaved] = useState(false);
@@ -52,6 +52,20 @@ export function SettingsPage({ settings, providers, onSave }: Props) {
                 {claudeModels.map((m) => (
                   <SelectItem key={m.id} value={m.id}>
                     {m.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Default permissions" hint="What new sessions may do without asking. You can change it per session.">
+            <Select value={value.defaultAccess} onValueChange={(v) => change("defaultAccess", v)}>
+              <SelectTrigger className="w-60">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(ACCESS_LABELS) as Access[]).map((a) => (
+                  <SelectItem key={a} value={a}>
+                    {ACCESS_LABELS[a]}
                   </SelectItem>
                 ))}
               </SelectContent>

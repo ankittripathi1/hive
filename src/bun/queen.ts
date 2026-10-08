@@ -147,7 +147,11 @@ export class Queen {
           const engine = provider ?? "claude";
           const chosen = model ?? (engine === "claude" ? config.defaultModel : await this.opts.defaultCodexModel());
           const ownBranch = worktree ?? canMakeWorktree(project_path);
-          const bee = bees.create(project_path, engine, chosen, { startedBy: "queen", worktree: ownBranch });
+          const bee = bees.create(project_path, engine, chosen, {
+            startedBy: "queen",
+            worktree: ownBranch,
+            access: config.defaultAccess,
+          });
           bees.send(bee.id, task);
           const where = bee.worktree ? ` on branch ${bee.worktree.branch}` : "";
           return `Started bee ${bee.id} in ${basename(project_path)}${where}.`;

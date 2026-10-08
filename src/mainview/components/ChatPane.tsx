@@ -3,7 +3,15 @@ import { Archive, Crown, GitBranch, GitMerge, PanelRight, Trash2 } from "lucide-
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { emptyUsage, type Bee, type ImageUpload, type ProviderId, type ProviderInfo } from "../../shared/bee";
+import {
+  ACCESS_LABELS,
+  emptyUsage,
+  type Access,
+  type Bee,
+  type ImageUpload,
+  type ProviderId,
+  type ProviderInfo,
+} from "../../shared/bee";
 import { beeStatus, compactNumber } from "../lib/format";
 import { rpc } from "../rpc";
 import { Composer } from "./Composer";
@@ -19,16 +27,29 @@ type Props = {
   codeOpen?: boolean; // the code pane is showing
   onToggleCode?: () => void; // shows the code pane button when set
   defaultModel?: string; // the Claude model a new session starts with
+  defaultAccess?: Access; // what a new session may do without asking
 };
 
 // One chat: a session with a bee or the Queen, or a new session about to
 // start. The first message of a new session creates the bee with the
 // provider, model and workspace picked in the composer.
-export function ChatPane({ bee, cwd, providers, canWorktree, onCreated, codeOpen, onToggleCode, defaultModel }: Props) {
+export function ChatPane({
+  bee,
+  cwd,
+  providers,
+  canWorktree,
+  onCreated,
+  codeOpen,
+  onToggleCode,
+  defaultModel,
+  defaultAccess,
+}: Props) {
   // Choices for a new session. An existing bee uses its own record instead.
   const [provider, setProvider] = useState<ProviderId>("claude");
   const [model, setModel] = useState(defaultModel ?? "sonnet");
   const [effort, setEffort] = useState<string | undefined>();
+  const [access, setAccess] = useState<Access>(defaultAccess ?? "edits");
+  const currentAccess = bee?.access ?? access;
   const [worktree, setWorktree] = useState(false);
 
   const currentProvider = bee?.provider ?? provider;
@@ -42,7 +63,7 @@ export function ChatPane({ bee, cwd, providers, canWorktree, onCreated, codeOpen
       await rpc.request.sendMessage({ beeId: bee.id, text, images });
       return;
     }
-    const created = await rpc.request.createBee({ cwd, provider, model, effort, worktree });
+    const created = await rpc.request.createBee({ cwd, provider, model, effort, access, worktree });
     onCreated(created);
     await rpc.request.sendMessage({ beeId: created.id, text, images });
   }
@@ -73,6 +94,11 @@ export function ChatPane({ bee, cwd, providers, canWorktree, onCreated, codeOpen
     }
     setModel(next);
     setEffort(nextEffort);
+  }
+
+  function changeAccess(next: Access) {
+    if (bee) rpc.request.setAccess({ beeId: bee.id, access: next });
+    else setAccess(next);
   }
 
   function changeEffort(next: string) {
@@ -128,6 +154,15 @@ export function ChatPane({ bee, cwd, providers, canWorktree, onCreated, codeOpen
             disabled={bee?.busy}
             placeholder="Default effort"
             options={currentModel.efforts.map((e) => ({ value: e, label: effortLabel(e) }))}
+          />
+        )}
+        {/* The Queen's access is Hive's own rule, so it has no picker. */}
+        {!isQueen && (
+          <Picker
+            value={currentAccess}
+            onChange={(v) => changeAccess(v as Access)}
+            className={cn(currentAccess === "all" && "bg-destructive/10 text-destructive hover:bg-destructive/15")}
+            options={(Object.keys(ACCESS_LABELS) as Access[]).map((a) => ({ value: a, label: ACCESS_LABELS[a] }))}
           />
         )}
         {!bee && canWorktree && (
@@ -297,13 +332,17 @@ type PickerProps = {
   options: { value: string; label: string }[];
   disabled?: boolean;
   placeholder?: string;
+  className?: string; // extra classes for the trigger
 };
 
 // A small, borderless select for the composer's footer.
-function Picker({ value, onChange, options, disabled, placeholder }: PickerProps) {
+function Picker({ value, onChange, options, disabled, placeholder, className }: PickerProps) {
   return (
     <Select value={value} onValueChange={onChange} disabled={disabled}>
-      <SelectTrigger size="sm" className="h-7 border-0 bg-transparent px-2 text-xs shadow-none hover:bg-muted dark:bg-transparent">
+      <SelectTrigger
+        size="sm"
+        className={cn("h-7 border-0 bg-transparent px-2 text-xs shadow-none hover:bg-muted dark:bg-transparent", className)}
+      >
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

@@ -6,18 +6,26 @@ import {
   type CanUseTool,
   type EffortLevel,
   type Options,
+  type PermissionMode,
   type PermissionResult,
   type PermissionUpdate,
   type SDKMessage,
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
-import type { ImageRef, ModelInfo, Usage } from "../../shared/bee";
+import type { Access, ImageRef, ModelInfo, Usage } from "../../shared/bee";
 import { readImageBase64 } from "../attachments";
 import type { Engine, EngineEvent, Runtime, SessionExtras, StartOptions } from "./types";
 
 // The user's own `claude`, so Hive runs the same version and login as their
 // terminal. If it's missing, the SDK falls back to its bundled copy.
 const CLAUDE_PATH = Bun.which("claude") ?? undefined;
+
+// Hive's access choices as Claude Code permission modes.
+const PERMISSION_MODES: Record<Access, PermissionMode> = {
+  ask: "default",
+  edits: "acceptEdits",
+  all: "bypassPermissions",
+};
 
 let modelsCache: Promise<ModelInfo[]> | null = null;
 
@@ -53,9 +61,10 @@ function start(opts: StartOptions): Runtime {
       model: opts.model,
       effort: opts.effort as EffortLevel | undefined,
       resume: opts.resumeId,
-      // File edits inside the project go through. Commands and anything
-      // else that needs an OK go to canUseTool, which asks the user.
-      permissionMode: "acceptEdits",
+      // Whatever needs an OK under this mode goes to canUseTool, which asks the user.
+      permissionMode: PERMISSION_MODES[opts.access],
+      // Lets the user switch to "approve everything" later in the session.
+      allowDangerouslySkipPermissions: true,
       canUseTool: askUser(opts.askPermission),
       pathToClaudeCodeExecutable: CLAUDE_PATH,
       ...extraOptions(opts.extras),
@@ -103,6 +112,11 @@ function start(opts: StartOptions): Runtime {
     setEffort(effort) {
       q.applyFlagSettings({ effortLevel: (effort as EffortLevel | undefined) ?? null }).catch((err) =>
         console.error("Could not change effort:", err),
+      );
+    },
+    setAccess(access) {
+      q.setPermissionMode(PERMISSION_MODES[access]).catch((err) =>
+        console.error("Could not change permissions:", err),
       );
     },
     interrupt() {

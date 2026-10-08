@@ -85,7 +85,7 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
         return (await listTerminalSessions(cwd)).filter((s) => !known.has(s.sessionId));
       },
       openTerminalSession: async ({ cwd, sessionId, title }) =>
-        bees.importSession(cwd, sessionId, title, await readTerminalSession(cwd, sessionId), config.defaultModel),
+        bees.importSession(cwd, sessionId, title, await readTerminalSession(cwd, sessionId), config.defaultModel, config.defaultAccess),
       // Returns what Hive knows now, and asks for fresh numbers (at most
       // once a minute), which arrive a moment later as "limitsUpdated".
       listLimits: () => {
@@ -93,7 +93,8 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
         return bees.listLimits();
       },
       refreshLimits: () => bees.refreshLimits(true),
-      createBee: ({ cwd, provider, model, effort, worktree }) => bees.create(cwd, provider, model, { effort, worktree }),
+      createBee: ({ cwd, provider, model, effort, access, worktree }) =>
+        bees.create(cwd, provider, model, { effort, access, worktree }),
       mergeBee: ({ beeId }) => bees.merge(beeId),
       archiveBee: ({ beeId }) => bees.archive(beeId),
       deleteBee: ({ beeId }) => bees.delete(beeId),
@@ -106,6 +107,7 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       readImage: ({ path }) => readImageDataUrl(path),
       setModel: ({ beeId, model }) => bees.setModel(beeId, model),
       setEffort: ({ beeId, effort }) => bees.setEffort(beeId, effort ?? undefined),
+      setAccess: ({ beeId, access }) => bees.setAccess(beeId, access),
       switchProvider: ({ beeId, provider, model }) => bees.switchProvider(beeId, provider, model),
       interrupt: ({ beeId }) => bees.interrupt(beeId),
       openExternal: ({ url }) => {
