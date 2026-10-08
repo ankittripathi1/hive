@@ -5,6 +5,7 @@ import { codexEngine } from "./engines/codex";
 import { readImageDataUrl, saveImage } from "./attachments";
 import { BeeManager } from "./beeManager";
 import { BeeStore } from "./beeStore";
+import { exportTranscript } from "./exportTranscript";
 import { setUpMenu } from "./menu";
 import { changeSettings, DB_PATH, loadConfig } from "./home";
 import { getDiff, listFiles, readFile } from "./files";
@@ -97,6 +98,15 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
         bees.create(cwd, provider, model, { effort, access, worktree }),
       mergeBee: ({ beeId }) => bees.merge(beeId),
       archiveBee: ({ beeId }) => bees.archive(beeId),
+      unarchiveBee: ({ beeId }) => bees.unarchive(beeId),
+      // Saves the transcript and shows the file in Finder.
+      exportBee: async ({ beeId }) => {
+        const bee = bees.find(beeId);
+        if (!bee) throw new Error(`No bee with id ${beeId}`);
+        const path = await exportTranscript(bee, engines[bee.provider].name);
+        Utils.showItemInFolder(path);
+        return path;
+      },
       deleteBee: ({ beeId }) => bees.delete(beeId),
       // Pasted images are saved first, so the transcript and the engines
       // work with files instead of large base64 strings.

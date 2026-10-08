@@ -263,6 +263,11 @@ export class BeeManager {
     this.save({ ...this.get(beeId), busy: false, archived: true });
   }
 
+  // Brings an archived bee back to the lists. Its next message resumes it.
+  unarchive(beeId: string) {
+    this.save({ ...this.get(beeId), archived: false });
+  }
+
   // Deletes a bee for good: its record, its worktree and branch (even with
   // unmerged work), and the provider's own copy of the session.
   async delete(beeId: string) {

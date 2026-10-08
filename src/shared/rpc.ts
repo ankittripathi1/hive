@@ -41,6 +41,8 @@ export type HiveRPC = {
       };
       mergeBee: { params: { beeId: string }; response: string }; // returns what happened, in a sentence
       archiveBee: { params: { beeId: string }; response: void };
+      unarchiveBee: { params: { beeId: string }; response: void };
+      exportBee: { params: { beeId: string }; response: string }; // writes Markdown to Downloads, returns the path
       deleteBee: { params: { beeId: string }; response: void };
       sendMessage: { params: { beeId: string; text: string; images?: ImageUpload[] }; response: void };
       readImage: { params: { path: string }; response: string }; // a saved attachment, as a data URL
