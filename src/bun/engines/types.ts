@@ -17,10 +17,11 @@ export type StartOptions = {
   onEvent: (e: EngineEvent) => void;
 };
 
-// One live CLI process for a bee. To change the model, BeeManager starts a new one.
+// One live session for a bee. It can end or crash; the bee record stays,
+// and BeeManager starts a new runtime with resumeId on the next message.
 export interface Runtime {
-  readonly model: string;
   send(text: string): void;
+  setModel(model: string): void; // applies from the next turn
   interrupt(): void; // stop the turn, keep the session
   close(): void; // kill the process
 }

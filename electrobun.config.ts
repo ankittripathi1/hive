@@ -7,8 +7,11 @@ export default {
 		version: "0.0.1",
 	},
 	build: {
-		mainProcess: "cottontail",
-		cottontail: {
+		// Real Bun, not Cottontail. Cottontail 0.7.1's built-in "events" module
+		// misses named exports like setMaxListeners, which crashes the Claude
+		// Agent SDK. Bun has the full Node APIs the SDK needs.
+		mainProcess: "bun",
+		bun: {
 			entrypoint: "src/bun/index.ts",
 		},
 		// Vite builds to dist/, we copy from there

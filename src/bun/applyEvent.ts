@@ -1,8 +1,10 @@
 import type { Bee, Usage } from "../shared/bee";
 import type { EngineEvent } from "./engines/types";
 
-// Returns the bee after one engine event. Pure, so it's easy to test.
-// Same idea as applyHarnessEvent() in monocode's apply.ts.
+// Takes a bee and one event from its CLI, and returns the updated bee:
+// new text and tool blocks go on the transcript, a finished turn adds its
+// tokens and cost to the totals and clears busy. It never changes the bee
+// it was given, so it's easy to test.
 export function applyEvent(bee: Bee, e: EngineEvent): Bee {
   switch (e.type) {
     case "started":

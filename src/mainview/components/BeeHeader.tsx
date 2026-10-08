@@ -17,8 +17,8 @@ type Props = {
 };
 
 // Top bar: folder, provider, model, status and stop.
-// The model can change between turns. Switching mid-turn would kill the turn,
-// since a switch starts a new process. The provider is fixed until handoff exists.
+// The model can change between turns and the conversation carries over.
+// The provider is fixed once the bee exists, until provider handoff is built.
 export function BeeHeader({
   bee,
   providers,

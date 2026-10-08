@@ -1,6 +1,6 @@
 import { BrowserView, BrowserWindow, Updater } from "electrobun/main";
 import type { HiveRPC } from "../shared/rpc";
-import { claudeEngine } from "./engines/claude-cli";
+import { claudeEngine } from "./engines/claude";
 import { BeeManager } from "./beeManager";
 
 const DEV_SERVER_PORT = 5173;
@@ -30,10 +30,16 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
   maxRequestTime: Infinity,
   handlers: {
     requests: {
-      listProviders: () =>
-        Promise.all(
+      // Each provider with the models the user's account can use.
+      // Logs what it found, so an empty model picker is easy to debug.
+      listProviders: async () => {
+        console.log("listProviders: asked by the window");
+        const providers = await Promise.all(
           Object.values(engines).map(async (e) => ({ id: e.id, name: e.name, models: await e.listModels() })),
-        ),
+        );
+        console.log("listProviders:", providers.map((p) => `${p.name} has ${p.models.length} models`).join(", "));
+        return providers;
+      },
       listBees: () => bees.list(),
       createBee: ({ cwd, provider, model }) => bees.create(cwd, provider, model),
       sendMessage: ({ beeId, text }) => bees.send(beeId, text),
