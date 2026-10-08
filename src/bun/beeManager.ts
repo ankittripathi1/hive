@@ -39,6 +39,7 @@ export class BeeManager {
   private bees = new Map<string, Bee>();
   private runtimes = new Map<string, Runtime>();
   private limits = new Map<ProviderId, PlanLimits>();
+  private limitsCheckedAt = 0; // when refreshLimits last asked the providers
   // Bees waiting for a permission answer, by request id. Calling it lets the bee go on.
   private waiting = new Map<string, (answer: PermissionAnswer) => void>();
 
@@ -67,6 +68,19 @@ export class BeeManager {
   // The latest plan use per provider. It's account-wide, so it's not part of any bee.
   listLimits(): PlanLimits[] {
     return [...this.limits.values()];
+  }
+
+  // Asks every provider for its current plan use and tells the UI. Use from
+  // other apps on the account never reaches Hive's own sessions, so the UI
+  // asks at start, on window focus, and from a refresh button. At most once a
+  // minute unless forced (the button). One provider failing doesn't stop the others.
+  async refreshLimits(force = false) {
+    if (!force && Date.now() - this.limitsCheckedAt < 60_000) return;
+    this.limitsCheckedAt = Date.now();
+    for (const [provider, engine] of Object.entries(this.engines) as [ProviderId, Engine][]) {
+      const fresh = await engine.fetchLimits?.().catch(() => null);
+      if (fresh) this.setLimits({ provider, ...fresh });
+    }
   }
 
   list(): Bee[] {
@@ -278,6 +292,11 @@ export class BeeManager {
     });
   }
 
+  private setLimits(limits: PlanLimits) {
+    this.limits.set(limits.provider, limits);
+    this.hooks.onLimits(limits);
+  }
+
   // Ends the bee's live session, if it has one.
   private closeRuntime(beeId: string) {
     this.runtimes.get(beeId)?.close();
@@ -295,10 +314,9 @@ export class BeeManager {
     if (this.runtimes.get(beeId) !== runtime) return;
     if (e.type === "exited") this.runtimes.delete(beeId);
     if (e.type === "limits") {
-      const bee = this.get(beeId);
-      const limits = { provider: bee.provider, fiveHour: e.fiveHour, sevenDay: e.sevenDay };
-      this.limits.set(bee.provider, limits);
-      this.hooks.onLimits(limits);
+      // A turn's report has the use but no reset times, so keep the known ones.
+      const provider = this.get(beeId).provider;
+      this.setLimits({ ...this.limits.get(provider), provider, fiveHour: e.fiveHour, sevenDay: e.sevenDay });
       return;
     }
     const bee = applyEvent(this.get(beeId), e);

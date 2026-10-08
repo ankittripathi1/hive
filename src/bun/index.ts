@@ -84,7 +84,13 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       },
       openTerminalSession: async ({ cwd, sessionId, title }) =>
         bees.importSession(cwd, sessionId, title, await readTerminalSession(cwd, sessionId), config.defaultModel),
-      listLimits: () => bees.listLimits(),
+      // Returns what Hive knows now, and asks for fresh numbers (at most
+      // once a minute), which arrive a moment later as "limitsUpdated".
+      listLimits: () => {
+        void bees.refreshLimits();
+        return bees.listLimits();
+      },
+      refreshLimits: () => bees.refreshLimits(true),
       createBee: ({ cwd, provider, model, worktree }) => bees.create(cwd, provider, model, { worktree }),
       mergeBee: ({ beeId }) => bees.merge(beeId),
       archiveBee: ({ beeId }) => bees.archive(beeId),
@@ -128,6 +134,9 @@ const bees: BeeManager = new BeeManager(engines, new BeeStore(DB_PATH), {
   extrasFor: (bee) => (bee.role === "queen" ? queen.extras() : undefined),
   autoAnswer: (bee, request) => queen.autoAnswer(bee, request),
 });
+
+// Plan use from other apps on the account: read it once at start.
+void bees.refreshLimits();
 
 const queen: Queen = new Queen({
   bees,

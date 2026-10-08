@@ -32,6 +32,7 @@ export type HiveRPC = {
       listTerminalSessions: { params: { cwd: string }; response: TerminalSession[] }; // not already in Hive
       openTerminalSession: { params: { cwd: string; sessionId: string; title: string }; response: Bee };
       listLimits: { params: {}; response: PlanLimits[] };
+      refreshLimits: { params: {}; response: void }; // asks the providers now, for the refresh button
       createBee: { params: { cwd: string; provider: ProviderId; model: string; worktree: boolean }; response: Bee };
       mergeBee: { params: { beeId: string }; response: string }; // returns what happened, in a sentence
       archiveBee: { params: { beeId: string }; response: void };

@@ -88,6 +88,13 @@ export type PermissionRequest = {
 // "always" allows this kind of call for the rest of the session.
 export type PermissionAnswer = "allow" | "always" | "deny";
 
-// How much of the subscription's usage windows is used, from 0 to 1.
-// It belongs to the account, not to one bee, so Hive keeps one per provider.
-export type PlanLimits = { provider: ProviderId; fiveHour: number; sevenDay: number };
+// How much of the subscription's usage windows is used, from 0 to 1, and
+// when each window resets (ms since epoch, when known). It belongs to the
+// account, not to one bee, so Hive keeps one per provider.
+export type PlanLimits = {
+  provider: ProviderId;
+  fiveHour: number;
+  sevenDay: number;
+  fiveHourResetsAt?: number;
+  sevenDayResetsAt?: number;
+};

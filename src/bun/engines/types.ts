@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { ModelInfo, PermissionAnswer, PermissionRequest, ProviderId, Usage } from "../../shared/bee";
+import type { ModelInfo, PermissionAnswer, PermissionRequest, PlanLimits, ProviderId, Usage } from "../../shared/bee";
 
 // What a running CLI tells Hive. BeeManager turns these into Bee updates.
 export type EngineEvent =
@@ -59,4 +59,7 @@ export interface Engine {
   // Deletes the provider's own saved copy of a session, when it keeps one.
   // `cwd` is the folder the session ran in.
   deleteSession?(sessionId: string, cwd: string): Promise<void>;
+  // Reads the plan's current usage from the provider, including use from
+  // other apps on the same account. Null when the provider can't tell.
+  fetchLimits?(): Promise<Omit<PlanLimits, "provider"> | null>;
 }

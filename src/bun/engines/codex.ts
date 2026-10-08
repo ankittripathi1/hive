@@ -60,7 +60,36 @@ export const codexEngine: Engine = {
     return modelsCache;
   },
   start,
+  fetchLimits,
 };
+
+type RateWindow = { usedPercent: number; resetsAt?: number | null } | null | undefined;
+
+// Reads the plan's usage with account/rateLimits/read, from a short-lived
+// server. Primary is the 5-hour window, secondary the weekly one. Codex
+// gives reset times in seconds.
+async function fetchLimits() {
+  const server = new AppServer();
+  try {
+    await server.initialize();
+    const { rateLimits } = await server.request<{ rateLimits: { primary?: RateWindow; secondary?: RateWindow } }>(
+      "account/rateLimits/read",
+      {},
+    );
+    const { primary, secondary } = rateLimits;
+    if (!primary && !secondary) return null;
+    return {
+      fiveHour: fraction(primary?.usedPercent ?? 0),
+      sevenDay: fraction(secondary?.usedPercent ?? 0),
+      fiveHourResetsAt: primary?.resetsAt ? primary.resetsAt * 1000 : undefined,
+      sevenDayResetsAt: secondary?.resetsAt ? secondary.resetsAt * 1000 : undefined,
+    };
+  } catch {
+    return null;
+  } finally {
+    server.close();
+  }
+}
 
 // Reads every model page, then closes the short-lived server.
 async function fetchModels(): Promise<ModelInfo[]> {

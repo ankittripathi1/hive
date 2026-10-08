@@ -1,7 +1,9 @@
-import { Crown, FileText, Folder, NotebookPen, Plus, Settings, X } from "lucide-react";
+import { useState } from "react";
+import { Crown, FileText, Folder, NotebookPen, Plus, RefreshCw, Settings, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Bee, PlanLimits, Project } from "../../shared/bee";
 import type { View } from "../view";
+import { rpc } from "../rpc";
 import { StatusDot } from "./StatusDot";
 
 type Props = {
@@ -82,6 +84,7 @@ export function NavRail({ view, onView, queen, projects, bees, limits, onAddProj
       </div>
 
       <div className="space-y-2 border-t px-2 pt-2 pb-3">
+        {limits.length > 0 && <RefreshLimits />}
         {limits.map((l) => (
           <PlanMeter key={l.provider} limits={l} />
         ))}
@@ -119,23 +122,40 @@ function NavItem({ active, onClick, children, className, title }: NavItemProps) 
   );
 }
 
+// A small "Plan use" label with a button that asks the providers right now.
+function RefreshLimits() {
+  const [busy, setBusy] = useState(false);
+  async function refresh() {
+    setBusy(true);
+    await rpc.request.refreshLimits({}).finally(() => setBusy(false));
+  }
+  return (
+    <div className="flex items-center justify-between px-2 text-xs text-muted-foreground">
+      <span>Plan use</span>
+      <button className="hover:text-foreground" title="Check plan use now" disabled={busy} onClick={refresh}>
+        <RefreshCw className={cn("size-3", busy && "animate-spin")} />
+      </button>
+    </div>
+  );
+}
+
 // A provider's plan use as two thin bars: the 5-hour and the 7-day window.
 function PlanMeter({ limits }: { limits: PlanLimits }) {
   const label = limits.provider === "claude" ? "Claude" : "Codex";
   return (
     <div className="px-2 text-xs text-muted-foreground" title="Share of your plan used in each window">
       <div className="mb-1 text-foreground/80">{label} plan</div>
-      <Bar label="5h" value={limits.fiveHour} />
-      <Bar label="7d" value={limits.sevenDay} />
+      <Bar label="5h" value={limits.fiveHour} resetsAt={limits.fiveHourResetsAt} />
+      <Bar label="7d" value={limits.sevenDay} resetsAt={limits.sevenDayResetsAt} />
     </div>
   );
 }
 
-// One labelled usage bar. Turns red above 80%.
-function Bar({ label, value }: { label: string; value: number }) {
+// One labelled usage bar. Turns red above 80%. Hovering shows when it resets.
+function Bar({ label, value, resetsAt }: { label: string; value: number; resetsAt?: number }) {
   const percent = Math.round(value * 100);
   return (
-    <div className="flex items-center gap-2 tabular-nums">
+    <div className="flex items-center gap-2 tabular-nums" title={resetsAt ? `Resets ${resetLabel(resetsAt)}` : undefined}>
       <span className="w-5">{label}</span>
       <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
         <div
@@ -146,4 +166,12 @@ function Bar({ label, value }: { label: string; value: number }) {
       <span className="w-8 text-right">{percent}%</span>
     </div>
   );
+}
+
+// When a window resets, in words: "10:00 PM" today, or "Wed 12:30 PM".
+function resetLabel(ms: number): string {
+  const date = new Date(ms);
+  const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const today = date.toDateString() === new Date().toDateString();
+  return today ? `at ${time}` : `${date.toLocaleDateString([], { weekday: "short" })} ${time}`;
 }

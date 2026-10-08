@@ -37,6 +37,7 @@ export const claudeEngine: Engine = {
   // Removes the session's file from ~/.claude/projects, so deleted sessions
   // don't show up in `claude --resume` either.
   deleteSession: (sessionId, cwd) => deleteSession(sessionId, { dir: cwd }),
+  fetchLimits,
 };
 
 // Starts one Claude Code session. Messages pushed with send() go in as user
@@ -169,6 +170,31 @@ function askUser(askPermission: StartOptions["askPermission"]): CanUseTool {
 // so it never changes files in the user's repo or home folder.
 function sessionOnly(suggestions: PermissionUpdate[]): PermissionUpdate[] {
   return suggestions.map((s) => ({ ...s, destination: "session" }));
+}
+
+// Reads the plan's usage the way Claude Code's /usage does. Hive's own
+// sessions only report usage after a turn, so this is the way to see use
+// from everywhere else (the desktop app, the terminal). It opens a session,
+// asks, and closes it before any message is sent. The SDK marks this call as
+// experimental, so any failure just means "unknown".
+async function fetchLimits() {
+  const q = query({ prompt: new InputQueue(), options: { pathToClaudeCodeExecutable: CLAUDE_PATH } });
+  try {
+    const usage = await q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true });
+    const five = usage.rate_limits?.five_hour;
+    const seven = usage.rate_limits?.seven_day;
+    if (five?.utilization == null && seven?.utilization == null) return null;
+    return {
+      fiveHour: (five?.utilization ?? 0) / 100,
+      sevenDay: (seven?.utilization ?? 0) / 100,
+      fiveHourResetsAt: five?.resets_at ? Date.parse(five.resets_at) : undefined,
+      sevenDayResetsAt: seven?.resets_at ? Date.parse(seven.resets_at) : undefined,
+    };
+  } catch {
+    return null;
+  } finally {
+    q.close();
+  }
 }
 
 // Asks Claude Code which models this account can use. It opens a session,
