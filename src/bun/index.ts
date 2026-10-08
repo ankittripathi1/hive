@@ -58,7 +58,6 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       // Each provider with the models the user's account can use.
       // Logs what it found, so an empty model picker is easy to debug.
       listProviders: async () => {
-        console.log("listProviders: asked by the window");
         const providers = await Promise.all(
           Object.values(engines).map(async (e) => ({ id: e.id, name: e.name, models: await e.listModels() })),
         );

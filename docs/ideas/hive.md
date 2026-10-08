@@ -88,6 +88,7 @@ Notes and docs are plain Markdown files in the notes and docs folders, not rows 
 ## Stack
 
 - Electrobun for the window, with the main process on **Bun** (not Cottontail: Cottontail 0.7.1's `events` module breaks the Agent SDK).
+- Helper agents (Codex, OpenCode) built some parts in their own worktrees; each was reviewed before it was merged.
 - React, Tailwind 4 and shadcn components for the UI.
 - Claude Agent SDK for Claude Code. `codex app-server` for Codex later.
 - `bun:sqlite` for state.
@@ -99,17 +100,25 @@ Notes and docs are plain Markdown files in the notes and docs folders, not rows 
 - [ ] **The Queen picks the right project from plain words.** Try 10 real requests and count the wrong picks.
 - [ ] **Reviewing a bee's work in Hive beats opening the folder myself.** If I keep going to the terminal to check, the diff and run features need work.
 
-## Build order
+## What's built
 
-Each step is small, reviewed, then committed.
+All of the MVP below works and is committed, one feature per commit.
 
-1. **Projects and sessions.** Projects on the left, sessions under each project, a Queen entry on top. I can start a session in any project myself.
-2. **`~/.hive` and SQLite.** Settings file, and bees saved so a restart loses nothing. Terminal sessions show up under their project.
-3. **Permission prompts.** "The bee wants to run `bun test`: Allow / Deny".
-4. **The Queen.** Its tools, its home in `~/.hive`, and bee reports.
-5. **Worktrees and merging.**
-6. **The real UI** in one design pass, once the data stops changing.
-7. **Codex** and provider handoff.
+- **Projects and sessions.** Projects I add (Codex style), session cards per project, a Queen entry on top, archive and delete.
+- **`~/.hive` and SQLite.** Settings in `config.json`, bees in `hive.db`, so a restart loses nothing. Terminal sessions show up under their project and can be continued in Hive.
+- **Permission prompts.** Allow once, always allow in this session, or deny. Rules never get written into the repo.
+- **The Queen.** Its home in `~/.hive`, its tools (`list_projects`, `create_project`, `start_bee`, `list_bees`, `read_bee`, `message_bee`, `stop_bee`, `merge_bee`), free reads in every project, and bee reports.
+- **Worktrees and merging.** Bees can work on their own branch, and Merge brings it in safely.
+- **Codex.** A second engine through `codex app-server`, and switching a session between Claude and Codex with a handoff brief.
+- **The UI.** Nav rail, session cards, chat with pickers in the composer, Markdown and tool cards, a code pane with changes and files, Notes and Docs, Settings.
+
+## Next
+
+- Run the Queen when the window is closed (a background Hive).
+- A real terminal pane in the app, like monocode's.
+- "Ask Hive" over notes, docs, Linear and email.
+- Effort and other model settings in the composer.
+- Tests for `applyEvent`, `handoffBrief` and the git merge checks.
 
 ## Not Doing (and Why)
 
