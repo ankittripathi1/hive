@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Crown, FileText, Folder, NotebookPen, Plus, RefreshCw, Settings, X } from "lucide-react";
+import { Crown, FileText, NotebookPen, Plus, RefreshCw, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Bee, PlanLimits, Project } from "../../shared/bee";
-import type { View } from "../view";
+import type { Selection, View } from "../view";
 import { rpc } from "../rpc";
+import { ProjectTree } from "./ProjectTree";
 import { StatusDot } from "./StatusDot";
 
 type Props = {
@@ -12,17 +13,30 @@ type Props = {
   queen?: Bee;
   projects: Project[];
   bees: Bee[];
+  selection: Selection | null; // what's open in the project that's showing
+  onOpen: (path: string, selection: Selection) => void; // opens a session or a new one in a project
   limits: PlanLimits[];
   onAddProject: () => void;
   onRemoveProject: (path: string) => void;
 };
 
-// The left column: the Queen, notes and docs, the user's projects, and at
-// the bottom the plan limits and settings. The top strip is where the window
+// The left column: the Queen, notes and docs, the user's projects as a tree
+// of their sessions, and at the bottom the plan limits and settings. The top strip is where the window
 // is dragged from, with room for the traffic lights.
-export function NavRail({ view, onView, queen, projects, bees, limits, onAddProject, onRemoveProject }: Props) {
+export function NavRail({
+  view,
+  onView,
+  queen,
+  projects,
+  bees,
+  selection,
+  onOpen,
+  limits,
+  onAddProject,
+  onRemoveProject,
+}: Props) {
   return (
-    <nav className="flex w-56 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground">
+    <nav className="flex w-64 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground">
       <div className="electrobun-webkit-app-region-drag shrink-0 px-4 pt-11 pb-3">
         <div className="flex items-center gap-2.5">
           <HiveMark />
@@ -52,40 +66,20 @@ export function NavRail({ view, onView, queen, projects, bees, limits, onAddProj
           <Plus className="size-4" />
         </button>
       </div>
-      <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2">
         {projects.length === 0 && (
           <button className="w-full px-2 py-2 text-left text-sm text-muted-foreground hover:text-foreground" onClick={onAddProject}>
             Add a project folder
           </button>
         )}
-        {projects.map((p) => {
-          const active = bees.filter((b) => b.role === "worker" && !b.archived && b.cwd === p.path);
-          const working = active.filter((b) => b.busy || b.permissionRequests.length > 0);
-          return (
-            <NavItem
-              key={p.path}
-              className="group"
-              active={view.kind === "project" && view.path === p.path}
-              onClick={() => onView({ kind: "project", path: p.path })}
-              title={p.path}
-            >
-              <Folder className="size-4 text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate">{p.name}</span>
-              {working.length > 0 && <StatusDot bee={working[0]} />}
-              <span
-                role="button"
-                className="hidden text-muted-foreground group-hover:block hover:text-foreground"
-                title="Remove from Hive (the folder stays)"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRemoveProject(p.path);
-                }}
-              >
-                <X className="size-3.5" />
-              </span>
-            </NavItem>
-          );
-        })}
+        <ProjectTree
+          projects={projects}
+          workers={bees.filter((b) => b.role === "worker")}
+          activePath={view.kind === "project" ? view.path : null}
+          selection={selection}
+          onOpen={onOpen}
+          onRemoveProject={onRemoveProject}
+        />
       </div>
 
       <div className="space-y-2 border-t px-2 pt-2 pb-3">

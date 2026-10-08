@@ -3,19 +3,18 @@ import { ChatPane } from "@/components/ChatPane";
 import { CodePane } from "@/components/CodePane";
 import { NavRail } from "@/components/NavRail";
 import { NotesPage } from "@/components/NotesPage";
-import { SessionList } from "@/components/SessionList";
 import { SettingsPage } from "@/components/SettingsPage";
 import { useBees } from "@/hooks/useBees";
 import { useLimits } from "@/hooks/useLimits";
 import { useProjects } from "@/hooks/useProjects";
 import { useProviders } from "@/hooks/useProviders";
 import { useSettings } from "@/hooks/useSettings";
-import type { Access, Bee, ProviderInfo, TerminalSession } from "../shared/bee";
+import type { Access, Bee, ProviderInfo } from "../shared/bee";
 import { rpc } from "./rpc";
 import type { Selection, View } from "./view";
 
-// The whole window: the nav rail on the left, then a middle column and the
-// main area, which depend on the view the nav rail picked.
+// The whole window: the nav rail on the left, with the projects and their
+// sessions, and the main area for whatever the nav rail picked.
 export default function App() {
   const providers = useProviders();
   const projects = useProjects();
@@ -37,12 +36,20 @@ export default function App() {
 
   const workers = bees.filter((b) => b.role === "worker");
 
-  // Opens a bee in its project's view, for example from the Queen's overview.
-  function openBee(beeId: string) {
-    const bee = bees.find((b) => b.id === beeId);
-    if (!bee) return;
-    setOpenChat((prev) => ({ ...prev, [bee.cwd]: { kind: "bee", beeId } }));
-    setView({ kind: "project", path: bee.cwd });
+  // Shows a project with a session (or a new one) open.
+  function open(path: string, selection: Selection) {
+    setOpenChat((prev) => ({ ...prev, [path]: selection }));
+    setView({ kind: "project", path });
+  }
+
+  // What a project shows: the session picked last, else its newest, else a new one.
+  function selectionFor(path: string): Selection {
+    const picked = openChat[path];
+    if (picked) return picked;
+    const newest = workers
+      .filter((b) => b.cwd === path && !b.archived)
+      .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+    return newest ? { kind: "bee", beeId: newest.id } : { kind: "new", cwd: path };
   }
 
   return (
@@ -53,30 +60,19 @@ export default function App() {
         queen={queen}
         projects={projects.projects}
         bees={bees}
+        selection={view.kind === "project" ? selectionFor(view.path) : null}
+        onOpen={open}
         limits={limits}
         onAddProject={projects.add}
         onRemoveProject={projects.remove}
       />
 
-      {view.kind === "queen" && (
-        <>
-          <SessionList
-            title="Bees"
-            subtitle="Every open session, in all projects"
-            bees={workers.filter((b) => !b.archived)}
-            providers={providers}
-            selection={null}
-            onSelect={(s) => s.kind === "bee" && openBee(s.beeId)}
-            emptyText="No bees yet. Ask the Queen to start one, or open a project."
-            showProject
-          />
-          {queen ? (
-            <ChatPane key={queen.id} bee={queen} cwd={queen.cwd} providers={providers} canWorktree={false} onCreated={() => {}} />
-          ) : (
-            <main className="flex-1" />
-          )}
-        </>
-      )}
+      {view.kind === "queen" &&
+        (queen ? (
+          <ChatPane key={queen.id} bee={queen} cwd={queen.cwd} providers={providers} canWorktree={false} onCreated={() => {}} />
+        ) : (
+          <main className="flex-1" />
+        ))}
 
       {view.kind === "project" && (
         <ProjectView
@@ -84,8 +80,8 @@ export default function App() {
           workers={workers.filter((b) => b.cwd === view.path)}
           canWorktree={!!projects.projects.find((p) => p.path === view.path)?.git}
           providers={providers}
-          selection={openChat[view.path]}
-          onSelect={(s) => setOpenChat((prev) => ({ ...prev, [view.path]: s }))}
+          selection={selectionFor(view.path)}
+          onSelect={(s) => open(view.path, s)}
           codeOpen={codeOpen}
           onToggleCode={() => setCodeOpen((open) => !open)}
           defaultModel={settings?.defaultModel ?? "sonnet"}
@@ -107,7 +103,7 @@ type ProjectViewProps = {
   workers: Bee[];
   canWorktree: boolean;
   providers: ProviderInfo[];
-  selection: Selection | undefined;
+  selection: Selection;
   onSelect: (selection: Selection) => void;
   codeOpen: boolean;
   onToggleCode: () => void;
@@ -115,9 +111,8 @@ type ProjectViewProps = {
   defaultAccess: Access; // for new sessions
 };
 
-// One project: its sessions in the middle column, the open chat, and the
-// code pane when it's open. With no session picked yet, it opens the newest
-// one, or a new session if none exist.
+// One project: the open chat, and the code pane when it's open. The nav
+// rail's tree picks the session.
 function ProjectView({
   path,
   workers,
@@ -130,40 +125,10 @@ function ProjectView({
   defaultModel,
   defaultAccess,
 }: ProjectViewProps) {
-  const newest = workers.filter((b) => !b.archived).sort((a, b) => b.updatedAt - a.updatedAt)[0];
-
-  // Terminal sessions in this project. Reloads when the project or its bees
-  // change, since opening one turns it into a bee.
-  const [terminal, setTerminal] = useState<TerminalSession[]>([]);
-  useEffect(() => {
-    rpc.request.listTerminalSessions({ cwd: path }).then(setTerminal, () => setTerminal([]));
-  }, [path, workers.length]);
-
-  async function openTerminal(session: TerminalSession) {
-    const bee = await rpc.request.openTerminalSession({ cwd: path, ...session });
-    onSelect({ kind: "bee", beeId: bee.id });
-  }
-  const current: Selection = selection ?? (newest ? { kind: "bee", beeId: newest.id } : { kind: "new", cwd: path });
-  const bee = current.kind === "bee" ? workers.find((b) => b.id === current.beeId) : undefined;
+  const bee = selection.kind === "bee" ? workers.find((b) => b.id === selection.beeId) : undefined;
 
   return (
     <>
-      {/* While the code pane is open, the session list steps aside so the chat
-          and the diff both have room. Closing the pane brings it back. */}
-      {!codeOpen && (
-      <SessionList
-        title={path.split("/").pop() ?? path}
-        subtitle={path}
-        bees={workers}
-        providers={providers}
-        selection={current}
-        onSelect={onSelect}
-        onNew={() => onSelect({ kind: "new", cwd: path })}
-        emptyText="No sessions yet."
-        terminal={terminal}
-        onOpenTerminal={openTerminal}
-      />
-      )}
       <ChatPane
         key={bee?.id ?? `new:${path}`}
         bee={bee}
