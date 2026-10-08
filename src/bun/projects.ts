@@ -1,10 +1,11 @@
 import { basename } from "node:path";
 import type { Project } from "../shared/bee";
+import { canMakeWorktree } from "./git";
 import { saveConfig, type Config } from "./home";
 
 // The projects the user added to the sidebar. The list lives in config.json.
 export function projectList(config: Config): Project[] {
-  return config.projects.map((path) => ({ name: basename(path), path }));
+  return config.projects.map((path) => ({ name: basename(path), path, git: canMakeWorktree(path) }));
 }
 
 // Adds a folder to the sidebar and saves the settings. Adding twice does nothing.

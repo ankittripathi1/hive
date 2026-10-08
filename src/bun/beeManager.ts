@@ -9,6 +9,7 @@ import {
 import { applyEvent } from "./applyEvent";
 import type { BeeStore } from "./beeStore";
 import type { Engine, EngineEvent, Runtime, SessionExtras } from "./engines/types";
+import { createWorktree, mergeWorktree, removeWorktree } from "./git";
 
 type Hooks = {
   onBee: (bee: Bee) => void; // a bee changed
@@ -26,6 +27,7 @@ type CreateOptions = {
   role?: Bee["role"];
   startedBy?: Bee["startedBy"];
   title?: string;
+  worktree?: boolean; // work on a new branch in its own folder, not in cwd
 };
 
 // Owns every bee. A bee is a record; a runtime is the live session behind it.
@@ -47,7 +49,12 @@ export class BeeManager {
   ) {
     for (const saved of store.loadAll()) {
       // Bees saved before roles existed are workers started by the user.
-      const bee: Bee = { ...saved, role: saved.role ?? "worker", startedBy: saved.startedBy ?? "user" };
+      const bee: Bee = {
+        ...saved,
+        role: saved.role ?? "worker",
+        startedBy: saved.startedBy ?? "user",
+        archived: saved.archived ?? false,
+      };
       this.bees.set(bee.id, { ...bee, busy: false, permissionRequests: [] });
     }
   }
@@ -79,21 +86,31 @@ export class BeeManager {
       usage: emptyUsage,
       costUsd: 0,
       permissionRequests: [],
+      archived: false,
     };
+    if (opts.worktree) {
+      // If git can't make a worktree, the bee still works, just in cwd.
+      try {
+        bee.worktree = createWorktree(cwd, bee.id);
+      } catch (err) {
+        bee.blocks.push({ kind: "note", text: `${(err as Error).message} Working in the main folder instead.` });
+      }
+    }
     this.save(bee);
     return bee;
   }
 
   // Adds a message to the transcript and sends it. Mid-turn this steers the
-  // bee, since Claude Code reads it right away. A "report" is Hive writing to
-  // the Queen about a bee; it shows differently and is marked for the model.
+  // bee, since Claude Code reads it right away. A "report" is Hive itself
+  // writing to an agent (a report to the Queen, or a request to a bee); it
+  // shows differently and is marked "[Hive]" for the model.
   // The first user message also becomes the title, so the sidebar shows what
   // each bee is for.
   send(beeId: string, text: string, kind: "user" | "report" = "user") {
     const bee = this.get(beeId);
     const title = bee.title === NEW_TITLE && kind === "user" ? titleFrom(text) : bee.title;
     this.save({ ...bee, title, busy: true, blocks: [...bee.blocks, { kind, text }] });
-    this.runtimeFor(beeId).send(kind === "report" ? `[Hive report] ${text}` : text);
+    this.runtimeFor(beeId).send(kind === "report" ? `[Hive] ${text}` : text);
   }
 
   // Changes the model and adds a "Switched to ..." note. A live session
@@ -113,6 +130,43 @@ export class BeeManager {
     this.dropRequest(beeId, requestId);
   }
 
+  // Merges a bee's branch into the branch it started from, in the project's
+  // main folder. On success the session closes, the worktree and branch are
+  // deleted, and the bee is archived with its transcript. If the bee must
+  // fix something first (commit its work, or resolve a conflict), Hive asks
+  // it to. Returns a sentence for the user either way.
+  merge(beeId: string): string {
+    const bee = this.get(beeId);
+    if (!bee.worktree) throw new Error("This bee has no branch of its own to merge.");
+    if (bee.busy) throw new Error("The bee is still working. Wait until it stops.");
+
+    const wt = bee.worktree;
+    const result = mergeWorktree(bee.cwd, wt, bee.title);
+    if (result.ok) {
+      this.runtimes.get(beeId)?.close();
+      this.runtimes.delete(beeId);
+      removeWorktree(bee.cwd, wt);
+      const text = `${result.summary} The worktree was removed and this bee is archived.`;
+      this.save({ ...bee, worktree: undefined, archived: true, blocks: [...bee.blocks, { kind: "note", text }] });
+      return text;
+    }
+
+    this.save({ ...bee, blocks: [...bee.blocks, { kind: "note", text: `Merge stopped: ${result.message}` }] });
+    if (result.problem === "bee-uncommitted") {
+      this.send(beeId, "Commit all your changes with a clear commit message, then stop.", "report");
+      return `${result.message} Asked the bee to commit. Merge again when it's done.`;
+    }
+    if (result.problem === "conflict") {
+      this.send(
+        beeId,
+        `Your branch conflicts with ${wt.base}. Rebase onto ${wt.base}, fix the conflicts, run the tests, commit, then stop.`,
+        "report",
+      );
+      return `${result.message} Asked the bee to rebase and fix it. Merge again when it's done.`;
+    }
+    return result.message;
+  }
+
   // Stops the current turn. The session stays, so you can keep talking.
   interrupt(beeId: string) {
     this.runtimes.get(beeId)?.interrupt();
@@ -126,7 +180,7 @@ export class BeeManager {
 
     const bee = this.get(beeId);
     const runtime: Runtime = this.engines[bee.provider].start({
-      cwd: bee.cwd,
+      cwd: bee.worktree?.path ?? bee.cwd,
       model: bee.model,
       resumeId: bee.providerSessionId,
       onEvent: (e) => this.handle(beeId, runtime, e),

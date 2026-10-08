@@ -33,7 +33,8 @@ export function Sidebar({
 }: Props) {
   const beesByCwd = new Map<string, Bee[]>();
   for (const b of bees) {
-    if (b.role === "worker") beesByCwd.set(b.cwd, [...(beesByCwd.get(b.cwd) ?? []), b]);
+    // Archived bees (like merged ones) keep their transcript but leave the list.
+    if (b.role === "worker" && !b.archived) beesByCwd.set(b.cwd, [...(beesByCwd.get(b.cwd) ?? []), b]);
   }
   const queenActive = !!queen && selection?.kind === "bee" && selection.beeId === queen.id;
 

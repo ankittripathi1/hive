@@ -15,8 +15,9 @@ export const emptyUsage: Usage = {
   cacheWrite: 0,
 };
 
-// A folder in the projects folder.
-export type Project = { name: string; path: string };
+// A project folder in the sidebar. `git` is true when it's a git repo with
+// commits, so a bee can get its own worktree there.
+export type Project = { name: string; path: string; git: boolean };
 
 export type ModelInfo = { id: string; name: string; description?: string };
 
@@ -55,7 +56,13 @@ export type Bee = {
   usage: Usage; // whole session
   costUsd: number; // whole session
   permissionRequests: PermissionRequest[]; // tool calls waiting for the user's answer
+  worktree?: Worktree; // set when the bee works on its own branch instead of in cwd
+  archived: boolean; // done, like after its branch was merged; hidden from the sidebar
 };
+
+// A bee's own git worktree. The session runs in `path`, on `branch`, which
+// started from `base` in the project. Merging brings `branch` into `base`.
+export type Worktree = { path: string; branch: string; base: string };
 
 // A tool call the bee wants to make and the user must allow or deny.
 export type PermissionRequest = {

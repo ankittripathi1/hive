@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Bee, Block, PermissionAnswer, PermissionRequest, Project } from "../shared/bee";
 import type { BeeManager } from "./beeManager";
 import type { HiveTool, SessionExtras } from "./engines/types";
+import { canMakeWorktree } from "./git";
 import { HIVE_DIR, type Config } from "./home";
 import { addProject } from "./projects";
 
@@ -131,25 +132,37 @@ export class Queen {
             .string()
             .optional()
             .describe("Model id. For claude: sonnet, opus or haiku (default sonnet). For codex: leave empty for its default."),
+          worktree: z
+            .boolean()
+            .optional()
+            .describe(
+              "Work on a new branch in its own folder, so the user's main folder stays untouched. " +
+                "Defaults to true for git projects with commits. Use false for a brand new project.",
+            ),
         },
-        async ({ project_path, task, provider, model }) => {
+        async ({ project_path, task, provider, model, worktree }) => {
           if (!existsSync(project_path) || !statSync(project_path).isDirectory()) {
             throw new Error(`${project_path} is not a folder.`);
           }
           if (!config.projects.includes(project_path)) this.opts.onProjects(await addProject(config, project_path));
           const engine = provider ?? "claude";
           const chosen = model ?? (engine === "claude" ? this.opts.defaultModel : await this.opts.defaultCodexModel());
-          const bee = bees.create(project_path, engine, chosen, { startedBy: "queen" });
+          const ownBranch = worktree ?? canMakeWorktree(project_path);
+          const bee = bees.create(project_path, engine, chosen, { startedBy: "queen", worktree: ownBranch });
           bees.send(bee.id, task);
-          return `Started bee ${bee.id} in ${basename(project_path)}.`;
+          const where = bee.worktree ? ` on branch ${bee.worktree.branch}` : "";
+          return `Started bee ${bee.id} in ${basename(project_path)}${where}.`;
         },
       ),
 
       hiveTool("list_bees", "List all worker bees with their id, project, title and status.", {}, async () => {
-        const workers = bees.list().filter((b) => b.role === "worker");
+        const workers = bees.list().filter((b) => b.role === "worker" && !b.archived);
         if (workers.length === 0) return "No bees yet.";
         return workers
-          .map((b) => `${b.id} | ${basename(b.cwd)} | ${b.title} | ${status(b)} | started by ${b.startedBy}`)
+          .map((b) => {
+            const branch = b.worktree ? ` | branch ${b.worktree.branch}` : "";
+            return `${b.id} | ${basename(b.cwd)} | ${b.title} | ${status(b)} | started by ${b.startedBy}${branch}`;
+          })
           .join("\n");
       }),
 
@@ -186,6 +199,14 @@ export class Queen {
           return "Stopped.";
         },
       ),
+
+      hiveTool(
+        "merge_bee",
+        "Merge a bee's branch into the branch it started from, then remove its worktree and archive it. " +
+          "Only call this when the user asked you to merge.",
+        { bee_id: z.string() },
+        async ({ bee_id }) => bees.merge(worker(bees, bee_id).id),
+      ),
     ];
   }
 }
@@ -204,8 +225,8 @@ Your home folder is ${HIVE_DIR}. The user's projects are in ${config.projectsDir
 - You can read any project to understand it. Don't edit files in projects yourself; give that work to a bee.
 - Small writing jobs you do yourself: notes go in ${config.notesDir}, longer documents in ${config.docsDir}, as Markdown files in sensible subfolders (like notes/dsa/two-pointers.md).
 - Before you create a project folder with create_project, ask the user once and wait for a yes.
-- Messages that start with "[Hive report]" come from Hive, not the user. They tell you a bee finished a turn or needs the user. Tell the user in one or two sentences what happened, then wait. Don't give the bee its next task unless the user asked you to.
-- Bees never merge or push on their own. Merging happens only when the user says so.
+- Messages that start with "[Hive]" come from Hive, not the user. They tell you a bee finished a turn or needs the user. Tell the user in one or two sentences what happened, then wait. Don't give the bee its next task unless the user asked you to.
+- For existing projects, bees work on their own branch in a worktree. When a bee is done, tell the user they can review its changes in the bee's tab. Merge with merge_bee only when the user says so. Never push.
 - Keep answers short and plain.
 `.trim();
 }

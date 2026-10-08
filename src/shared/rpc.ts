@@ -13,7 +13,8 @@ export type HiveRPC = {
       listBees: { params: {}; response: Bee[] };
       openQueen: { params: {}; response: Bee }; // creates the Queen the first time
       listLimits: { params: {}; response: PlanLimits[] };
-      createBee: { params: { cwd: string; provider: ProviderId; model: string }; response: Bee };
+      createBee: { params: { cwd: string; provider: ProviderId; model: string; worktree: boolean }; response: Bee };
+      mergeBee: { params: { beeId: string }; response: string }; // returns what happened, in a sentence
       sendMessage: { params: { beeId: string; text: string }; response: void };
       setModel: { params: { beeId: string; model: string }; response: void };
       interrupt: { params: { beeId: string }; response: void };

@@ -22,6 +22,7 @@ export default function App() {
   // Choices for the next new session. Once a bee exists, its own record wins.
   const [provider, setProvider] = useState<ProviderId>("claude");
   const [model, setModel] = useState("sonnet");
+  const [worktree, setWorktree] = useState(false);
 
   const bee = selection?.kind === "bee" ? bees[selection.beeId] : undefined;
   const queen = Object.values(bees).find((b) => b.role === "queen");
@@ -37,12 +38,19 @@ export default function App() {
   // After that, messages go to the bee, even mid-turn.
   async function submit(text: string) {
     if (selection?.kind === "new") {
-      const created = await rpc.request.createBee({ cwd: selection.cwd, provider, model });
+      const created = await rpc.request.createBee({ cwd: selection.cwd, provider, model, worktree });
       setSelection({ kind: "bee", beeId: created.id });
       await rpc.request.sendMessage({ beeId: created.id, text });
     } else if (bee) {
       await rpc.request.sendMessage({ beeId: bee.id, text });
     }
+  }
+
+  // A new provider has its own models, so pick its first one.
+  function changeProvider(next: ProviderId) {
+    setProvider(next);
+    const first = providers.find((p) => p.id === next)?.models[0];
+    if (first) setModel(first.id);
   }
 
   function changeModel(next: string) {
@@ -72,9 +80,13 @@ export default function App() {
               providers={providers}
               provider={provider}
               model={model}
-              onProviderChange={setProvider}
+              onProviderChange={changeProvider}
               onModelChange={changeModel}
               onStop={() => bee && rpc.request.interrupt({ beeId: bee.id })}
+              canWorktree={!!projects.projects.find((p) => p.path === cwd)?.git}
+              worktree={worktree}
+              onWorktreeChange={setWorktree}
+              onMerge={() => bee && rpc.request.mergeBee({ beeId: bee.id })}
             />
             <StatsBar bee={bee} />
             <Transcript blocks={bee?.blocks ?? []} />
