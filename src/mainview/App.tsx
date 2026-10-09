@@ -8,6 +8,7 @@ import { useBees } from "@/hooks/useBees";
 import { useLimits } from "@/hooks/useLimits";
 import { useProjects } from "@/hooks/useProjects";
 import { useProviders } from "@/hooks/useProviders";
+import { useTheme } from "@/hooks/useTheme";
 import { useSettings } from "@/hooks/useSettings";
 import type { Access, Bee, ProviderInfo } from "../shared/bee";
 import { rpc } from "./rpc";
@@ -24,10 +25,16 @@ export default function App() {
   const queen = bees.find((b) => b.role === "queen");
 
   const [view, setView] = useState<View>({ kind: "queen" });
+  useTheme(settings ? { ...settings, theme: settings.theme ?? "light" } : undefined);
   // The open chat per project, so coming back to a project shows the same session.
   const [openChat, setOpenChat] = useState<Record<string, Selection>>({});
   // The code pane stays open or closed across projects, like a window layout.
   const [codeOpen, setCodeOpen] = useState(false);
+  const [returnView, setReturnView] = useState<View>({ kind: "queen" });
+  function navigate(next: View) {
+    if (next.kind === "settings" && view.kind !== "settings") setReturnView(view);
+    setView(next);
+  }
 
   // The Queen always exists. Bun creates her on first use.
   useEffect(() => {
@@ -56,7 +63,7 @@ export default function App() {
     <div className="flex h-screen bg-background text-foreground">
       <NavRail
         view={view}
-        onView={setView}
+        onView={navigate}
         queen={queen}
         projects={projects.projects}
         bees={bees}
@@ -92,7 +99,19 @@ export default function App() {
       {(view.kind === "notes" || view.kind === "docs") && <NotesPage key={view.kind} kind={view.kind} />}
 
       {view.kind === "settings" && settings && (
-        <SettingsPage settings={settings} providers={providers} onSave={saveSettings} />
+        <SettingsPage
+          settings={settings}
+          providers={providers}
+          onSave={saveSettings}
+          onBack={() =>
+            setView(
+              returnView.kind === "project" &&
+                !projects.projects.some((p) => p.path === returnView.path)
+                ? { kind: "queen" }
+                : returnView,
+            )
+          }
+        />
       )}
     </div>
   );

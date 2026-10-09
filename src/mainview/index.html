@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Hive</title>
+    <script>
+      try {
+        // Set by useTheme: the last mode and palette colors Hive showed.
+        const { dark, colors } = JSON.parse(localStorage.getItem("hive-theme"));
+        const root = document.documentElement;
+        root.classList.toggle("dark", dark);
+        root.style.colorScheme = dark ? "dark" : "light";
+        for (const name in colors) root.style.setProperty(name, colors[name]);
+      } catch { /* Config applies the theme once Hive loads. */ }
+    </script>
   </head>
   <body>
     <div id="root"></div>

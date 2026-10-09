@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { Config, SettingsChange } from "../shared/config";
+import { DEFAULT_MODELS, type Config, type SettingsChange } from "../shared/config";
 
 export type { Config };
 
@@ -12,13 +12,17 @@ export const DB_PATH = join(HIVE_DIR, "hive.db");
 const CONFIG_PATH = join(HIVE_DIR, "config.json");
 
 const defaults: Config = {
+  theme: "light",
+  lightTheme: "beeswax",
+  darkTheme: "night-hive",
   projectsDir: join(homedir(), "Developer"),
   notesDir: join(HIVE_DIR, "notes"),
   docsDir: join(HIVE_DIR, "docs"),
   projects: [],
   editor: "zed",
-  defaultModel: "sonnet",
+  defaultModel: DEFAULT_MODELS.claude,
   defaultAccess: "edits",
+  autoCompactTokens: 200_000,
 };
 
 // Reads the settings and makes sure Hive's folders exist. Keys missing from

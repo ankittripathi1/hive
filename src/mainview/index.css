@@ -7,9 +7,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    /* Beeswax: a serif for titles and names, Geist for everything else. */
+    /* Native UI typography; Fraunces keeps Hive's wordmark and empty states. */
     --font-heading: 'Fraunces Variable', Georgia, serif;
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, 'Geist Variable', system-ui, sans-serif;
     /* Hive's own colors, beyond shadcn's set. */
     --color-ask: var(--ask); /* a bee waiting for the user's permission */
     --color-bubble: var(--bubble); /* the user's own messages */
@@ -57,25 +57,20 @@
 
 :root {
     /* Beeswax: cream paper, honey and dark brown. Hive's default theme. */
+    --composer-shadow: 0 12px 30px -14px rgb(120 80 20 / 20%);
     --background: #fbf6ec;
     --foreground: #2b2117;
     --card: #fffdf8;
-    --card-foreground: #2b2117;
     --popover: #fffdf8;
-    --popover-foreground: #2b2117;
     --primary: #c27408;
     --primary-foreground: #fffaf0;
     --secondary: #f1e4c8;
-    --secondary-foreground: #2b2117;
     --muted: #efe4cd;
     --muted-foreground: #7d6a4f;
     --accent: #fffaf0;
-    --accent-foreground: #2b2117;
     --destructive: #c2410c;
     --border: #e6d8bd;
     --input: #dcc9a6;
-    --ring: #c27408;
-    --chart-1: #c27408;
     --chart-2: #4d7c3f;
     --chart-3: #2563a8;
     --chart-4: #8b5a9e;
@@ -83,57 +78,56 @@
     --radius: 0.75rem;
     --sidebar: #f3ead8;
     --sidebar-foreground: #3d3022;
-    --sidebar-primary: #c27408;
-    --sidebar-primary-foreground: #fffaf0;
     --sidebar-accent: #fffaf0;
-    --sidebar-accent-foreground: #2b2117;
-    --sidebar-border: #e6d8bd;
-    --sidebar-ring: #c27408;
     --ask: #2563a8;
     --bubble: #f1e4c8;
     --added: #2f6b2a;
     --removed: #b42318;
 }
 
-/* A dark honey theme, kept for a future light/dark switch. Not used now:
-   index.html no longer sets the "dark" class. */
+/* Night hive: warm charcoal, wax-colored text and honey accents. */
 .dark {
-    /* Hive: warm graphite with a honey accent. */
-    --background: oklch(0.17 0.004 75);
-    --foreground: oklch(0.96 0.004 75);
-    --card: oklch(0.2 0.005 75);
-    --card-foreground: oklch(0.96 0.004 75);
-    --popover: oklch(0.21 0.005 75);
-    --popover-foreground: oklch(0.96 0.004 75);
-    --primary: oklch(0.82 0.15 80);
-    --primary-foreground: oklch(0.2 0.03 75);
-    --secondary: oklch(0.25 0.006 75);
-    --secondary-foreground: oklch(0.96 0.004 75);
-    --muted: oklch(0.24 0.006 75);
-    --muted-foreground: oklch(0.68 0.012 75);
-    --accent: oklch(0.25 0.006 75);
-    --accent-foreground: oklch(0.96 0.004 75);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 8%);
-    --input: oklch(1 0 0 / 12%);
-    --ring: oklch(0.82 0.15 80 / 50%);
-    --chart-1: oklch(0.82 0.15 80);
-    --chart-2: oklch(0.7 0.12 160);
-    --chart-3: oklch(0.65 0.15 250);
-    --chart-4: oklch(0.6 0.1 300);
-    --chart-5: oklch(0.55 0.02 75);
-    --sidebar: oklch(0.14 0.004 75);
-    --sidebar-foreground: oklch(0.9 0.006 75);
-    --sidebar-primary: oklch(0.82 0.15 80);
-    --sidebar-primary-foreground: oklch(0.2 0.03 75);
-    --sidebar-accent: oklch(0.22 0.006 75);
-    --sidebar-accent-foreground: oklch(0.96 0.004 75);
-    --sidebar-border: oklch(1 0 0 / 7%);
-    --sidebar-ring: oklch(0.82 0.15 80 / 50%);
-    --ask: #7cc4ff;
-    --bubble: oklch(0.25 0.006 75);
-    --added: #86efac;
-    --removed: #fca5a5;
+    --composer-shadow: 0 12px 30px -14px rgb(0 0 0 / 55%);
+    --background: #1c1915;
+    --foreground: #f2eadc;
+    --card: #25211b;
+    --popover: #2b261f;
+    --primary: #e4a544;
+    --primary-foreground: #241b0d;
+    --secondary: #342b1e;
+    --muted: #302a22;
+    --muted-foreground: #b7aa96;
+    --accent: #332c23;
+    --destructive: #f08c75;
+    --border: #40372c;
+    --input: #514433;
+    --chart-2: #9ebd82;
+    --chart-3: #88bce8;
+    --chart-4: #c5a0d2;
+    --chart-5: #b7aa96;
+    --sidebar: #171410;
+    --sidebar-foreground: #e1d5c1;
+    --sidebar-accent: #2b241a;
+    --ask: #88bce8;
+    --bubble: #342b1e;
+    --added: #a8cb8b;
+    --removed: #f08c75;
+}
+
+/* Colors that follow from the ones above. Palettes from Settings set only the
+   core colors on <html>, and these pick them up. */
+:root {
+    --card-foreground: var(--foreground);
+    --popover-foreground: var(--foreground);
+    --secondary-foreground: var(--foreground);
+    --accent-foreground: var(--foreground);
+    --ring: var(--primary);
+    --chart-1: var(--primary);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent-foreground: var(--foreground);
+    --sidebar-border: var(--border);
+    --sidebar-ring: var(--primary);
 }
 
 @layer base {
@@ -145,10 +139,77 @@
     }
   html {
     @apply font-sans;
+    font-optical-sizing: auto;
     }
 }
 
-/* Thin, quiet scrollbars that match the dark theme. */
+/* Quiet chrome separates navigation from the reading surface. Popovers remain
+   anchored to their controls; the transcript and code stay on solid surfaces. */
+.hive-toolbar {
+  background: color-mix(in srgb, var(--background) 92%, transparent);
+  backdrop-filter: blur(16px) saturate(120%);
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 65%, transparent);
+  z-index: 1;
+}
+.hive-popover {
+  background: color-mix(in srgb, var(--popover) 95%, transparent);
+  backdrop-filter: blur(20px) saturate(120%);
+  -webkit-backdrop-filter: blur(20px) saturate(120%);
+  transform-origin: var(--radix-popover-content-transform-origin);
+  animation: material-arrive 140ms ease-out;
+}
+@keyframes material-arrive {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+button, [role="combobox"] {
+  -webkit-tap-highlight-color: transparent;
+}
+button:active:not(:disabled) {
+  filter: brightness(0.88);
+}
+[data-slot="button"] {
+  transition-property: background-color, border-color, color, box-shadow;
+  transition-duration: 120ms;
+}
+.hive-composer {
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.hive-composer:focus-within {
+  box-shadow: var(--composer-shadow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .hive-toolbar, .hive-popover {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .hive-toolbar { background: var(--background); }
+  .hive-popover { background: var(--popover); }
+}
+@media (prefers-contrast: more) {
+  :root { --muted-foreground: var(--foreground) !important; }
+  .hive-toolbar, .hive-popover {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    outline: 1px solid var(--foreground);
+    outline-offset: -1px;
+  }
+  .hive-toolbar { background: var(--background); }
+  .hive-popover { background: var(--popover); }
+  button:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+}
+
+/* Thin, quiet scrollbars that match the active theme. */
 * {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
@@ -159,3 +220,87 @@
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .hook-rail, .hook-rail * {
+    transition: none !important;
+  }
+}
+
+/* Syntax accents retain diff backgrounds and adapt to the active palette. */
+.code-syntax { tab-size: 4; }
+.code-syntax .hljs-comment,
+.code-syntax .hljs-quote { color: var(--muted-foreground); font-style: italic; }
+.code-syntax .hljs-keyword,
+.code-syntax .hljs-selector-tag,
+.code-syntax .hljs-literal { color: #8f3fa0; }
+.code-syntax .hljs-string,
+.code-syntax .hljs-regexp,
+.code-syntax .hljs-addition { color: #2f6b2a; }
+.code-syntax .hljs-number,
+.code-syntax .hljs-attr,
+.code-syntax .hljs-symbol { color: #a34b12; }
+.code-syntax .hljs-title,
+.code-syntax .hljs-built_in,
+.code-syntax .hljs-type { color: #206ca0; }
+.code-syntax .hljs-tag,
+.code-syntax .hljs-name,
+.code-syntax .hljs-meta { color: #8b571c; }
+.dark .code-syntax .hljs-keyword,
+.dark .code-syntax .hljs-selector-tag,
+.dark .code-syntax .hljs-literal { color: #d9a0e8; }
+.dark .code-syntax .hljs-string,
+.dark .code-syntax .hljs-regexp,
+.dark .code-syntax .hljs-addition { color: #a8cb8b; }
+.dark .code-syntax .hljs-number,
+.dark .code-syntax .hljs-attr,
+.dark .code-syntax .hljs-symbol { color: #edb784; }
+.dark .code-syntax .hljs-title,
+.dark .code-syntax .hljs-built_in,
+.dark .code-syntax .hljs-type { color: #91c5ec; }
+.dark .code-syntax .hljs-tag,
+.dark .code-syntax .hljs-name,
+.dark .code-syntax .hljs-meta { color: #e4c18f; }
+
+/* Occasional feedback only; reading surfaces and keyboard navigation stay still. */
+:root { --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+.hive-image-backdrop[data-state="open"] { animation: hive-fade-in 140ms var(--ease-out); }
+.hive-image-backdrop[data-state="closed"] { animation: hive-fade-out 140ms var(--ease-out) forwards; }
+.hive-image-preview[data-state="open"] { animation: material-arrive 200ms var(--ease-out); }
+.hive-image-preview[data-state="closed"] { animation: hive-image-leave 140ms var(--ease-out) forwards; }
+.hive-image-preview[data-state="closed"] > * { pointer-events: none; }
+.hive-image-backdrop[data-instant="true"],
+.hive-image-preview[data-instant="true"] { animation: none !important; }
+.hive-approval-arrive { animation: hive-approval-in 140ms var(--ease-out); }
+.hive-new-activity {
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.hive-new-activity[data-visible="true"] { opacity: 1; transform: translateY(0); }
+.hive-save-feedback { opacity: 0; transition: opacity 100ms var(--ease-out); }
+.hive-save-feedback[data-visible="true"] { opacity: 1; transition-duration: 140ms; }
+@starting-style {
+  .hive-new-activity[data-visible="true"], .hive-save-feedback[data-visible="true"] { opacity: 0; }
+}
+@keyframes hive-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hive-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes hive-image-leave {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.98); }
+}
+@keyframes hive-approval-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hive-image-backdrop, .hive-image-preview, .hive-approval-arrive {
+    animation-duration: 80ms !important;
+  }
+  .hive-image-preview[data-state="open"], .hive-approval-arrive { animation-name: hive-fade-in; }
+  .hive-image-preview[data-state="closed"] { animation-name: hive-fade-out; }
+  .hive-new-activity, .hive-save-feedback {
+    transform: none;
+    transition-property: opacity;
+    transition-duration: 80ms !important;
+  }
+}
