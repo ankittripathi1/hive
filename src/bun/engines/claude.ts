@@ -2,6 +2,7 @@ import {
   createSdkMcpServer,
   deleteSession,
   forkSession,
+  getSessionMessages,
   renameSession,
   query,
   tool,
@@ -182,11 +183,24 @@ function start(opts: StartOptions): Runtime {
       manualCompaction = true;
       input.push(instructions ? `/compact ${instructions}` : "/compact");
     },
-    send(text, images = []) {
+    // Hive's message id doubles as Claude's message uuid, so it is the nativeId too.
+    send(text, images = [], messageId) {
       if (text.trimStart().startsWith("/")) localCommand = true;
+      if (messageId) opts.onEvent({ type: "message_sent", messageId, nativeId: messageId });
       sending = sending
-        .then(async () => input.push(await messageContent(text, images)))
+        .then(async () => input.push(await messageContent(text, images), messageId))
         .catch((err) => console.error("Could not send to Claude:", err));
+    },
+    // Copies the session up to the entry before the message into a new
+    // session. Before the first message there is nothing to keep.
+    async rewind(messageId) {
+      if (!sessionId) throw new Error("Send a message before rewinding this session.");
+      const messages = await getSessionMessages(sessionId, { dir: opts.cwd });
+      const at = messages.findIndex((m) => m.uuid === messageId);
+      if (at < 0) throw new Error("Claude no longer has this message in its context, so Hive can't rewind to it.");
+      if (at === 0) return undefined;
+      const fork = await forkSession(sessionId, { dir: opts.cwd, upToMessageId: messages[at - 1].uuid });
+      return fork.sessionId;
     },
     setModel(model) {
       contextEpoch++;
@@ -484,9 +498,10 @@ class InputQueue implements AsyncIterable<SDKUserMessage> {
   private items: SDKUserMessage[] = [];
   private wake: (() => void) | null = null;
 
-  push(content: SDKUserMessage["message"]["content"]) {
+  push(content: SDKUserMessage["message"]["content"], uuid?: string) {
     this.items.push({
       type: "user",
+      ...(uuid ? { uuid: uuid as SDKUserMessage["uuid"] } : {}),
       message: { role: "user", content },
       parent_tool_use_id: null,
     });

@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowDown, Check, Copy, Undo2 } from "lucide-react";
 import type { Block } from "../../shared/bee";
 import { BlockRow } from "./BlockRow";
 import { Thinking } from "./Thinking";
@@ -8,11 +8,12 @@ type Props = {
   blocks: Block[];
   busy: boolean; // a turn is running, so the last turn is still live
   empty: React.ReactNode; // shown in the middle while there are no blocks
+  onRewind?: (block: Block) => Promise<void>; // cuts the chat back to before this user message
 };
 
 // One agent turn: its work (tool calls and in-between text) and its final
 // answer, which is the last text when the turn is done.
-type Turn = { kind: "turn"; work: Block[]; answer?: Block; live: boolean };
+type Turn = { kind: "turn"; work: Block[]; answer?: Extract<Block, { kind: "text" }>; live: boolean };
 
 // Splits the transcript into the user's messages, notes, and agent turns.
 // A turn is a run of "text" and "tool" blocks. While the last turn is still
@@ -23,8 +24,8 @@ function toTurns(blocks: Block[], busy: boolean): (Block | Turn)[] {
   const flush = (live: boolean) => {
     if (run.length === 0) return;
     const last = run.at(-1)!;
-    const answered = !live && last.kind === "text";
-    out.push({ kind: "turn", work: answered ? run.slice(0, -1) : run, answer: answered ? last : undefined, live });
+    const answer = !live && last.kind === "text" ? last : undefined;
+    out.push({ kind: "turn", work: answer ? run.slice(0, -1) : run, answer, live });
     run = [];
   };
   for (const b of blocks) {
@@ -39,7 +40,7 @@ function toTurns(blocks: Block[], busy: boolean): (Block | Turn)[] {
 }
 
 // Follow output while reading the latest messages; leave older messages in place.
-export function Transcript({ blocks, busy, empty }: Props) {
+export function Transcript({ blocks, busy, empty, onRewind }: Props) {
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const following = useRef(true);
@@ -90,7 +91,20 @@ export function Transcript({ blocks, busy, empty }: Props) {
             item.kind === "turn" ? (
               <div key={i} className="space-y-2">
                 {item.work.length > 0 && <Thinking work={item.work} live={item.live} />}
-                {item.answer && <BlockRow block={item.answer} />}
+                {item.answer && (
+                  <div className="group space-y-1">
+                    <BlockRow block={item.answer} />
+                    <MessageActions block={item.answer} />
+                  </div>
+                )}
+              </div>
+            ) : item.kind === "user" ? (
+              <div key={i} className="group space-y-1">
+                <BlockRow block={item} />
+                <MessageActions
+                  block={item}
+                  onRewind={!busy && item.nativeId && onRewind ? () => onRewind(item) : undefined}
+                />
               </div>
             ) : (
               <BlockRow key={i} block={item} />
@@ -103,6 +117,60 @@ export function Transcript({ blocks, busy, empty }: Props) {
             New activity <ArrowDown aria-hidden className="size-3.5" />
           </button>
       </div>
+    </div>
+  );
+}
+
+type ActionsProps = { block: Extract<Block, { kind: "user" | "text" }>; onRewind?: () => Promise<void> };
+
+// Copy, and for the user's own messages Rewind, shown when hovering a message.
+// Rewind asks for a second click, since it removes everything after the message.
+function MessageActions({ block, onRewind }: ActionsProps) {
+  const [copied, setCopied] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  const button = "flex h-6 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
+  return (
+    <div className={`flex items-center gap-0.5 ${block.kind === "user" ? "justify-end" : ""}`}>
+      <div className={`flex items-center gap-0.5 ${confirming || error ? "" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"}`}>
+        <button
+          type="button"
+          className={button}
+          aria-label="Copy message"
+          title="Copy"
+          onClick={() => navigator.clipboard.writeText(block.text).then(() => setCopied(true))}
+        >
+          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+        </button>
+        {onRewind && (
+          <button
+            type="button"
+            className={`${button} ${confirming ? "bg-destructive/10 text-destructive hover:bg-destructive/15 hover:text-destructive" : ""}`}
+            title="Remove this message and everything after it, then edit it in the composer. Changed files stay as they are."
+            onBlur={() => setConfirming(false)}
+            onClick={async () => {
+              if (!confirming) return setConfirming(true);
+              setConfirming(false);
+              setError("");
+              try {
+                await onRewind();
+              } catch (err) {
+                setError((err as Error).message);
+              }
+            }}
+          >
+            <Undo2 className="size-3.5" />
+            {confirming ? "Rewind to here?" : "Rewind"}
+          </button>
+        )}
+      </div>
+      {error && <span role="alert" className="text-xs text-destructive">{error}</span>}
     </div>
   );
 }

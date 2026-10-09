@@ -183,3 +183,33 @@ test("native goal management and rename do not send ordinary model prompts", asy
   expect(f.manager.find(f.bee.id)!.title).toBe("clearer title");
   expect(f.sent).toEqual(["task"]);
 });
+
+test("rewind cuts the chat before a message, including a turn it steered, and keeps a same-thread session", async () => {
+  const rewound: string[] = [];
+  const f = fixture("codex", { rewind: async (nativeId) => { rewound.push(nativeId); return "thread-1"; } });
+  const done = { type: "turn_done", usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0 } as const;
+  f.manager.send(f.bee.id, "first");
+  const live = f.starts[0];
+  live.onEvent({ type: "started", sessionId: "thread-1", model: "test-model" });
+  const ids = () => f.manager.find(f.bee.id)!.blocks.flatMap((b) => (b.kind === "user" ? [b.id!] : []));
+  live.onEvent({ type: "message_sent", messageId: ids()[0], nativeId: "turn-1" });
+  live.onEvent(done);
+  f.manager.send(f.bee.id, "second");
+  live.onEvent({ type: "message_sent", messageId: ids()[1], nativeId: "turn-2" });
+  f.manager.send(f.bee.id, "steer");
+  live.onEvent({ type: "message_sent", messageId: ids()[2], nativeId: "turn-2" });
+  await expect(f.manager.rewind(f.bee.id, 2)).rejects.toThrow("Stop");
+  live.onEvent({ type: "text", text: "answer" });
+  live.onEvent(done);
+
+  const message = await f.manager.rewind(f.bee.id, 2);
+  expect(message).toEqual({ text: "steer", images: [] });
+  expect(rewound).toEqual(["turn-2"]);
+  const bee = f.manager.find(f.bee.id)!;
+  expect(bee.blocks.map((b) => b.kind === "user" && b.text)).toEqual(["first"]);
+  // The thread stayed the same, so the live session goes on.
+  expect(f.closes).toBe(0);
+  f.manager.send(f.bee.id, "again");
+  expect(f.starts).toHaveLength(1);
+  expect(f.sent.at(-1)).toBe("again");
+});

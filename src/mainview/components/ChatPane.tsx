@@ -16,6 +16,7 @@ import {
   ACCESS_LABELS,
   type Access,
   type Bee,
+  type Block,
   type ImageUpload,
   type ProviderId,
   type ProviderInfo,
@@ -78,6 +79,7 @@ export function ChatPane({
   const [savedSessions, setSavedSessions] = useState<Bee[] | null>(null);
   const [resumeError, setResumeError] = useState("");
   const [showHistory, setShowHistory] = useState(false);
+  const [draft, setDraft] = useState<{ text: string; images: ImageUpload[] }>();
   useEffect(() => setShowHistory(false), [bee?.id, bee?.transcriptStart]);
   const isQueen = bee?.role === "queen";
   const loadCommands = useCallback(
@@ -129,6 +131,19 @@ export function ChatPane({
     const created = await rpc.request.createBee({ cwd, provider, model, effort, access, worktree });
     onCreated(created);
     await handleCommand(await rpc.request.sendMessage({ beeId: created.id, text, images }));
+  }
+
+  // Rewinds to a user message and puts it back in the composer, images too.
+  async function rewind(block: Block) {
+    if (!bee) return;
+    const { text, images } = await rpc.request.rewindBee({ beeId: bee.id, index: bee.blocks.indexOf(block) });
+    const uploads = await Promise.all(
+      images.map(async ({ name, mediaType, path }) => {
+        const dataUrl = await rpc.request.readImage({ path });
+        return { name, mediaType, data: dataUrl.split(",")[1] };
+      }),
+    );
+    setDraft({ text, images: uploads });
   }
 
   function selectModel(nextProvider: ProviderId, nextModel: string) {
@@ -185,6 +200,7 @@ export function ChatPane({
         blocks={showHistory ? bee?.blocks ?? [] : bee?.blocks.slice(bee.transcriptStart ?? 0) ?? []}
         busy={!!bee?.busy && !bee?.compacting}
         empty={<EmptyChat isQueen={isQueen} cwd={cwd} onOpened={onCreated} />}
+        onRewind={rewind}
       />
 
       {/* Oldest request first. The next one shows after this one is answered. */}
@@ -211,6 +227,7 @@ export function ChatPane({
         busy={!!bee?.busy}
         disabled={bee?.compacting}
         onSubmit={submit}
+        draft={draft}
         onStop={() => bee && rpc.request.interrupt({ beeId: bee.id })}
         commandProvider={currentProvider}
         commandMenuRequest={commandMenuRequest}

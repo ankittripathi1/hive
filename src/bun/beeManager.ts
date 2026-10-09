@@ -180,7 +180,9 @@ export class BeeManager {
     const message = kind === "report" ? `[Hive] ${text}` : text;
     const withBrief = bee.handoffBrief ? `${bee.handoffBrief}\n\n---\n\n${message}` : message;
     // A message to an archived bee brings it back to the list.
-    const block: Block = kind === "user" && images.length ? { kind, text, images } : { kind, text };
+    const id = crypto.randomUUID();
+    const block: Block =
+      kind === "report" ? { kind, text } : images.length ? { kind, text, images, id } : { kind, text, id };
     this.save({
       ...bee,
       title,
@@ -189,7 +191,46 @@ export class BeeManager {
       handoffBrief: undefined,
       blocks: [...bee.blocks, block],
     });
-    this.runtimeFor(beeId).send(withBrief, images);
+    this.runtimeFor(beeId).send(withBrief, images, kind === "user" ? id : undefined);
+  }
+
+  // Cuts the chat back to just before one of the user's messages, in Hive and
+  // in the agent's own context, and returns that message so the user can edit
+  // and send it again. Files the agent changed stay as they are.
+  async rewind(beeId: string, index: number): Promise<{ text: string; images: ImageRef[] }> {
+    const bee = this.get(beeId);
+    if (bee.busy || bee.compacting) throw new Error("Stop the current turn before rewinding.");
+    const target = bee.blocks[index];
+    if (target?.kind !== "user") throw new Error("Pick one of your own messages to rewind to.");
+    if (!target.nativeId || !bee.providerSessionId || bee.handoffBrief || index < (bee.contextStart ?? 0))
+      throw new Error("This message is from an earlier context, so Hive can't rewind to it.");
+    const runtime = this.runtimeFor(beeId);
+    if (!runtime.rewind) throw new Error("Rewind is unavailable in this provider.");
+    const generation = this.runtimeGeneration.get(beeId) ?? 0;
+    const sessionId = await runtime.rewind(target.nativeId);
+    const current = this.get(beeId);
+    if (current.busy || (this.runtimeGeneration.get(beeId) ?? 0) !== generation)
+      throw new Error("The session changed while rewinding. Try again.");
+    // Codex messages sent mid-turn share the turn an earlier message started,
+    // so the cut goes before that earlier message.
+    const cut = current.blocks.findIndex((b) => b.kind === "user" && b.nativeId === target.nativeId);
+    // Codex keeps the same thread, so its live session goes on. Claude moves
+    // to a new session, which the next message resumes.
+    const oldSession = current.providerSessionId;
+    if (sessionId !== oldSession) this.closeRuntime(beeId);
+    this.save({
+      ...current,
+      providerSessionId: sessionId,
+      context: undefined,
+      blocks: current.blocks.slice(0, cut),
+    });
+    // Claude rewinds into a new session. Drop the old one so it doesn't
+    // come back as a terminal session to continue.
+    if (oldSession && oldSession !== sessionId) {
+      const cwd = current.worktree?.path ?? current.cwd;
+      await this.engines[current.provider].deleteSession?.(oldSession, cwd).catch(() => {});
+    }
+    return { text: target.text, images: target.images ?? [] };
   }
 
   async listCommands(beeId: string): Promise<SlashCommand[]> {

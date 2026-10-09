@@ -15,6 +15,7 @@ import type {
 // What a running CLI tells Hive. BeeManager turns these into Bee updates.
 export type EngineEvent =
   | { type: "started"; sessionId: string; model: string }
+  | { type: "message_sent"; messageId: string; nativeId: string } // the provider's id for a user message
   | { type: "text"; text: string }
   | { type: "tool_call"; id: string; name: string; input: unknown }
   | { type: "tool_result"; id: string; output: string; isError: boolean }
@@ -67,7 +68,12 @@ export interface Runtime {
   compact(instructions?: string): Promise<void>; // native events confirm completion
   listCommands?(): Promise<SlashCommand[]>; // commands available in this native session
   refreshContext(): Promise<void>;
-  send(text: string, images?: ImageRef[]): void; // images are saved files, sent before the text
+  // Cuts the native conversation back to just before a user message (by its
+  // nativeId). Returns the session id to resume from, or undefined to start fresh.
+  rewind?(nativeId: string): Promise<string | undefined>;
+  // Images are saved files, sent before the text. With a messageId, the
+  // runtime reports the message's nativeId through a "message_sent" event.
+  send(text: string, images?: ImageRef[], messageId?: string): void;
   setModel(model: string): void; // applies from the next turn
   setEffort(effort: string | undefined): void; // applies from the next turn; undefined: the model's default
   setAccess(access: Access): void; // Claude applies it right away, Codex from the next turn

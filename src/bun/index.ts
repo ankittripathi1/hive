@@ -128,6 +128,7 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
         const saved = await Promise.all(images.map(saveImage));
         return await bees.submit(beeId, text, saved);
       },
+      rewindBee: ({ beeId, index }) => bees.rewind(beeId, index),
       readImage: ({ path }) => readImageDataUrl(path),
       setModel: ({ beeId, model }) => bees.setModel(beeId, model),
       setEffort: ({ beeId, effort }) => bees.setEffort(beeId, effort ?? undefined),

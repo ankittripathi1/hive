@@ -40,6 +40,7 @@ type Props = {
   disabled?: boolean; // preserve drafts while context is compacting
   busy: boolean; // the bee is working: show Stop, and sending steers it
   onSubmit: (text: string, images: ImageUpload[]) => void | Promise<void>;
+  draft?: { text: string; images: ImageUpload[] }; // replaces the box's content when it changes, like after a rewind
   onStop: () => void;
   children?: React.ReactNode; // pickers shown on the left of the footer
   trailing?: React.ReactNode; // shown on the right, just before Send (the model picker)
@@ -64,6 +65,7 @@ export function Composer({
   busy,
   disabled,
   onSubmit,
+  draft,
   onStop,
   children,
   trailing,
@@ -90,6 +92,12 @@ export function Composer({
   const suggestions = mergeCommands(commandProvider, commands).filter((c) => !skillsOnly || c.kind === "skill").filter((c) =>
     c.name.toLowerCase().includes((query ?? "").toLowerCase()) || c.aliases?.some((a) => a.includes(query ?? "")),
   );
+  useEffect(() => {
+    if (!draft) return;
+    setText(draft.text);
+    setImages(draft.images.map((img) => ({ ...img, preview: `data:${img.mediaType};base64,${img.data}` })));
+    box.current?.focus();
+  }, [draft]);
   useEffect(() => {
     if (!commandMenuRequest) return;
     setText("/");

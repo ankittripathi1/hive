@@ -9,6 +9,13 @@ export function applyEvent(bee: Bee, e: EngineEvent): Bee {
   switch (e.type) {
     case "started":
       return { ...bee, providerSessionId: e.sessionId };
+    case "message_sent":
+      return {
+        ...bee,
+        blocks: bee.blocks.map((b) =>
+          b.kind === "user" && b.id === e.messageId ? { ...b, nativeId: e.nativeId } : b,
+        ),
+      };
     case "text":
       return { ...bee, blocks: [...bee.blocks, { kind: "text", text: e.text }] };
     case "tool_call":

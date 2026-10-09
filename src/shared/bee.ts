@@ -60,7 +60,9 @@ export type ProviderInfo = {
 };
 
 export type Block =
-  | { kind: "user"; text: string; images?: ImageRef[] }
+  // `id` is Hive's own. `nativeId` is the provider's id for the message (Claude's
+  // message uuid, Codex's turn id), set once the provider has it. Rewind needs it.
+  | { kind: "user"; text: string; images?: ImageRef[]; id?: string; nativeId?: string }
   | { kind: "text"; text: string }
   | {
       kind: "tool";

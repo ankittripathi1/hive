@@ -3,6 +3,7 @@ import type { RPCSchema } from "electrobun/view";
 import type {
   Access,
   Bee,
+  ImageRef,
   ImageUpload,
   PermissionAnswer,
   PlanLimits,
@@ -59,6 +60,12 @@ export type HiveRPC = {
       sendMessage: {
         params: { beeId: string; text: string; images?: ImageUpload[] };
         response: CommandResult | void;
+      };
+      // Cuts the chat back to before the user message at this block index.
+      // Returns the message, so the composer can hold it for editing.
+      rewindBee: {
+        params: { beeId: string; index: number };
+        response: { text: string; images: ImageRef[] };
       };
       readImage: { params: { path: string }; response: string }; // a saved attachment, as a data URL
       setModel: { params: { beeId: string; model: string }; response: void };

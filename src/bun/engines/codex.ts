@@ -195,7 +195,7 @@ function start(opts: StartOptions): Runtime {
   let closed = false;
   let fiveHour = 0;
   let sevenDay = 0;
-  const input: { text: string; images: ImageRef[] }[] = [];
+  const input: { text: string; images: ImageRef[]; messageId?: string }[] = [];
   const skillPaths = new Map<string, string>(); // filled by listCommands, read by send
 
   const items = new Map<string, Item>();
@@ -382,6 +382,7 @@ function start(opts: StartOptions): Runtime {
               expectedTurnId: active,
               input: content,
             });
+            sent(next.messageId, active);
           } catch (err) {
             // If the turn finished during steering, this input belongs to the next turn.
             if (turnId === active) throw err;
@@ -398,6 +399,7 @@ function start(opts: StartOptions): Runtime {
             effort: effort ?? null,
             ...accessPolicy(access, extraDirs),
           });
+          sent(next.messageId, turn.id);
           // Notifications may complete a short turn before this reply is read.
           if (turn.status === "inProgress" && completedTurnId !== turn.id) {
             turnId = turn.id;
@@ -408,6 +410,11 @@ function start(opts: StartOptions): Runtime {
     } finally {
       pumping = false;
     }
+  }
+
+  // A user message's nativeId is the turn it started, or the turn it steered.
+  function sent(messageId: string | undefined, nativeId: string) {
+    if (messageId) opts.onEvent({ type: "message_sent", messageId, nativeId });
   }
 
   // Interrupts the current turn without closing its thread.
@@ -515,6 +522,14 @@ function start(opts: StartOptions): Runtime {
       });
       return thread.id;
     },
+    // Drops the message's turn and every later one from the thread's history.
+    async rewind(nativeId) {
+      await opening;
+      if (closed || !threadId) throw new Error("Codex session is unavailable.");
+      if (turnId || pumping) throw new Error("Wait for the current turn to finish.");
+      await server.request("thread/revert", { threadId, beforeTurnId: nativeId });
+      return threadId;
+    },
     async compact(instructions) {
       if (instructions?.trim())
         throw new Error(
@@ -527,9 +542,9 @@ function start(opts: StartOptions): Runtime {
       await server.request("thread/compact/start", { threadId });
     },
     // Sends immediately once the thread exists, or steers its active turn.
-    send(text, images = []) {
+    send(text, images = [], messageId) {
       if (closed) return;
-      input.push({ text, images });
+      input.push({ text, images, messageId });
       void pump().catch(fail);
     },
     // Saves the selected model for the next turn/start request.
