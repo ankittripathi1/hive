@@ -138,9 +138,12 @@
     @apply bg-background text-foreground;
     }
   /* The app fills the page by height: 100%. WebKit can keep a stale 100vh
-     after the window enters full screen, which left a gap at the bottom. */
+     after the window enters full screen, which left a gap at the bottom.
+     Panes scroll on their own, so the page itself never scrolls, even when
+     something hidden (like a dropdown's native select) pokes out below. */
   html, body, #root {
     height: 100%;
+    overflow: hidden;
     }
   html {
     @apply font-sans;

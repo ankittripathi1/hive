@@ -75,7 +75,7 @@ export function SettingsPage({ settings, providers, onSave, onBack }: Props) {
     }
   }
   return (
-    <main className="min-w-0 flex-1 overflow-y-auto">
+    <main className="relative min-w-0 flex-1 overflow-y-auto">
       <header className="electrobun-webkit-app-region-drag flex h-11 items-center border-b px-6 text-sm font-medium">
         <Button
           variant="ghost"
