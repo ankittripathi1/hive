@@ -1,3 +1,4 @@
+import type { CommandResult } from "./commands";
 import type { RPCSchema } from "electrobun/view";
 import type {
   Access,
@@ -9,6 +10,7 @@ import type {
   ProviderId,
   ProviderInfo,
   TerminalSession,
+  SlashCommand,
 } from "./bee";
 import type { Config, SettingsChange } from "./config";
 import type { FileContent, FileDiff } from "./files";
@@ -32,11 +34,21 @@ export type HiveRPC = {
       listBees: { params: {}; response: Bee[] };
       openQueen: { params: {}; response: Bee }; // creates the Queen the first time
       listTerminalSessions: { params: { cwd: string }; response: TerminalSession[] }; // not already in Hive
-      openTerminalSession: { params: { cwd: string; sessionId: string; title: string }; response: Bee };
+      openTerminalSession: {
+        params: { cwd: string; sessionId: string; title: string };
+        response: Bee;
+      };
       listLimits: { params: {}; response: PlanLimits[] };
       refreshLimits: { params: {}; response: void }; // asks the providers now, for the refresh button
       createBee: {
-        params: { cwd: string; provider: ProviderId; model: string; effort?: string; access: Access; worktree: boolean };
+        params: {
+          cwd: string;
+          provider: ProviderId;
+          model: string;
+          effort?: string;
+          access: Access;
+          worktree: boolean;
+        };
         response: Bee;
       };
       mergeBee: { params: { beeId: string }; response: string }; // returns what happened, in a sentence
@@ -44,12 +56,24 @@ export type HiveRPC = {
       unarchiveBee: { params: { beeId: string }; response: void };
       exportBee: { params: { beeId: string }; response: string }; // writes Markdown to Downloads, returns the path
       deleteBee: { params: { beeId: string }; response: void };
-      sendMessage: { params: { beeId: string; text: string; images?: ImageUpload[] }; response: void };
+      sendMessage: {
+        params: { beeId: string; text: string; images?: ImageUpload[] };
+        response: CommandResult | void;
+      };
       readImage: { params: { path: string }; response: string }; // a saved attachment, as a data URL
       setModel: { params: { beeId: string; model: string }; response: void };
       setEffort: { params: { beeId: string; effort: string | null }; response: void }; // null: the model's default
       setAccess: { params: { beeId: string; access: Access }; response: void };
-      switchProvider: { params: { beeId: string; provider: ProviderId; model: string }; response: void };
+      switchProvider: {
+        params: { beeId: string; provider: ProviderId; model: string };
+        response: void;
+      };
+      compactContext: { params: { beeId: string; instructions?: string }; response: void };
+      listCommands: {
+        params: { beeId: string } | { cwd: string; provider: ProviderId };
+        response: SlashCommand[];
+      };
+      refreshContext: { params: { beeId: string }; response: void };
       interrupt: { params: { beeId: string }; response: void };
       openExternal: { params: { url: string }; response: void }; // opens a link in the default browser
       openInEditor: { params: { path: string }; response: void }; // a folder or file, in the user's editor
@@ -60,7 +84,10 @@ export type HiveRPC = {
       readNote: { params: { kind: NotesKind; path: string }; response: string };
       writeNote: { params: { kind: NotesKind; path: string; content: string }; response: void };
       createNote: { params: { kind: NotesKind; path: string }; response: string }; // returns the final path
-      answerPermission: { params: { beeId: string; requestId: string; answer: PermissionAnswer }; response: void };
+      answerPermission: {
+        params: { beeId: string; requestId: string; answer: PermissionAnswer };
+        response: void;
+      };
     };
     messages: {};
   }>;

@@ -35,7 +35,10 @@ type QueenOptions = {
 export class Queen {
   constructor(private opts: QueenOptions) {
     if (!existsSync(QUEEN_NOTES)) {
-      Bun.write(QUEEN_NOTES, "# Notes for the Queen\n\nAdd your own instructions for the Queen here.\n");
+      Bun.write(
+        QUEEN_NOTES,
+        "# Notes for the Queen\n\nAdd your own instructions for the Queen here.\n",
+      );
     }
     if (!existsSync(QUEEN_NOTES_CODEX)) symlinkSync("CLAUDE.md", QUEEN_NOTES_CODEX);
   }
@@ -44,7 +47,11 @@ export class Queen {
   open(): Bee {
     const existing = this.opts.bees.list().find((b) => b.role === "queen");
     if (existing) return existing;
-    return this.opts.bees.create(HIVE_DIR, "claude", this.opts.config.defaultModel, { role: "queen", title: "Queen" });
+    return this.opts.bees.create(HIVE_DIR, "claude", this.opts.config.defaultModel, {
+      role: "queen",
+      title: "Queen Bee",
+      access: this.opts.config.defaultAccess,
+    });
   }
 
   // The Queen's session setup: its rules, its tools, and the notes and docs
@@ -108,7 +115,12 @@ export class Queen {
         "create_project",
         "Create a new, empty project folder in the projects folder, run git init in it, and add it to the sidebar. " +
           "Ask the user before you call this.",
-        { name: z.string().regex(/^[\w.-]+$/).describe("Folder name, like dsa-notes. Letters, numbers, - _ . only.") },
+        {
+          name: z
+            .string()
+            .regex(/^[\w.-]+$/)
+            .describe("Folder name, like dsa-notes. Letters, numbers, - _ . only."),
+        },
         async ({ name }) => {
           const path = join(config.projectsDir, name);
           if (existsSync(path)) throw new Error(`${path} already exists.`);
@@ -122,18 +134,24 @@ export class Queen {
       hiveTool(
         "start_bee",
         "Start a worker bee: a new coding session in a project folder, with a task. " +
-          "It runs on its own; Hive reports to you when it finishes a turn or needs the user. Returns the bee's id.",
+          "It starts in Auto permission mode and runs on its own; Hive reports to you when it finishes a turn or needs the user. Returns the bee's id.",
         {
           project_path: z.string().describe("Absolute path of the project folder."),
-          task: z.string().describe("The full task for the bee. It can't see this chat, so include all context."),
+          task: z
+            .string()
+            .describe("The full task for the bee. It can't see this chat, so include all context."),
           provider: z
             .enum(["claude", "codex"])
             .optional()
-            .describe("Which agent runs the bee: claude (Claude Code) or codex. Defaults to claude."),
+            .describe(
+              "Which agent runs the bee: claude (Claude Code) or codex. Defaults to claude.",
+            ),
           model: z
             .string()
             .optional()
-            .describe("Model id. For claude: sonnet, opus or haiku (default sonnet). For codex: leave empty for its default."),
+            .describe(
+              `Model id. Omit to use the configured default: Claude ${config.defaultModel}, Codex GPT-6.1-Sol.`,
+            ),
           worktree: z
             .boolean()
             .optional()
@@ -146,14 +164,16 @@ export class Queen {
           if (!existsSync(project_path) || !statSync(project_path).isDirectory()) {
             throw new Error(`${project_path} is not a folder.`);
           }
-          if (!config.projects.includes(project_path)) this.opts.onProjects(await addProject(config, project_path));
+          if (!config.projects.includes(project_path))
+            this.opts.onProjects(await addProject(config, project_path));
           const engine = provider ?? "claude";
-          const chosen = model ?? (engine === "claude" ? config.defaultModel : await this.opts.defaultCodexModel());
+          const chosen =
+            model ??
+            (engine === "claude" ? config.defaultModel : await this.opts.defaultCodexModel());
           const ownBranch = worktree ?? canMakeWorktree(project_path);
           const bee = bees.create(project_path, engine, chosen, {
             startedBy: "queen",
             worktree: ownBranch,
-            access: config.defaultAccess,
           });
           bees.send(bee.id, task);
           const where = bee.worktree ? ` on branch ${bee.worktree.branch}` : "";
@@ -161,27 +181,41 @@ export class Queen {
         },
       ),
 
-      hiveTool("list_bees", "List all worker bees with their id, project, title and status.", {}, async () => {
-        const workers = bees.list().filter((b) => b.role === "worker" && !b.archived);
-        if (workers.length === 0) return "No bees yet.";
-        return workers
-          .map((b) => {
-            const branch = b.worktree ? ` | branch ${b.worktree.branch}` : "";
-            return `${b.id} | ${basename(b.cwd)} | ${b.title} | ${status(b)} | started by ${b.startedBy}${branch}`;
-          })
-          .join("\n");
-      }),
+      hiveTool(
+        "list_bees",
+        "List all worker bees with their id, project, title and status.",
+        {},
+        async () => {
+          const workers = bees.list().filter((b) => b.role === "worker" && !b.archived);
+          if (workers.length === 0) return "No bees yet.";
+          return workers
+            .map((b) => {
+              const branch = b.worktree ? ` | branch ${b.worktree.branch}` : "";
+              return `${b.id} | ${basename(b.cwd)} | ${b.title} | ${status(b)} | started by ${b.startedBy}${branch}`;
+            })
+            .join("\n");
+        },
+      ),
 
       hiveTool(
         "read_bee",
         "Read a bee's status and its last few transcript entries.",
         {
           bee_id: z.string(),
-          last: z.number().int().min(1).max(20).optional().describe("How many entries. Defaults to 6."),
+          last: z
+            .number()
+            .int()
+            .min(1)
+            .max(20)
+            .optional()
+            .describe("How many entries. Defaults to 6."),
         },
         async ({ bee_id, last }) => {
           const bee = worker(bees, bee_id);
-          const entries = bee.blocks.slice(-(last ?? 6)).map(describeBlock).join("\n\n");
+          const entries = bee.blocks
+            .slice(-(last ?? 6))
+            .map(describeBlock)
+            .join("\n\n");
           return `${bee.title} in ${bee.cwd}\nStatus: ${status(bee)}\n\n${entries}`;
         },
       ),

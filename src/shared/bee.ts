@@ -1,8 +1,23 @@
 // The agent CLIs Hive can run. A string union stays readable in JSON and SQLite.
 export type ProviderId = "claude" | "codex";
 
+export type SlashCommand = {
+  name: string;
+  description: string;
+  argumentHint?: string;
+  aliases?: string[];
+  kind?: "skill"; // a provider skill, not a built-in command
+};
+
+export type ContextUsage = {
+  used: number;
+  window: number;
+  estimated?: boolean; // Claude’s summary includes local estimates
+  measuredAt: number;
+};
+
 export type Usage = {
-  input: number;
+  input: number; // uncached input; cache reads/writes are separate categories
   output: number;
   cacheRead: number;
   cacheWrite: number;
@@ -55,7 +70,7 @@ export type Block =
       output?: string;
       isError?: boolean;
     }
-  | { kind: "note"; text: string } // Hive notes, like "Switched to opus" or "Switched from Claude Code to Codex"
+  | { kind: "note"; text: string; provider?: ProviderId; model?: string } // Hive notes, like "Switched to opus" or "Switched from Claude Code to Codex"
   | { kind: "report"; text: string }; // Hive telling the Queen about one of its bees
 
 // An image attached to a user message. The file lives in ~/.hive/attachments.
@@ -87,11 +102,15 @@ export type Bee = {
   cwd: string;
   provider: ProviderId;
   model: string;
-  effort?: string; // reasoning effort, like "high"; unset means the model's default
+  effort?: string; // reasoning effort, like "high"; unset uses Hive's Medium default
   access: Access;
   providerSessionId?: string; // the CLI's own session id, used for --resume
   blocks: Block[];
+  contextStart?: number; // messages before the latest context reset stay out of handoffs
+  transcriptStart?: number; // /clear hides earlier blocks without deleting saved history
   busy: boolean; // a turn is running
+  context?: ContextUsage; // active provider’s latest context, not lifetime tokens
+  compacting?: boolean;
   usage: Usage; // whole session
   costUsd: number; // whole session
   permissionRequests: PermissionRequest[]; // tool calls waiting for the user's answer

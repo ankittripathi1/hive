@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import type {
   Access,
+  ContextUsage,
   ImageRef,
   ModelInfo,
   PermissionAnswer,
@@ -8,6 +9,7 @@ import type {
   PlanLimits,
   ProviderId,
   Usage,
+  SlashCommand,
 } from "../../shared/bee";
 
 // What a running CLI tells Hive. BeeManager turns these into Bee updates.
@@ -17,6 +19,8 @@ export type EngineEvent =
   | { type: "tool_call"; id: string; name: string; input: unknown }
   | { type: "tool_result"; id: string; output: string; isError: boolean }
   | { type: "turn_done"; usage: Usage; costUsd: number } // this turn only
+  | { type: "context"; context?: ContextUsage }
+  | { type: "compaction"; phase: "started" | "completed" }
   | { type: "limits"; fiveHour: number; sevenDay: number }
   | { type: "exited"; code: number };
 
@@ -26,6 +30,7 @@ export type StartOptions = {
   effort?: string; // unset: the model's default
   access: Access;
   resumeId?: string;
+  autoCompactTokens?: number; // compact the context at this size; unset: the provider's default
   onEvent: (e: EngineEvent) => void;
   // Called when the bee wants to use a tool that needs the user's OK.
   // The bee waits until the promise resolves. The signal fires if the
@@ -55,6 +60,13 @@ export type HiveTool = {
 // One live session for a bee. It can end or crash; the bee record stays,
 // and BeeManager starts a new runtime with resumeId on the next message.
 export interface Runtime {
+  rename?(title: string): Promise<void>;
+  goal?(args: string): Promise<string>;
+  review?(target: ReviewTarget): Promise<void>;
+  fork?(): Promise<string>; // native thread id, preserving provider context
+  compact(instructions?: string): Promise<void>; // native events confirm completion
+  listCommands?(): Promise<SlashCommand[]>; // commands available in this native session
+  refreshContext(): Promise<void>;
   send(text: string, images?: ImageRef[]): void; // images are saved files, sent before the text
   setModel(model: string): void; // applies from the next turn
   setEffort(effort: string | undefined): void; // applies from the next turn; undefined: the model's default
@@ -68,6 +80,7 @@ export interface Engine {
   id: ProviderId;
   name: string;
   listModels(): Promise<ModelInfo[]>;
+  listCommands?(cwd: string): Promise<SlashCommand[]>; // discovery before the first message
   start(opts: StartOptions): Runtime;
   // Deletes the provider's own saved copy of a session, when it keeps one.
   // `cwd` is the folder the session ran in.
@@ -76,3 +89,5 @@ export interface Engine {
   // other apps on the same account. Null when the provider can't tell.
   fetchLimits?(): Promise<Omit<PlanLimits, "provider"> | null>;
 }
+
+export type ReviewTarget = { type: "uncommittedChanges" } | { type: "baseBranch"; branch: string } | { type: "commit"; sha: string; title: string | null } | { type: "custom"; instructions: string };

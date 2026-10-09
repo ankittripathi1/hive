@@ -1,3 +1,4 @@
+import { mergeCommands } from "../shared/commands";
 import { BrowserView, BrowserWindow, Updater, Utils } from "electrobun/main";
 import type { HiveRPC, NotesKind } from "../shared/rpc";
 import { claudeEngine } from "./engines/claude";
@@ -13,6 +14,7 @@ import { createNote, listNotes, readNote, writeNote } from "./notes";
 import { listTerminalSessions, readTerminalSession } from "./terminalSessions";
 import { addProject, projectList, removeProject } from "./projects";
 import { Queen } from "./queen";
+import { DEFAULT_MODELS } from "../shared/config";
 
 const DEV_SERVER_PORT = 5173;
 const DEV_SERVER_URL = `http://localhost:${DEV_SERVER_PORT}`;
@@ -26,9 +28,7 @@ async function getMainViewUrl(): Promise<string> {
       console.log(`HMR enabled: Using Vite dev server at ${DEV_SERVER_URL}`);
       return DEV_SERVER_URL;
     } catch {
-      console.log(
-        "Vite dev server not running. Run 'hutch run dev:hmr' for HMR support.",
-      );
+      console.log("Vite dev server not running. Run 'hutch run dev:hmr' for HMR support.");
     }
   }
   return "views://mainview/index.html";
@@ -62,9 +62,16 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       // Logs what it found, so an empty model picker is easy to debug.
       listProviders: async () => {
         const providers = await Promise.all(
-          Object.values(engines).map(async (e) => ({ id: e.id, name: e.name, models: await e.listModels() })),
+          Object.values(engines).map(async (e) => ({
+            id: e.id,
+            name: e.name,
+            models: await e.listModels(),
+          })),
         );
-        console.log("listProviders:", providers.map((p) => `${p.name} has ${p.models.length} models`).join(", "));
+        console.log(
+          "listProviders:",
+          providers.map((p) => `${p.name} has ${p.models.length} models`).join(", "),
+        );
         return providers;
       },
       listProjects: () => projectList(config),
@@ -86,7 +93,14 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
         return (await listTerminalSessions(cwd)).filter((s) => !known.has(s.sessionId));
       },
       openTerminalSession: async ({ cwd, sessionId, title }) =>
-        bees.importSession(cwd, sessionId, title, await readTerminalSession(cwd, sessionId), config.defaultModel, config.defaultAccess),
+        bees.importSession(
+          cwd,
+          sessionId,
+          title,
+          await readTerminalSession(cwd, sessionId),
+          config.defaultModel,
+          config.defaultAccess,
+        ),
       // Returns what Hive knows now, and asks for fresh numbers (at most
       // once a minute), which arrive a moment later as "limitsUpdated".
       listLimits: () => {
@@ -112,13 +126,19 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       // work with files instead of large base64 strings.
       sendMessage: async ({ beeId, text, images = [] }) => {
         const saved = await Promise.all(images.map(saveImage));
-        bees.send(beeId, text, "user", saved);
+        return await bees.submit(beeId, text, saved);
       },
       readImage: ({ path }) => readImageDataUrl(path),
       setModel: ({ beeId, model }) => bees.setModel(beeId, model),
       setEffort: ({ beeId, effort }) => bees.setEffort(beeId, effort ?? undefined),
       setAccess: ({ beeId, access }) => bees.setAccess(beeId, access),
       switchProvider: ({ beeId, provider, model }) => bees.switchProvider(beeId, provider, model),
+      compactContext: ({ beeId, instructions }) => bees.compact(beeId, instructions),
+      listCommands: async (params) =>
+        "beeId" in params
+          ? bees.listCommands(params.beeId)
+          : mergeCommands(params.provider, await engines[params.provider].listCommands?.(params.cwd) ?? []),
+      refreshContext: ({ beeId }) => bees.refreshContext(beeId),
       interrupt: ({ beeId }) => bees.interrupt(beeId),
       openExternal: ({ url }) => {
         Utils.openExternal(url);
@@ -138,7 +158,8 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       readNote: ({ kind, path }) => readNote(notesRoot(kind), path),
       writeNote: ({ kind, path, content }) => writeNote(notesRoot(kind), path, content),
       createNote: ({ kind, path }) => createNote(notesRoot(kind), path),
-      answerPermission: ({ beeId, requestId, answer }) => bees.answerPermission(beeId, requestId, answer),
+      answerPermission: ({ beeId, requestId, answer }) =>
+        bees.answerPermission(beeId, requestId, answer),
     },
     messages: {},
   },
@@ -153,6 +174,7 @@ const bees: BeeManager = new BeeManager(engines, new BeeStore(DB_PATH), {
   onLimits: (limits) => rpc.send.limitsUpdated(limits),
   onAttention: (bee, reason) => queen.report(bee, reason),
   extrasFor: (bee) => (bee.role === "queen" ? queen.extras() : undefined),
+  autoCompactTokens: () => config.autoCompactTokens,
   autoAnswer: (bee, request) => queen.autoAnswer(bee, request),
 });
 
@@ -162,7 +184,7 @@ void bees.refreshLimits();
 const queen: Queen = new Queen({
   bees,
   config,
-  defaultCodexModel: async () => (await codexEngine.listModels())[0]?.id ?? "",
+  defaultCodexModel: async () => DEFAULT_MODELS.codex,
   onProjects: (projects) => rpc.send.projectsUpdated(projects),
 });
 
@@ -176,4 +198,4 @@ new BrowserWindow({
   // Hidden title bar with the traffic lights inset into the app's own top bar.
   titleBarStyle: "hiddenInset",
   frame: { width: 1440, height: 900, x: 120, y: 80 },
-})
+});

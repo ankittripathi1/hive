@@ -1,5 +1,7 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { z } from "zod";
-import type { Access, ImageRef, ModelInfo, Usage } from "../../shared/bee";
+import type { Access, ImageRef, ModelInfo, SlashCommand, Usage } from "../../shared/bee";
 import type { Engine, EngineEvent, HiveTool, Runtime, StartOptions } from "./types";
 
 type RpcId = number | string;
@@ -27,6 +29,7 @@ type Item = {
   id: string;
   type: string;
   text?: string;
+  review?: string;
   command?: string;
   cwd?: string;
   changes?: { path: string; kind: unknown; diff: string }[];
@@ -68,7 +71,58 @@ export const codexEngine: Engine = {
   },
   start,
   fetchLimits,
+  // Lists the project's skills from a short-lived server, before a session exists.
+  async listCommands(cwd) {
+    const server = new AppServer(cwd);
+    try {
+      await server.initialize();
+      return (await listSkills(server, cwd)).map(skillCommand);
+    } finally {
+      server.close();
+    }
+  },
 };
+
+type Skill = {
+  name: string;
+  description: string;
+  shortDescription?: string;
+  interface?: { shortDescription?: string };
+  path: string;
+  enabled: boolean;
+};
+
+// The enabled skills Codex finds for one folder. Codex has no app-server
+// slash commands, so skills are what the composer's menu offers.
+async function listSkills(server: AppServer, cwd: string): Promise<Skill[]> {
+  const { data } = await server.request<{ data: { skills: Skill[] }[] }>("skills/list", {
+    cwds: [cwd],
+  });
+  return (data[0]?.skills ?? []).filter((s) => s.enabled);
+}
+
+function skillCommand(skill: Skill): SlashCommand {
+  return {
+    name: skill.name,
+    description: skill.interface?.shortDescription ?? skill.shortDescription ?? skill.description,
+    argumentHint: "[task]",
+    kind: "skill",
+  };
+}
+
+// One message as turn/start input. Codex reads images straight from their
+// saved files. "/name task" for a known skill becomes "$name task" plus a
+// skill item, the way Codex's docs say to invoke a skill.
+export function turnInput(text: string, images: ImageRef[], skillPaths: Map<string, string>) {
+  const call = text.match(/^\/(\S+)(?:\s+([\s\S]*))?$/);
+  const path = call ? skillPaths.get(call[1]) : undefined;
+  const body = call && path ? `$${call[1]}${call[2] ? ` ${call[2]}` : ""}` : text;
+  return [
+    ...(call && path ? [{ type: "skill", name: call[1], path }] : []),
+    ...images.map((img) => ({ type: "localImage", path: img.path })),
+    ...(body.trim() ? [{ type: "text", text: body, text_elements: [] }] : []),
+  ];
+}
 
 type RateWindow = { usedPercent: number; resetsAt?: number | null } | null | undefined;
 
@@ -79,10 +133,9 @@ async function fetchLimits() {
   const server = new AppServer();
   try {
     await server.initialize();
-    const { rateLimits } = await server.request<{ rateLimits: { primary?: RateWindow; secondary?: RateWindow } }>(
-      "account/rateLimits/read",
-      {},
-    );
+    const { rateLimits } = await server.request<{
+      rateLimits: { primary?: RateWindow; secondary?: RateWindow };
+    }>("account/rateLimits/read", {});
     const { primary, secondary } = rateLimits;
     if (!primary && !secondary) return null;
     return {
@@ -107,11 +160,15 @@ async function fetchModels(): Promise<ModelInfo[]> {
     let cursor: string | null = null;
     do {
       const page: ModelPage = await server.request("model/list", { cursor });
-      models.push(...page.data.map((m) => ({
-        id: m.model, name: m.displayName, description: m.description,
-        efforts: m.supportedReasoningEfforts?.map((e) => e.reasoningEffort),
-        defaultEffort: m.defaultReasoningEffort,
-      })));
+      models.push(
+        ...page.data.map((m) => ({
+          id: m.model,
+          name: m.displayName,
+          description: m.description,
+          efforts: m.supportedReasoningEfforts?.map((e) => e.reasoningEffort),
+          defaultEffort: m.defaultReasoningEffort,
+        })),
+      );
       cursor = page.nextCursor;
     } while (cursor);
     return models;
@@ -139,6 +196,8 @@ function start(opts: StartOptions): Runtime {
   let fiveHour = 0;
   let sevenDay = 0;
   const input: { text: string; images: ImageRef[] }[] = [];
+  const skillPaths = new Map<string, string>(); // filled by listCommands, read by send
+
   const items = new Map<string, Item>();
   const approvals = new Map<RpcId, AbortController>();
   const server = new AppServer(opts.cwd, onMessage, onExit);
@@ -173,7 +232,10 @@ function start(opts: StartOptions): Runtime {
     }
     if (msg.method === "account/rateLimits/updated") {
       const { rateLimits } = msg.params as {
-        rateLimits: { primary?: { usedPercent: number } | null; secondary?: { usedPercent: number } | null };
+        rateLimits: {
+          primary?: { usedPercent: number } | null;
+          secondary?: { usedPercent: number } | null;
+        };
       };
       if (rateLimits.primary) fiveHour = fraction(rateLimits.primary.usedPercent);
       if (rateLimits.secondary) sevenDay = fraction(rateLimits.secondary.usedPercent);
@@ -192,8 +254,20 @@ function start(opts: StartOptions): Runtime {
         break;
       }
       case "thread/tokenUsage/updated": {
-        const { tokenUsage } = msg.params as { tokenUsage: { total: Tokens } };
+        const { tokenUsage } = msg.params as {
+          tokenUsage: { total: Tokens; last?: Tokens; modelContextWindow?: number | null };
+        };
         total = tokenUsage.total;
+        if (tokenUsage.last && tokenUsage.modelContextWindow && tokenUsage.modelContextWindow > 0) {
+          opts.onEvent({
+            type: "context",
+            context: {
+              used: tokenUsage.last.inputTokens + tokenUsage.last.outputTokens,
+              window: tokenUsage.modelContextWindow,
+              measuredAt: Date.now(),
+            },
+          });
+        }
         break;
       }
       case "item/started":
@@ -237,7 +311,11 @@ function start(opts: StartOptions): Runtime {
       text = `Error: ${(err as Error).message}`;
       success = false;
     }
-    if (!closed) server.write({ id: msg.id, result: { contentItems: [{ type: "inputText", text }], success } });
+    if (!closed)
+      server.write({
+        id: msg.id,
+        result: { contentItems: [{ type: "inputText", text }], success },
+      });
   }
 
   // Asks Hive for command or file approval and replies using Codex's decision names.
@@ -252,19 +330,32 @@ function start(opts: StartOptions): Runtime {
     const controller = new AbortController();
     approvals.set(id, controller);
     try {
-      const answer = await opts.askPermission({
-        id: params.itemId,
-        toolName: command ? "shell" : "apply_patch",
-        title: command ? "Codex wants to run a command" : "Codex wants to change files",
-        description: params.reason ?? (command ? params.command ?? undefined : "Approve the proposed file changes"),
-        input: command ? { command: params.command, cwd: params.cwd } : {
-          changes: items.get(params.itemId)?.changes ?? [], grantRoot: params.grantRoot,
+      const answer = await opts.askPermission(
+        {
+          id: params.itemId,
+          toolName: command ? "shell" : "apply_patch",
+          title: command ? "Codex wants to run a command" : "Codex wants to change files",
+          description:
+            params.reason ??
+            (command ? (params.command ?? undefined) : "Approve the proposed file changes"),
+          input: command
+            ? { command: params.command, cwd: params.cwd }
+            : {
+                changes: items.get(params.itemId)?.changes ?? [],
+                grantRoot: params.grantRoot,
+              },
+          canAlwaysAllow: true,
         },
-        canAlwaysAllow: true,
-      }, controller.signal);
-      if (!controller.signal.aborted && !closed) server.write({
-        id, result: { decision: answer === "always" ? "acceptForSession" : answer === "allow" ? "accept" : "decline" },
-      });
+        controller.signal,
+      );
+      if (!controller.signal.aborted && !closed)
+        server.write({
+          id,
+          result: {
+            decision:
+              answer === "always" ? "acceptForSession" : answer === "allow" ? "accept" : "decline",
+          },
+        });
     } catch (err) {
       if (!controller.signal.aborted && !closed) {
         console.error("Could not ask for Codex approval:", err);
@@ -282,15 +373,15 @@ function start(opts: StartOptions): Runtime {
     try {
       while (input.length && !closed) {
         const next = input.shift()!;
-        // Codex reads images straight from their saved files.
-        const content = [
-          ...next.images.map((img) => ({ type: "localImage", path: img.path })),
-          ...(next.text.trim() ? [{ type: "text", text: next.text, text_elements: [] }] : []),
-        ];
+        const content = turnInput(next.text, next.images, skillPaths);
         if (turnId) {
           const active = turnId;
           try {
-            await server.request("turn/steer", { threadId, expectedTurnId: active, input: content });
+            await server.request("turn/steer", {
+              threadId,
+              expectedTurnId: active,
+              input: content,
+            });
           } catch (err) {
             // If the turn finished during steering, this input belongs to the next turn.
             if (turnId === active) throw err;
@@ -299,7 +390,9 @@ function start(opts: StartOptions): Runtime {
         } else {
           baseline = total;
           const { turn } = await server.request<{ turn: Turn }>("turn/start", {
-            threadId, model, input: content,
+            threadId,
+            model,
+            input: content,
             // null leaves the effort as it was. The UI always picks a real
             // level for Codex, since its models report their default.
             effort: effort ?? null,
@@ -332,27 +425,107 @@ function start(opts: StartOptions): Runtime {
   // Finishes the handshake before creating or resuming the thread.
   async function openThread() {
     await server.initialize();
-    const response = await server.request<ThreadResponse>(opts.resumeId ? "thread/resume" : "thread/start", {
-      ...(opts.resumeId ? { threadId: opts.resumeId } : {}),
-      cwd: opts.cwd, model, approvalPolicy: accessPolicy(access).approvalPolicy,
-      sandbox: access === "all" ? "danger-full-access" : "workspace-write",
-      approvalsReviewer: accessPolicy(access).approvalsReviewer,
-      // Extras like the Queen's. Codex keeps the tools with the thread, so
-      // thread/resume doesn't take them again.
-      ...(opts.resumeId ? {} : {
-        developerInstructions: opts.extras?.instructions,
-        dynamicTools: tools.map(toolSpec),
-      }),
-    });
+    const response = await server.request<ThreadResponse>(
+      opts.resumeId ? "thread/resume" : "thread/start",
+      {
+        ...(opts.resumeId ? { threadId: opts.resumeId } : {}),
+        cwd: opts.cwd,
+        model,
+        approvalPolicy: accessPolicy(access).approvalPolicy,
+        sandbox: access === "all" ? "danger-full-access" : "workspace-write",
+        approvalsReviewer: accessPolicy(access).approvalsReviewer,
+        config: await leanConfig(opts.autoCompactTokens),
+        // Extras like the Queen's. Codex keeps the tools with the thread, so
+        // thread/resume doesn't take them again.
+        ...(opts.resumeId
+          ? {}
+          : {
+              developerInstructions: opts.extras?.instructions,
+              dynamicTools: tools.map(toolSpec),
+            }),
+      },
+    );
     if (closed) return;
     threadId = response.thread.id;
     ready = true;
     opts.onEvent({ type: "started", sessionId: threadId, model: response.model });
     await pump();
   }
-  void openThread().catch(fail);
+  const opening = openThread();
+  void opening.catch(fail);
 
   return {
+    async refreshContext() {
+      await opening;
+    }, // Codex pushes native readings during turns.
+    // BeeManager checks a command against this list before sending it, so
+    // send() always knows the path of a skill the user picked.
+    async listCommands() {
+      await opening;
+      if (closed) throw new Error("Codex session is unavailable.");
+      const skills = await listSkills(server, opts.cwd);
+      skillPaths.clear();
+      for (const s of skills) skillPaths.set(s.name, s.path);
+      return skills.map(skillCommand);
+    },
+    async rename(name) {
+      await opening;
+      if (closed || !threadId) throw new Error("Codex session is unavailable.");
+      await server.request("thread/name/set", { threadId, name });
+    },
+    async goal(args) {
+      await opening;
+      if (closed || !threadId) throw new Error("Codex session is unavailable.");
+      if (args === "clear") {
+        await server.request("thread/goal/clear", { threadId });
+        return "Native Codex goal cleared.";
+      }
+      const updating = args === "pause" || args === "resume";
+      const objective = args.startsWith("edit ") ? args.slice(5).trim() : args;
+      if (args === "edit" || (!updating && args && !objective)) throw new Error("Use /goal edit <objective>.");
+      if (objective.length > 4000) throw new Error("A goal objective must be at most 4,000 characters.");
+      const { goal } = await server.request<{ goal: { objective: string; status: string; tokensUsed: number; tokenBudget: number | null } | null }>(
+        args ? "thread/goal/set" : "thread/goal/get",
+        { threadId, ...(args ? updating ? { status: args === "pause" ? "paused" : "active" } : { objective } : {}) },
+      );
+      return goal ? `Native goal: ${goal.objective}\nStatus: ${goal.status}\nTokens used: ${goal.tokensUsed}${goal.tokenBudget === null ? "" : ` / ${goal.tokenBudget}`}` : "No native goal is set.";
+    },
+    async review(target) {
+      await opening;
+      if (closed || !threadId) throw new Error("Codex session is unavailable.");
+      if (turnId || pumping) throw new Error("Wait for the current turn to finish.");
+      baseline = total;
+      const { turn } = await server.request<{ turn: Turn }>("review/start", { threadId, target, delivery: "inline" });
+      if (turn.status === "inProgress" && completedTurnId !== turn.id) {
+        turnId = turn.id;
+        if (interruptPending) await interruptTurn();
+      }
+    },
+    async fork() {
+      await opening;
+      if (closed || !threadId) throw new Error("Codex session is unavailable.");
+      if (turnId || pumping) throw new Error("Wait for the current turn to finish.");
+      const { thread } = await server.request<{ thread: { id: string } }>("thread/fork", {
+        threadId, cwd: opts.cwd, model,
+        approvalPolicy: accessPolicy(access).approvalPolicy,
+        approvalsReviewer: accessPolicy(access).approvalsReviewer,
+        sandbox: access === "all" ? "danger-full-access" : "workspace-write",
+        config: await leanConfig(opts.autoCompactTokens),
+        excludeTurns: true,
+      });
+      return thread.id;
+    },
+    async compact(instructions) {
+      if (instructions?.trim())
+        throw new Error(
+          "Codex native compaction does not support custom instructions. Use /compact without arguments.",
+        );
+      await opening;
+      if (closed || !threadId) throw new Error("Codex session is unavailable.");
+      if (turnId || pumping) throw new Error("Wait for the current turn to finish.");
+      baseline = total;
+      await server.request("thread/compact/start", { threadId });
+    },
     // Sends immediately once the thread exists, or steers its active turn.
     send(text, images = []) {
       if (closed) return;
@@ -360,11 +533,17 @@ function start(opts: StartOptions): Runtime {
       void pump().catch(fail);
     },
     // Saves the selected model for the next turn/start request.
-    setModel(nextModel) { model = nextModel; },
+    setModel(nextModel) {
+      model = nextModel;
+    },
     // Saves the effort for the next turn/start request, which applies it from then on.
-    setEffort(nextEffort) { effort = nextEffort; },
+    setEffort(nextEffort) {
+      effort = nextEffort;
+    },
     // Saves the access for the next turn/start request.
-    setAccess(nextAccess) { access = nextAccess; },
+    setAccess(nextAccess) {
+      access = nextAccess;
+    },
     // Also remembers an interrupt requested while turn/start is in flight.
     interrupt() {
       input.length = 0;
@@ -388,7 +567,11 @@ function start(opts: StartOptions): Runtime {
 // `extraDirs` are folders Codex may write to besides the project, like the Queen's notes.
 function accessPolicy(access: Access, extraDirs: string[] = []) {
   if (access === "all") {
-    return { approvalPolicy: "never", approvalsReviewer: "user", sandboxPolicy: { type: "dangerFullAccess" } };
+    return {
+      approvalPolicy: "never",
+      approvalsReviewer: "user",
+      sandboxPolicy: { type: "dangerFullAccess" },
+    };
   }
   return {
     approvalPolicy: access === "ask" ? "untrusted" : "on-request",
@@ -419,9 +602,14 @@ function fraction(percent: number): number {
 }
 
 // Subtracts the thread total at turn start, including all model calls in the turn.
-function turnUsage(total: Tokens, baseline: Tokens): Usage {
+export function turnUsage(total: Tokens, baseline: Tokens): Usage {
   return {
-    input: Math.max(0, total.inputTokens - baseline.inputTokens),
+    input: Math.max(
+      0,
+      total.inputTokens -
+        baseline.inputTokens -
+        Math.max(0, total.cachedInputTokens - baseline.cachedInputTokens),
+    ),
     output: Math.max(0, total.outputTokens - baseline.outputTokens),
     cacheRead: Math.max(0, total.cachedInputTokens - baseline.cachedInputTokens),
     cacheWrite: 0,
@@ -445,7 +633,12 @@ const HIDDEN_ITEMS = new Set([
 // becomes "text". Every other item is a tool: "item/started" gives its call,
 // and "item/completed" gives its result.
 function itemEvents(item: Item, completed: boolean): EngineEvent[] {
-  if (item.type === "agentMessage") return completed ? [{ type: "text", text: item.text ?? "" }] : [];
+  if (item.type === "contextCompaction")
+    return [{ type: "compaction", phase: completed ? "completed" : "started" }];
+  if (item.type === "agentMessage")
+    return completed ? [{ type: "text", text: item.text ?? "" }] : [];
+  if (item.type === "exitedReviewMode")
+    return completed && item.review ? [{ type: "text", text: item.review }] : [];
   if (HIDDEN_ITEMS.has(item.type)) return [];
 
   const isCommand = item.type === "commandExecution";
@@ -458,7 +651,9 @@ function itemEvents(item: Item, completed: boolean): EngineEvent[] {
         : item.type === "dynamicToolCall"
           ? `mcp__hive__${item.tool}`
           : (item.tool ?? item.type);
-    const input = isCommand ? { command: item.command, cwd: item.cwd } : (item.arguments ?? item.changes ?? item);
+    const input = isCommand
+      ? { command: item.command, cwd: item.cwd }
+      : (item.arguments ?? item.changes ?? item);
     return [{ type: "tool_call", id: item.id, name, input }];
   }
 
@@ -469,8 +664,19 @@ function itemEvents(item: Item, completed: boolean): EngineEvent[] {
       : (item.result ?? item.error ?? item.contentItems ?? item.changes ?? item);
   const failedExit = item.exitCode != null && item.exitCode !== 0;
   const isError =
-    item.status === "failed" || item.status === "declined" || item.success === false || item.error != null || failedExit;
-  return [{ type: "tool_result", id: item.id, output: typeof output === "string" ? output : JSON.stringify(output), isError }];
+    item.status === "failed" ||
+    item.status === "declined" ||
+    item.success === false ||
+    item.error != null ||
+    failedExit;
+  return [
+    {
+      type: "tool_result",
+      id: item.id,
+      output: typeof output === "string" ? output : JSON.stringify(output),
+      isError,
+    },
+  ];
 }
 
 // The text parts of a dynamic tool's result, joined.
@@ -479,16 +685,46 @@ function toolText(contentItems: unknown): string {
   return parts.map((p) => p.text ?? "").join("\n");
 }
 
+// Config overrides for one thread, as dotted paths like `codex -c`. They keep
+// the context small: the user's skills and AGENTS.md still load, but hooks
+// and the MCP servers from ~/.codex/config.toml don't. Codex has no switch
+// for "all MCP servers", so each one is turned off by name.
+async function leanConfig(autoCompactTokens?: number): Promise<Record<string, unknown>> {
+  const config: Record<string, unknown> = { "features.hooks": false };
+  if (autoCompactTokens) config.model_auto_compact_token_limit = autoCompactTokens;
+  try {
+    const file = Bun.file(join(homedir(), ".codex", "config.toml"));
+    const user = (await file.exists()) ? Bun.TOML.parse(await file.text()) : {};
+    const servers = (user as { mcp_servers?: Record<string, unknown> }).mcp_servers ?? {};
+    for (const name of Object.keys(servers)) config[`mcp_servers.${name}.enabled`] = false;
+  } catch (err) {
+    console.error("Could not read ~/.codex/config.toml; its MCP servers stay on:", err);
+  }
+  return config;
+}
+
 // Owns newline-delimited JSON-RPC over one app-server process's stdio.
 class AppServer {
   private process: Bun.Subprocess<"pipe", "pipe", "inherit">;
   private nextId = 0;
-  private pending = new Map<RpcId, { resolve: (value: unknown) => void; reject: (err: Error) => void }>();
+  private pending = new Map<
+    RpcId,
+    { resolve: (value: unknown) => void; reject: (err: Error) => void }
+  >();
   private stopped = false;
 
   // Starts reading before callers send requests so fast replies are never missed.
-  constructor(cwd?: string, private onMessage: (msg: RpcMessage) => void = () => {}, onExit: (code: number) => void = () => {}) {
-    this.process = Bun.spawn([Bun.which("codex") ?? "codex", "app-server"], { cwd, stdin: "pipe", stdout: "pipe", stderr: "inherit" });
+  constructor(
+    cwd?: string,
+    private onMessage: (msg: RpcMessage) => void = () => {},
+    onExit: (code: number) => void = () => {},
+  ) {
+    this.process = Bun.spawn([Bun.which("codex") ?? "codex", "app-server"], {
+      cwd,
+      stdin: "pipe",
+      stdout: "pipe",
+      stderr: "inherit",
+    });
     this.readingDone = this.read().catch((err) => {
       this.rejectPending(err instanceof Error ? err : new Error(String(err)));
       this.close();
@@ -520,12 +756,14 @@ class AppServer {
     const id = ++this.nextId;
     const result = new Promise<unknown>((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      try { this.write({ id, method, params }); } catch (err) {
+      try {
+        this.write({ id, method, params });
+      } catch (err) {
         this.pending.delete(id);
         reject(err);
       }
     });
-    return await result as T;
+    return (await result) as T;
   }
 
   // Writes one JSON message per line, as required by the stdio transport.

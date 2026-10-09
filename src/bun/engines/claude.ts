@@ -1,6 +1,8 @@
 import {
   createSdkMcpServer,
   deleteSession,
+  forkSession,
+  renameSession,
   query,
   tool,
   type CanUseTool,
@@ -12,6 +14,7 @@ import {
   type SDKMessage,
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
+import { emptyUsage } from "../../shared/bee";
 import type { Access, ImageRef, ModelInfo, Usage } from "../../shared/bee";
 import { readImageBase64 } from "../attachments";
 import type { Engine, EngineEvent, Runtime, SessionExtras, StartOptions } from "./types";
@@ -45,6 +48,17 @@ export const claudeEngine: Engine = {
     return modelsCache;
   },
   start,
+  async listCommands(cwd) {
+    const q = query({
+      prompt: new InputQueue(),
+      options: { cwd, pathToClaudeCodeExecutable: CLAUDE_PATH, ...leanOptions() },
+    });
+    try {
+      return await q.supportedCommands();
+    } finally {
+      q.close();
+    }
+  },
   // Removes the session's file from ~/.claude/projects, so deleted sessions
   // don't show up in `claude --resume` either.
   deleteSession: (sessionId, cwd) => deleteSession(sessionId, { dir: cwd }),
@@ -68,9 +82,43 @@ function start(opts: StartOptions): Runtime {
       allowDangerouslySkipPermissions: true,
       canUseTool: askUser(opts.askPermission),
       pathToClaudeCodeExecutable: CLAUDE_PATH,
+      ...leanOptions(opts.autoCompactTokens),
       ...extraOptions(opts.extras),
     },
   });
+
+  let sessionId = opts.resumeId;
+  let manualCompaction = false;
+  let localCommand = false;
+  let terminalCommands = new Set<string>();
+  let contextEpoch = 0;
+  async function refreshContext() {
+    const epoch = contextEpoch;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const info = await Promise.race([
+        q.getContextUsage({ detail: "summary" }),
+        new Promise<never>((_, reject) => {
+          timeout = setTimeout(() => reject(new Error("Context unavailable")), 8000);
+        }),
+      ]);
+      if (epoch === contextEpoch && Number.isFinite(info.totalTokens) && info.rawMaxTokens > 0) {
+        opts.onEvent({
+          type: "context",
+          context: {
+            used: info.totalTokens,
+            window: info.rawMaxTokens,
+            estimated: true,
+            measuredAt: Date.now(),
+          },
+        });
+      }
+    } catch {
+      /* Older user-installed CLIs may not expose context usage. */
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
 
   // total_cost_usd is a running total for this session. Hive wants each turn's cost.
   let lastTotalCost = 0;
@@ -78,6 +126,23 @@ function start(opts: StartOptions): Runtime {
   (async () => {
     try {
       for await (const msg of q) {
+        if (msg.type === "system" && msg.subtype === "init") {
+          sessionId = msg.session_id;
+          terminalCommands = new Set(msg.terminal_slash_commands ?? []);
+        }
+        if (msg.type === "system" && msg.subtype === "local_command_output") {
+          if (msg.content) opts.onEvent({ type: "text", text: msg.content });
+          if (manualCompaction || localCommand) {
+            manualCompaction = false;
+            localCommand = false;
+            opts.onEvent({ type: "turn_done", usage: emptyUsage, costUsd: 0 });
+            void refreshContext();
+          }
+        }
+        if (msg.type === "result") {
+          manualCompaction = false;
+          localCommand = false;
+        }
         for (const e of toEvents(msg)) {
           if (e.type === "turn_done") {
             const total = e.costUsd;
@@ -85,6 +150,7 @@ function start(opts: StartOptions): Runtime {
             lastTotalCost = total;
           }
           opts.onEvent(e);
+          if (e.type === "turn_done") void refreshContext();
         }
       }
       opts.onEvent({ type: "exited", code: 0 });
@@ -99,20 +165,37 @@ function start(opts: StartOptions): Runtime {
   let sending = Promise.resolve();
 
   return {
+    refreshContext,
+    async fork() {
+      if (!sessionId) throw new Error("Send a message before forking this session.");
+      return (await forkSession(sessionId, { dir: opts.cwd })).sessionId;
+    },
+    async rename(title) {
+      if (!sessionId) throw new Error("Send a message before renaming the native session.");
+      await renameSession(sessionId, title, { dir: opts.cwd });
+    },
+    async listCommands() {
+      return (await q.supportedCommands()).filter((c) => !terminalCommands.has(c.name));
+    },
+    async compact(instructions) {
+      await sending;
+      manualCompaction = true;
+      input.push(instructions ? `/compact ${instructions}` : "/compact");
+    },
     send(text, images = []) {
+      if (text.trimStart().startsWith("/")) localCommand = true;
       sending = sending
         .then(async () => input.push(await messageContent(text, images)))
         .catch((err) => console.error("Could not send to Claude:", err));
     },
     setModel(model) {
-      q.setModel(model).catch((err) =>
-        console.error("Could not switch model:", err),
-      );
+      contextEpoch++;
+      q.setModel(model).catch((err) => console.error("Could not switch model:", err));
     },
     // Changes effort in the live session. null goes back to the model's default.
     setEffort(effort) {
-      q.applyFlagSettings({ effortLevel: (effort as EffortLevel | undefined) ?? null }).catch((err) =>
-        console.error("Could not change effort:", err),
+      q.applyFlagSettings({ effortLevel: (effort as EffortLevel | undefined) ?? null }).catch(
+        (err) => console.error("Could not change effort:", err),
       );
     },
     setAccess(access) {
@@ -135,7 +218,24 @@ function start(opts: StartOptions): Runtime {
 const FILE_TOOLS_RULE =
   "Read files with the Read tool, not cat, head, tail or sed. Change files with the Edit or Write tool, " +
   "not python, sed, perl or shell redirects. The user can let Hive auto-accept Edit and Write, " +
-  "but a shell command that changes files always waits for their OK.";
+  "while shell commands follow the session's selected permission mode.";
+
+// Keeps the context small. The user's skills, slash commands and CLAUDE.md
+// still load, but their hooks and MCP servers don't: hook output and MCP
+// tool lists cost thousands of tokens in every session. That includes the
+// claude.ai connectors (Gmail, Notion...), which load outside settings files.
+// Hive's own tools come back through extraOptions(), which sets mcpServers.
+function leanOptions(autoCompactTokens?: number): Partial<Options> {
+  return {
+    settings: {
+      disableAllHooks: true,
+      ...(autoCompactTokens ? { autoCompactWindow: autoCompactTokens } : {}),
+    },
+    strictMcpConfig: true,
+    mcpServers: {},
+    env: { ...process.env, ENABLE_CLAUDEAI_MCP_SERVERS: "false" } as Record<string, string>,
+  };
+}
 
 // Turns Hive's session extras into SDK options. Every session gets Claude
 // Code's own system prompt, plus FILE_TOOLS_RULE and any extra instructions.
@@ -160,13 +260,16 @@ function extraOptions(extras: SessionExtras | undefined): Partial<Options> {
                 try {
                   return { content: [{ type: "text", text: await t.run(args) }] };
                 } catch (err) {
-                  return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
+                  return {
+                    content: [{ type: "text", text: `Error: ${(err as Error).message}` }],
+                    isError: true,
+                  };
                 }
               }),
             ),
           }),
         }
-      : undefined,
+      : {},
   };
 }
 
@@ -184,7 +287,8 @@ function askUser(askPermission: StartOptions["askPermission"]): CanUseTool {
         title: options.title ?? `Claude wants to use ${options.displayName ?? toolName}`,
         // Bash calls carry their own short description, like "Run the tests".
         description:
-          options.description ?? (typeof input.description === "string" ? input.description : options.decisionReason),
+          options.description ??
+          (typeof input.description === "string" ? input.description : options.decisionReason),
         input,
         canAlwaysAllow: !options.suppressAlwaysAllowRule && (options.suggestions?.length ?? 0) > 0,
       },
@@ -192,7 +296,11 @@ function askUser(askPermission: StartOptions["askPermission"]): CanUseTool {
     );
 
     if (answer === "deny") {
-      return { behavior: "deny", message: "The user denied this.", decisionClassification: "user_reject" };
+      return {
+        behavior: "deny",
+        message: "The user denied this.",
+        decisionClassification: "user_reject",
+      };
     }
     if (answer === "always") {
       return {
@@ -219,9 +327,14 @@ function sessionOnly(suggestions: PermissionUpdate[]): PermissionUpdate[] {
 // asks, and closes it before any message is sent. The SDK marks this call as
 // experimental, so any failure just means "unknown".
 async function fetchLimits() {
-  const q = query({ prompt: new InputQueue(), options: { pathToClaudeCodeExecutable: CLAUDE_PATH } });
+  const q = query({
+    prompt: new InputQueue(),
+    options: { pathToClaudeCodeExecutable: CLAUDE_PATH },
+  });
   try {
-    const usage = await q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true });
+    const usage = await q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({
+      skipBehaviors: true,
+    });
     const five = usage.rate_limits?.five_hour;
     const seven = usage.rate_limits?.seven_day;
     if (five?.utilization == null && seven?.utilization == null) return null;
@@ -268,6 +381,9 @@ async function fetchModels(): Promise<ModelInfo[]> {
 function toEvents(msg: SDKMessage): EngineEvent[] {
   switch (msg.type) {
     case "system":
+      if (msg.subtype === "compact_boundary") return [{ type: "compaction", phase: "completed" }];
+      if (msg.subtype === "status" && msg.status === "compacting")
+        return [{ type: "compaction", phase: "started" }];
       if (msg.subtype !== "init") return [];
       return [{ type: "started", sessionId: msg.session_id, model: msg.model }];
 
@@ -275,9 +391,7 @@ function toEvents(msg: SDKMessage): EngineEvent[] {
       return msg.message.content.flatMap((b): EngineEvent[] => {
         if (b.type === "text") return [{ type: "text", text: b.text }];
         if (b.type === "tool_use")
-          return [
-            { type: "tool_call", id: b.id, name: b.name, input: b.input },
-          ];
+          return [{ type: "tool_call", id: b.id, name: b.name, input: b.input }];
         return [];
       });
 
@@ -287,10 +401,7 @@ function toEvents(msg: SDKMessage): EngineEvent[] {
       if (typeof content === "string") return [];
       return content.flatMap((b): EngineEvent[] => {
         if (b.type !== "tool_result") return [];
-        const output =
-          typeof b.content === "string"
-            ? b.content
-            : JSON.stringify(b.content ?? "");
+        const output = typeof b.content === "string" ? b.content : JSON.stringify(b.content ?? "");
         return [
           {
             type: "tool_result",
@@ -349,7 +460,10 @@ function toUsage(u: {
 
 // A user message for Claude: the images as base64 blocks, then the text.
 // Plain text when there are no images.
-async function messageContent(text: string, images: ImageRef[]): Promise<SDKUserMessage["message"]["content"]> {
+async function messageContent(
+  text: string,
+  images: ImageRef[],
+): Promise<SDKUserMessage["message"]["content"]> {
   if (images.length === 0) return text;
   const blocks = await Promise.all(
     images.map(async (img) => ({

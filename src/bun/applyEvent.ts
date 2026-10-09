@@ -12,7 +12,10 @@ export function applyEvent(bee: Bee, e: EngineEvent): Bee {
     case "text":
       return { ...bee, blocks: [...bee.blocks, { kind: "text", text: e.text }] };
     case "tool_call":
-      return { ...bee, blocks: [...bee.blocks, { kind: "tool", id: e.id, name: e.name, input: e.input }] };
+      return {
+        ...bee,
+        blocks: [...bee.blocks, { kind: "tool", id: e.id, name: e.name, input: e.input }],
+      };
     case "tool_result":
       return {
         ...bee,
@@ -20,12 +23,49 @@ export function applyEvent(bee: Bee, e: EngineEvent): Bee {
           b.kind === "tool" && b.id === e.id ? { ...b, output: e.output, isError: e.isError } : b,
         ),
       };
+    case "context":
+      return { ...bee, context: e.context };
+    case "compaction":
+      return e.phase === "started"
+        ? { ...bee, busy: true, compacting: true }
+        : {
+            ...bee,
+            compacting: false,
+            context: undefined,
+            blocks: [
+              ...bee.blocks,
+              {
+                kind: "note",
+                text: "Context compacted by the provider. Full transcript preserved.",
+              },
+            ],
+          };
     case "turn_done":
-      return { ...bee, busy: false, usage: addUsage(bee.usage, e.usage), costUsd: bee.costUsd + e.costUsd };
+      return {
+        ...bee,
+        busy: false,
+        compacting: false,
+        blocks: bee.compacting
+          ? [
+              ...bee.blocks,
+              {
+                kind: "note",
+                text: "The provider finished without confirming compaction. Context may be unchanged.",
+              },
+            ]
+          : bee.blocks,
+        usage: addUsage(bee.usage, e.usage),
+        costUsd: bee.costUsd + e.costUsd,
+      };
     case "limits":
       return bee; // account-wide, BeeManager keeps it outside the bee
     case "exited":
-      return { ...bee, busy: false, permissionRequests: [] };
+      return {
+        ...bee,
+        busy: false,
+        compacting: false,
+        permissionRequests: [],
+      };
   }
 }
 
