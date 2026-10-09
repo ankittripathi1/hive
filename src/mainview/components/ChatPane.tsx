@@ -133,9 +133,9 @@ export function ChatPane({
     await handleCommand(await rpc.request.sendMessage({ beeId: created.id, text, images }));
   }
 
-  // Rewinds to a user message and puts it back in the composer, images too.
-  async function rewind(block: Block) {
-    if (!bee) return;
+  // Rewinds to a user message and returns it, with its images ready to send again.
+  async function rewindTo(block: Block) {
+    if (!bee) throw new Error("This chat has no messages yet.");
     const { text, images } = await rpc.request.rewindBee({ beeId: bee.id, index: bee.blocks.indexOf(block) });
     const uploads = await Promise.all(
       images.map(async ({ name, mediaType, path }) => {
@@ -143,7 +143,7 @@ export function ChatPane({
         return { name, mediaType, data: dataUrl.split(",")[1] };
       }),
     );
-    setDraft({ text, images: uploads });
+    return { text, images: uploads };
   }
 
   function selectModel(nextProvider: ProviderId, nextModel: string) {
@@ -200,7 +200,8 @@ export function ChatPane({
         blocks={showHistory ? bee?.blocks ?? [] : bee?.blocks.slice(bee.transcriptStart ?? 0) ?? []}
         busy={!!bee?.busy && !bee?.compacting}
         empty={<EmptyChat isQueen={isQueen} cwd={cwd} onOpened={onCreated} />}
-        onRewind={rewind}
+        onRewind={async (block) => setDraft(await rewindTo(block))}
+        onEdit={async (block, text) => submit(text, (await rewindTo(block)).images)}
       />
 
       {/* Oldest request first. The next one shows after this one is answered. */}

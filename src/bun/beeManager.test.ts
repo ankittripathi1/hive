@@ -186,7 +186,7 @@ test("native goal management and rename do not send ordinary model prompts", asy
 
 test("rewind cuts the chat before a message, including a turn it steered, and keeps a same-thread session", async () => {
   const rewound: string[] = [];
-  const f = fixture("codex", { rewind: async (nativeId) => { rewound.push(nativeId); return "thread-1"; } });
+  const f = fixture("codex", { rewind: async (target) => { rewound.push(target.nativeId!); return "thread-1"; } });
   const done = { type: "turn_done", usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0 } as const;
   f.manager.send(f.bee.id, "first");
   const live = f.starts[0];

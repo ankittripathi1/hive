@@ -202,18 +202,22 @@ export class BeeManager {
     if (bee.busy || bee.compacting) throw new Error("Stop the current turn before rewinding.");
     const target = bee.blocks[index];
     if (target?.kind !== "user") throw new Error("Pick one of your own messages to rewind to.");
-    if (!target.nativeId || !bee.providerSessionId || bee.handoffBrief || index < (bee.contextStart ?? 0))
+    if (!bee.providerSessionId || bee.handoffBrief || index < (bee.contextStart ?? 0))
       throw new Error("This message is from an earlier context, so Hive can't rewind to it.");
+    // Older messages have no nativeId, so the engine finds them by text.
+    const later = bee.blocks.slice(index + 1).filter((b) => b.kind === "user" && b.text === target.text).length;
     const runtime = this.runtimeFor(beeId);
     if (!runtime.rewind) throw new Error("Rewind is unavailable in this provider.");
     const generation = this.runtimeGeneration.get(beeId) ?? 0;
-    const sessionId = await runtime.rewind(target.nativeId);
+    const sessionId = await runtime.rewind({ nativeId: target.nativeId, text: target.text, later });
     const current = this.get(beeId);
     if (current.busy || (this.runtimeGeneration.get(beeId) ?? 0) !== generation)
       throw new Error("The session changed while rewinding. Try again.");
     // Codex messages sent mid-turn share the turn an earlier message started,
     // so the cut goes before that earlier message.
-    const cut = current.blocks.findIndex((b) => b.kind === "user" && b.nativeId === target.nativeId);
+    const cut = target.nativeId
+      ? current.blocks.findIndex((b) => b.kind === "user" && b.nativeId === target.nativeId)
+      : index;
     // Codex keeps the same thread, so its live session goes on. Claude moves
     // to a new session, which the next message resumes.
     const oldSession = current.providerSessionId;

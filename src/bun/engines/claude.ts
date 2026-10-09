@@ -13,11 +13,13 @@ import {
   type PermissionResult,
   type PermissionUpdate,
   type SDKMessage,
+  type SessionMessage,
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import { emptyUsage } from "../../shared/bee";
 import type { Access, ImageRef, ModelInfo, Usage } from "../../shared/bee";
 import { readImageBase64 } from "../attachments";
+import { findPrompt } from "./prompts";
 import type { Engine, EngineEvent, Runtime, SessionExtras, StartOptions } from "./types";
 
 // The user's own `claude`, so Hive runs the same version and login as their
@@ -193,10 +195,12 @@ function start(opts: StartOptions): Runtime {
     },
     // Copies the session up to the entry before the message into a new
     // session. Before the first message there is nothing to keep.
-    async rewind(messageId) {
+    async rewind(target) {
       if (!sessionId) throw new Error("Send a message before rewinding this session.");
       const messages = await getSessionMessages(sessionId, { dir: opts.cwd });
-      const at = messages.findIndex((m) => m.uuid === messageId);
+      const at = target.nativeId
+        ? messages.findIndex((m) => m.uuid === target.nativeId)
+        : findPrompt(messages, promptText, target);
       if (at < 0) throw new Error("Claude no longer has this message in its context, so Hive can't rewind to it.");
       if (at === 0) return undefined;
       const fork = await forkSession(sessionId, { dir: opts.cwd, upToMessageId: messages[at - 1].uuid });
@@ -470,6 +474,16 @@ function toUsage(u: {
     cacheRead: u.cache_read_input_tokens ?? 0,
     cacheWrite: u.cache_creation_input_tokens ?? 0,
   };
+}
+
+// The text of a prompt the user sent, or undefined for other entries, like
+// tool results, which Claude also saves as user messages.
+function promptText(m: SessionMessage): string | undefined {
+  if (m.type !== "user") return undefined;
+  const content = (m.message as { content?: unknown }).content;
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content) || content.some((b) => b?.type === "tool_result")) return undefined;
+  return content.flatMap((b) => (b?.type === "text" ? [b.text as string] : [])).join("\n");
 }
 
 // A user message for Claude: the images as base64 blocks, then the text.

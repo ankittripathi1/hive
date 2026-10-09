@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, Check, Copy, Undo2 } from "lucide-react";
+import { ArrowDown, Check, Copy, Pencil, Undo2 } from "lucide-react";
 import type { Block } from "../../shared/bee";
 import { BlockRow } from "./BlockRow";
 import { Thinking } from "./Thinking";
@@ -9,7 +9,10 @@ type Props = {
   busy: boolean; // a turn is running, so the last turn is still live
   empty: React.ReactNode; // shown in the middle while there are no blocks
   onRewind?: (block: Block) => Promise<void>; // cuts the chat back to before this user message
+  onEdit?: (block: Block, text: string) => Promise<void>; // rewinds, then sends the edited text
 };
+
+type UserBlock = Extract<Block, { kind: "user" }>;
 
 // One agent turn: its work (tool calls and in-between text) and its final
 // answer, which is the last text when the turn is done.
@@ -40,7 +43,7 @@ function toTurns(blocks: Block[], busy: boolean): (Block | Turn)[] {
 }
 
 // Follow output while reading the latest messages; leave older messages in place.
-export function Transcript({ blocks, busy, empty, onRewind }: Props) {
+export function Transcript({ blocks, busy, empty, onRewind, onEdit }: Props) {
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const following = useRef(true);
@@ -99,13 +102,12 @@ export function Transcript({ blocks, busy, empty, onRewind }: Props) {
                 )}
               </div>
             ) : item.kind === "user" ? (
-              <div key={i} className="group space-y-1">
-                <BlockRow block={item} />
-                <MessageActions
-                  block={item}
-                  onRewind={!busy && item.nativeId && onRewind ? () => onRewind(item) : undefined}
-                />
-              </div>
+              <UserMessage
+                key={i}
+                block={item}
+                onRewind={!busy && onRewind ? () => onRewind(item) : undefined}
+                onEdit={!busy && onEdit ? (text) => onEdit(item, text) : undefined}
+              />
             ) : (
               <BlockRow key={i} block={item} />
             ),
@@ -121,11 +123,81 @@ export function Transcript({ blocks, busy, empty, onRewind }: Props) {
   );
 }
 
-type ActionsProps = { block: Extract<Block, { kind: "user" | "text" }>; onRewind?: () => Promise<void> };
+type UserProps = { block: UserBlock; onRewind?: () => Promise<void>; onEdit?: (text: string) => Promise<void> };
 
-// Copy, and for the user's own messages Rewind, shown when hovering a message.
-// Rewind asks for a second click, since it removes everything after the message.
-function MessageActions({ block, onRewind }: ActionsProps) {
+// One of the user's messages. Edit turns the bubble into a text box; sending
+// it rewinds to this message and sends the new text in its place.
+function UserMessage({ block, onRewind, onEdit }: UserProps) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+
+  async function send() {
+    if (!onEdit || editing === null || !editing.trim()) return;
+    setSending(true);
+    setError("");
+    try {
+      await onEdit(editing);
+      setEditing(null);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  if (editing === null)
+    return (
+      <div className="group space-y-1">
+        <BlockRow block={block} />
+        <MessageActions block={block} onRewind={onRewind} onEdit={onEdit && (() => setEditing(block.text))} />
+      </div>
+    );
+  return (
+    <div className="ml-auto w-full max-w-[80%] space-y-2 rounded-2xl rounded-br-sm bg-bubble px-3.5 py-2.5">
+      <textarea
+        autoFocus
+        aria-label="Edit message"
+        value={editing}
+        disabled={sending}
+        rows={Math.min(12, editing.split("\n").length + 1)}
+        onChange={(e) => setEditing(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setEditing(null);
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            void send();
+          }
+        }}
+        className="block w-full resize-none bg-transparent outline-none"
+      />
+      <div className="flex items-center justify-end gap-1">
+        {error ? (
+          <span role="alert" className="mr-auto text-xs text-destructive">{error}</span>
+        ) : (
+          <span className="mr-auto text-xs text-muted-foreground">Everything after this message is removed. Changed files stay.</span>
+        )}
+        <button type="button" disabled={sending} onClick={() => setEditing(null)} className="h-7 rounded-md px-2.5 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+          Cancel
+        </button>
+        <button type="button" disabled={sending || !editing.trim()} onClick={() => void send()} className="h-7 rounded-md bg-primary px-2.5 text-xs text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50">
+          {sending ? "Sending…" : "Send"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+type ActionsProps = {
+  block: UserBlock | Extract<Block, { kind: "text" }>;
+  onRewind?: () => Promise<void>;
+  onEdit?: () => void;
+};
+
+// Copy, and for the user's own messages Edit and Rewind, shown when hovering
+// a message. Rewind asks for a second click, since it removes everything after
+// the message and puts it back in the composer.
+function MessageActions({ block, onRewind, onEdit }: ActionsProps) {
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
@@ -148,6 +220,11 @@ function MessageActions({ block, onRewind }: ActionsProps) {
         >
           {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
         </button>
+        {onEdit && (
+          <button type="button" className={button} aria-label="Edit message" title="Edit and send again" onClick={onEdit}>
+            <Pencil className="size-3.5" />
+          </button>
+        )}
         {onRewind && (
           <button
             type="button"

@@ -2,7 +2,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 import type { Access, ImageRef, ModelInfo, SlashCommand, Usage } from "../../shared/bee";
-import type { Engine, EngineEvent, HiveTool, Runtime, StartOptions } from "./types";
+import { findPrompt } from "./prompts";
+import type { Engine, EngineEvent, HiveTool, RewindTarget, Runtime, StartOptions } from "./types";
 
 type RpcId = number | string;
 type RpcMessage = {
@@ -91,6 +92,28 @@ type Skill = {
   path: string;
   enabled: boolean;
 };
+
+// The turn holding a user message saved before Hive kept turn ids. Reads the
+// thread's turns newest first, a page at a time, and matches the text.
+async function findTurn(server: AppServer, threadId: string, target: RewindTarget): Promise<string> {
+  const prompts: { turnId: string; text: string }[] = [];
+  let cursor: string | null = null;
+  do {
+    const page: { data: { id: string; items: { type: string; content?: { type: string; text?: string }[] }[] }[]; nextCursor: string | null } =
+      await server.request("thread/turns/list", { threadId, cursor, sortDirection: "desc", itemsView: "summary" });
+    // Oldest first within the list, so findPrompt can count from the end.
+    for (const turn of page.data) {
+      const texts = turn.items
+        .filter((item) => item.type === "userMessage")
+        .map((item) => (item.content ?? []).flatMap((c) => (c.type === "text" && c.text ? [c.text] : [])).join("\n"));
+      prompts.unshift(...texts.map((text) => ({ turnId: turn.id, text })));
+    }
+    const at = findPrompt(prompts, (p) => p.text, target);
+    if (at >= 0) return prompts[at].turnId;
+    cursor = page.nextCursor;
+  } while (cursor);
+  throw new Error("Codex no longer has this message in its history, so Hive can't rewind to it.");
+}
 
 // The enabled skills Codex finds for one folder. Codex has no app-server
 // slash commands, so skills are what the composer's menu offers.
@@ -523,11 +546,12 @@ function start(opts: StartOptions): Runtime {
       return thread.id;
     },
     // Drops the message's turn and every later one from the thread's history.
-    async rewind(nativeId) {
+    async rewind(target) {
       await opening;
       if (closed || !threadId) throw new Error("Codex session is unavailable.");
       if (turnId || pumping) throw new Error("Wait for the current turn to finish.");
-      await server.request("thread/revert", { threadId, beforeTurnId: nativeId });
+      const beforeTurnId = target.nativeId ?? (await findTurn(server, threadId, target));
+      await server.request("thread/revert", { threadId, beforeTurnId });
       return threadId;
     },
     async compact(instructions) {

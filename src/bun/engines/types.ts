@@ -68,9 +68,9 @@ export interface Runtime {
   compact(instructions?: string): Promise<void>; // native events confirm completion
   listCommands?(): Promise<SlashCommand[]>; // commands available in this native session
   refreshContext(): Promise<void>;
-  // Cuts the native conversation back to just before a user message (by its
-  // nativeId). Returns the session id to resume from, or undefined to start fresh.
-  rewind?(nativeId: string): Promise<string | undefined>;
+  // Cuts the native conversation back to just before a user message. Returns
+  // the session id to resume from, or undefined to start fresh.
+  rewind?(target: RewindTarget): Promise<string | undefined>;
   // Images are saved files, sent before the text. With a messageId, the
   // runtime reports the message's nativeId through a "message_sent" event.
   send(text: string, images?: ImageRef[], messageId?: string): void;
@@ -80,6 +80,11 @@ export interface Runtime {
   interrupt(): void; // stop the turn, keep the session
   close(): void; // kill the process
 }
+
+// The user message to rewind to. Without a nativeId (messages saved before
+// Hive kept them) the engine finds it by text: the (later + 1)th message with
+// this text, counting from the end.
+export type RewindTarget = { nativeId?: string; text: string; later: number };
 
 // One provider, like Claude Code or Codex.
 export interface Engine {
