@@ -137,6 +137,11 @@
   body {
     @apply bg-background text-foreground;
     }
+  /* The app fills the page by height: 100%. WebKit can keep a stale 100vh
+     after the window enters full screen, which left a gap at the bottom. */
+  html, body, #root {
+    height: 100%;
+    }
   html {
     @apply font-sans;
     font-optical-sizing: auto;

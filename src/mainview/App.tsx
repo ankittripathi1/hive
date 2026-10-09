@@ -82,7 +82,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-screen bg-background text-foreground">
+    <div className="flex h-full bg-background text-foreground">
       <NavRail
         collapsed={sidebarCollapsed}
         onToggle={toggleSidebar}
