@@ -262,3 +262,10 @@ test("slash commands forward compact instructions, dispatch native commands, and
   expect(manager.create("/tmp/hive", "claude", "opus", { effort: "high" }).effort).toBe("high");
   expect(manager.find(bee.id)?.effort).toBe("medium");
 });
+
+test("a turn that ends mid-call marks the unfinished tool as stopped", () => {
+  const running = applyEvent(session(), { type: "tool_call", id: "t1", name: "Edit", input: {} });
+  const done = applyEvent(running, { type: "exited", code: 0 });
+  expect(done.blocks.at(-1)).toMatchObject({ kind: "tool", id: "t1", isError: true });
+  expect(done.blocks.at(-1)).toHaveProperty("output", "Stopped before it finished.");
+});

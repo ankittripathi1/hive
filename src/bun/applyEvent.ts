@@ -1,4 +1,4 @@
-import type { Bee, Usage } from "../shared/bee";
+import type { Bee, Block, Usage } from "../shared/bee";
 import type { EngineEvent } from "./engines/types";
 
 // Takes a bee and one event from its CLI, and returns the updated bee:
@@ -47,13 +47,13 @@ export function applyEvent(bee: Bee, e: EngineEvent): Bee {
         compacting: false,
         blocks: bee.compacting
           ? [
-              ...bee.blocks,
+              ...closeTools(bee.blocks),
               {
                 kind: "note",
                 text: "The provider finished without confirming compaction. Context may be unchanged.",
               },
             ]
-          : bee.blocks,
+          : closeTools(bee.blocks),
         usage: addUsage(bee.usage, e.usage),
         costUsd: bee.costUsd + e.costUsd,
       };
@@ -64,9 +64,22 @@ export function applyEvent(bee: Bee, e: EngineEvent): Bee {
         ...bee,
         busy: false,
         compacting: false,
+        blocks: closeTools(bee.blocks),
         permissionRequests: [],
       };
   }
+}
+
+// Once a turn is over no tool is still running. A call that never got its
+// result (the turn was stopped or a call was rejected) is marked as stopped,
+// so the transcript doesn't spin on it forever.
+function closeTools(blocks: Block[]): Block[] {
+  if (!blocks.some((b) => b.kind === "tool" && b.output === undefined)) return blocks;
+  return blocks.map((b) =>
+    b.kind === "tool" && b.output === undefined
+      ? { ...b, output: "Stopped before it finished.", isError: true }
+      : b,
+  );
 }
 
 function addUsage(a: Usage, b: Usage): Usage {
