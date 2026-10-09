@@ -5,3 +5,7 @@ dist/
 artifacts/
 *.tsbuildinfo
 .cottontail-tmp/
+
+# Working notes and research; docs/ideas stays tracked.
+docs/*
+!docs/ideas/
