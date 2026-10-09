@@ -21,15 +21,22 @@ const components: Components = {
     }
     return <code className="rounded bg-muted px-1 py-0.5 font-mono text-[0.9em]">{children}</code>;
   },
-  // Links open in the user's browser. Following them inside the app window
-  // would replace Hive's own page.
+  // Web links open in the browser; local files open in the configured editor.
+  // Neither should navigate away from Hive. Agent file links may include a line number.
   a: ({ children, href }) => (
     <a
       href={href}
       className="text-primary underline underline-offset-2"
       onClick={(e) => {
         e.preventDefault();
-        if (href) rpc.request.openExternal({ url: href });
+        if (!href) return;
+        if (href.startsWith("/") && !href.startsWith("//")) {
+          let path = href;
+          try { path = decodeURIComponent(href); } catch { /* Keep literal percent signs in file names. */ }
+          rpc.request.openInEditor({ path: path.replace(/:\d+(?::\d+)?$/, "") });
+        } else {
+          rpc.request.openExternal({ url: href });
+        }
       }}
     >
       {children}
@@ -40,8 +47,8 @@ const components: Components = {
       <table className="w-full text-xs">{children}</table>
     </div>
   ),
-  th: ({ children }) => <th className="border px-2 py-1 text-left font-medium">{children}</th>,
-  td: ({ children }) => <td className="border px-2 py-1 align-top">{children}</td>,
+  th: ({ children }) => <th className="border bg-muted/40 px-3 py-2 text-left align-top font-medium">{children}</th>,
+  td: ({ children }) => <td className="border px-3 py-2 align-top leading-relaxed">{children}</td>,
   blockquote: ({ children }) => (
     <blockquote className="mb-2 border-l-2 pl-3 text-muted-foreground italic last:mb-0">{children}</blockquote>
   ),
