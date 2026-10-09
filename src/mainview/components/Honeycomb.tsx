@@ -1,10 +1,11 @@
 // A quiet comb motif for resting surfaces, kept away from readable chat content.
-export function Honeycomb({ className = "" }: { className?: string }) {
+// With `live`, each cell lights up under the pointer.
+export function Honeycomb({ className = "", live = false }: { className?: string; live?: boolean }) {
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 144 96"
-      className={`text-primary ${className}`}
+      className={`text-primary ${live ? "hive-comb-live" : ""} ${className}`}
       fill="none"
     >
       {[

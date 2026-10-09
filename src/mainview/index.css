@@ -290,6 +290,25 @@ button:active:not(:disabled) {
 @starting-style {
   .hive-new-activity[data-visible="true"], .hive-save-feedback[data-visible="true"] { opacity: 0; }
 }
+/* The sidebar grows and shrinks; its content keeps a fixed width inside, so
+   it's revealed or covered instead of squeezed, and fades in after a swap. */
+.hive-rail { overflow: hidden; transition: width 220ms var(--ease-out); }
+.hive-rail-content { transition: opacity 180ms var(--ease-out); }
+/* A view, tab or new session settles in when it shows. Applies on mount and
+   when an element goes from display: none to shown. */
+.hive-view, .hive-rise {
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+@starting-style {
+  .hive-rail-content { opacity: 0; }
+  .hive-view { opacity: 0; transform: translateY(4px); }
+  .hive-rise { opacity: 0; transform: translateY(8px); }
+}
+/* Honeycomb's live cells: a soft glow under the pointer. */
+.hive-comb-live path { transition: fill-opacity 200ms ease, opacity 200ms ease; }
+@media (hover: hover) and (pointer: fine) {
+  .hive-comb-live path:hover { fill-opacity: 0.2; opacity: 0.9; }
+}
 @keyframes hive-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes hive-fade-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes hive-image-leave {

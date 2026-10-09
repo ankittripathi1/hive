@@ -99,7 +99,7 @@ export default function App() {
       />
 
       {queen && (
-        <div className={view.kind === "queen" ? "flex min-w-0 flex-1" : "hidden"}>
+        <div className={view.kind === "queen" ? "hive-view flex min-w-0 flex-1" : "hidden"}>
           <ChatPane
             key={queen.id}
             active={view.kind === "queen"}
@@ -119,7 +119,7 @@ export default function App() {
             key={path}
             className={
               view.kind === "project" && view.path === path
-                ? "flex min-w-0 flex-1 flex-col"
+                ? "hive-view flex min-w-0 flex-1 flex-col"
                 : "hidden"
             }
           >
@@ -140,23 +140,27 @@ export default function App() {
         ))}
 
       {(view.kind === "notes" || view.kind === "docs") && (
-        <NotesPage key={view.kind} kind={view.kind} />
+        <div key={view.kind} className="hive-view flex min-w-0 flex-1">
+          <NotesPage kind={view.kind} />
+        </div>
       )}
 
       {view.kind === "settings" && settings && (
-        <SettingsPage
-          settings={settings}
-          providers={providers}
-          onSave={saveSettings}
-          onBack={() =>
-            setView(
-              returnView.kind === "project" &&
-                !projects.projects.some((p) => p.path === returnView.path)
-                ? { kind: "queen" }
-                : returnView,
-            )
-          }
-        />
+        <div className="hive-view flex min-w-0 flex-1">
+          <SettingsPage
+            settings={settings}
+            providers={providers}
+            onSave={saveSettings}
+            onBack={() =>
+              setView(
+                returnView.kind === "project" &&
+                  !projects.projects.some((p) => p.path === returnView.path)
+                  ? { kind: "queen" }
+                  : returnView,
+              )
+            }
+          />
+        </div>
       )}
     </div>
   );
@@ -261,7 +265,7 @@ function ProjectView({
             forceMount
             value={sessionKey(tab)}
             key={sessionKey(tab)}
-            className="flex min-h-0 min-w-0 flex-1 outline-none data-[state=inactive]:hidden"
+            className="hive-view flex min-h-0 min-w-0 flex-1 outline-none data-[state=inactive]:hidden"
           >
             <ChatPane
               active={active && sessionKey(tab) === sessionKey(selection)}

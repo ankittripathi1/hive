@@ -2,7 +2,7 @@ import { Dialog } from "radix-ui";
 import type { CommandResult } from "../../shared/commands";
 import { useCallback, useEffect, useState } from "react";
 import { DEFAULT_EFFORT, DEFAULT_MODELS } from "../../shared/config";
-import { Crown, Folder, GitBranch, GitMerge, PanelRight, Terminal } from "lucide-react";
+import { ArrowRight, Crown, Folder, GitBranch, GitMerge, PanelRight, Terminal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -415,24 +415,36 @@ function EmptyChat({ isQueen, cwd, onOpened }: EmptyProps) {
       </div>
     );
   }
+  // Parts rise in one after another, 60ms apart.
+  const rise = (step: number) => ({ transitionDelay: `${step * 60}ms` });
   return (
-    <div className="w-full max-w-md space-y-6">
-      <div className="space-y-1 text-center">
-        <Honeycomb className="mx-auto mb-4 h-20 w-32" />
-        <div className="font-heading text-2xl font-semibold">New session</div>
-        <p className="text-sm text-muted-foreground">in {cwd}</p>
+    <div className="w-full max-w-md space-y-8">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <div className="hive-rise" style={rise(0)}>
+          <Honeycomb live className="h-20 w-32" />
+        </div>
+        <div className="hive-rise" style={rise(1)}>
+          <div className="font-heading text-3xl font-semibold tracking-tight">New session</div>
+          <span title={cwd} className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">
+            <Folder aria-hidden className="size-3.5 shrink-0" />
+            <span className="truncate">{cwd.replace(/^\/Users\/[^/]+/, "~")}</span>
+          </span>
+        </div>
+        <p style={rise(2)} className="hive-rise text-sm text-muted-foreground">
+          Type below to start. <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">/</kbd> shows commands and skills.
+        </p>
       </div>
       {terminal.length > 0 && (
-        <div className="space-y-1.5">
+        <div style={rise(3)} className="hive-rise space-y-1.5">
           <div className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
             <Terminal className="size-3.5" />
             Or continue one from the terminal
           </div>
-          <div className="overflow-hidden rounded-xl border bg-card">
+          <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
             {terminal.slice(0, 5).map((s) => (
               <button
                 key={s.sessionId}
-                className="flex w-full items-center gap-3 border-b px-3 py-2 text-left text-sm last:border-b-0 hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                className="group flex w-full items-center gap-3 border-b px-3 py-2.5 text-left text-sm transition-colors duration-150 last:border-b-0 hover:bg-muted/70 focus-visible:bg-muted/70 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
                 title="Your next message continues this session."
                 disabled={opening !== null}
                 onClick={async () => {
@@ -447,13 +459,14 @@ function EmptyChat({ isQueen, cwd, onOpened }: EmptyProps) {
                   }
                 }}
               >
-                <Terminal aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                <Terminal aria-hidden className="size-3.5 shrink-0 text-muted-foreground transition-colors duration-150 group-hover:text-primary group-focus-visible:text-primary" />
                 <span className="min-w-0 flex-1 truncate">
                   {opening === s.sessionId ? "Opening…" : s.title}
                 </span>
                 <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                   {timeAgo(s.updatedAt)}
                 </span>
+                <ArrowRight aria-hidden className="size-3.5 shrink-0 -translate-x-1 text-muted-foreground opacity-0 transition-[opacity,transform] duration-150 ease-(--ease-out) group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100" />
               </button>
             ))}
           </div>
