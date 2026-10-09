@@ -1,5 +1,15 @@
-import { useState } from "react";
-import { ChevronRight, FileText, Globe, Hexagon, ListTodo, LoaderCircle, Search, Terminal, Wrench } from "lucide-react";
+import { useId, useState } from "react";
+import {
+  ChevronRight,
+  FileText,
+  Globe,
+  Hexagon,
+  ListTodo,
+  LoaderCircle,
+  Search,
+  Terminal,
+  Wrench,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Block } from "../../shared/bee";
 
@@ -19,14 +29,42 @@ function shortPath(path: string): string {
   return parts.slice(-2).join("/");
 }
 
-// One line about what the tool call does, shown next to the tool name.
+// The command a shell call ran, without the wrapper Codex adds and without a
+// leading `cd <dir> &&`. "/bin/zsh -lc 'bun test'" -> "bun test".
+export function shellCommand(input: unknown): string {
+  let command = (strField(input, "command") ?? "").trim();
+  const wrapped = command.match(/^\S*\/?(?:zsh|bash|sh)\s+-l?c\s+(['"])([\s\S]*)\1$/);
+  if (wrapped) command = wrapped[2]!;
+  return command.replace(/^cd\s+\S+\s*&&\s*/, "").trim();
+}
+
+// One file change in a Codex apply_patch call.
+type Change = { path: string; diff?: string };
+
+// Codex sends apply_patch input as the list of changes itself.
+function patchChanges(input: unknown): Change[] {
+  return Array.isArray(input) ? (input as Change[]) : [];
+}
+
+const isShell = (name: string) => name === "Bash" || name === "shell";
+
+// The verb shown for a tool call, so a row reads "Ran bun test".
+function label(name: string): string {
+  if (isShell(name)) return "Ran";
+  if (name === "apply_patch" || name === "Edit" || name === "MultiEdit") return "Edited";
+  if (name === "Write") return "Wrote";
+  if (name === "Glob" || name === "Grep") return "Searched";
+  if (name === "WebFetch") return "Fetched";
+  if (name === "WebSearch") return "Searched web";
+  if (name === "TodoWrite") return "Todos";
+  if (name.startsWith("mcp__hive__")) return "Hive";
+  return name;
+}
+
+// One line about what the tool call does, shown after the verb.
 function summarize(name: string, input: unknown): string {
-  // "shell" and "apply_patch" are Codex's names for running commands and editing files.
-  if (name === "Bash" || name === "shell") return strField(input, "command") ?? "";
-  if (name === "apply_patch") {
-    const changes = (input as { changes?: { path: string }[] })?.changes ?? [];
-    return changes.map((c) => shortPath(c.path)).join(", ") || "Edit files";
-  }
+  if (isShell(name)) return shellCommand(input);
+  if (name === "apply_patch") return patchChanges(input).map((c) => shortPath(c.path)).join(", ");
   if (name === "Read" || name === "Write" || name === "Edit" || name === "MultiEdit") {
     const path = strField(input, "file_path");
     return path ? shortPath(path) : "";
@@ -34,11 +72,12 @@ function summarize(name: string, input: unknown): string {
   if (name === "Glob" || name === "Grep") return strField(input, "pattern") ?? "";
   if (name === "WebFetch") return strField(input, "url") ?? "";
   if (name === "WebSearch") return strField(input, "query") ?? "";
-  if (name === "TodoWrite") return "Updated todo list";
+  if (name === "TodoWrite") return "updated the list";
   if (name.startsWith("mcp__hive__")) {
     // Hive's own tools: the action, plus the project or bee it's about.
     const action = name.slice("mcp__hive__".length);
-    const target = strField(input, "project_path")?.split("/").pop() ?? strField(input, "bee_id")?.slice(0, 8);
+    const target =
+      strField(input, "project_path")?.split("/").pop() ?? strField(input, "bee_id")?.slice(0, 8);
     return target ? `${action} · ${target}` : action;
   }
   return JSON.stringify(input)?.slice(0, 80) ?? "";
@@ -46,9 +85,8 @@ function summarize(name: string, input: unknown): string {
 
 // A small icon per tool kind, so the transcript is easy to scan.
 function toolIcon(name: string) {
-  if (name === "Bash" || name === "shell") return Terminal;
-  if (name === "apply_patch") return FileText;
-  if (name === "Read" || name === "Write" || name === "Edit" || name === "MultiEdit") return FileText;
+  if (isShell(name)) return Terminal;
+  if (["apply_patch", "Read", "Write", "Edit", "MultiEdit"].includes(name)) return FileText;
   if (name === "Glob" || name === "Grep") return Search;
   if (name === "WebFetch" || name === "WebSearch") return Globe;
   if (name === "TodoWrite") return ListTodo;
@@ -56,57 +94,119 @@ function toolIcon(name: string) {
   return Wrench;
 }
 
-// A tool call in the transcript. Collapsed: one line with icon, name and a
-// short summary. Expanded: the full input and output. Spinner while running,
-// red when the call failed.
+const PRE = "max-h-[320px] overflow-auto rounded-md bg-muted/70 p-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words";
+
+// Colors a unified diff: added lines green, removed lines red.
+function Diff({ text }: { text: string }) {
+  return (
+    <pre className={PRE}>
+      {text.split("\n").map((line, i) => (
+        <div
+          key={i}
+          className={cn(
+            line.startsWith("+") && !line.startsWith("+++") && "text-added",
+            line.startsWith("-") && !line.startsWith("---") && "text-removed",
+            line.startsWith("@@") && "text-muted-foreground",
+          )}
+        >
+          {line || " "}
+        </div>
+      ))}
+    </pre>
+  );
+}
+
+// What an open tool call shows. Shell calls look like a terminal, edits show
+// their diff, and everything else falls back to the raw input and output.
+function Details({ block, running }: { block: ToolBlock; running: boolean }) {
+  const output = running ? "Running..." : block.output || "(no output)";
+
+  if (isShell(block.name))
+    return (
+      <pre className={cn(PRE, block.isError && "text-destructive")}>
+        <span className="text-muted-foreground">$ </span>
+        <span className="text-foreground">{shellCommand(block.input)}</span>
+        {"\n\n"}
+        {output}
+      </pre>
+    );
+
+  const changes = patchChanges(block.input).filter((c) => c.diff);
+  if (block.name === "apply_patch" && changes.length > 0)
+    return (
+      <div className="space-y-2">
+        {changes.map((c) => (
+          <div key={c.path}>
+            <div className="mb-1 font-mono text-[11px] text-muted-foreground">{c.path}</div>
+            <Diff text={c.diff!} />
+          </div>
+        ))}
+      </div>
+    );
+
+  if (block.name === "Edit") {
+    const minus = (strField(block.input, "old_string") ?? "").replace(/^/gm, "-");
+    const plus = (strField(block.input, "new_string") ?? "").replace(/^/gm, "+");
+    return (
+      <div>
+        <div className="mb-1 font-mono text-[11px] text-muted-foreground">
+          {strField(block.input, "file_path")}
+        </div>
+        <Diff text={`${minus}\n${plus}`} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <pre className={PRE}>{JSON.stringify(block.input, null, 2) ?? String(block.input)}</pre>
+      <pre className={cn(PRE, block.isError && "text-destructive")}>{output}</pre>
+    </div>
+  );
+}
+
+// A tool call in the transcript. Collapsed: one flat row like "Ran bun test".
+// Open: a terminal view, a diff, or the raw input and output. Spinner while
+// running, red when the call failed.
 export function ToolCard({ block }: { block: ToolBlock }) {
   const [open, setOpen] = useState(false);
+  const contentId = useId();
   const Icon = toolIcon(block.name);
   const summary = summarize(block.name, block.input);
   const running = block.output === undefined;
 
   return (
-    <div className={cn("rounded-md border text-xs", block.isError && "border-destructive/50")}>
+    <div className="text-xs">
       <button
-        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted"
+        className={cn(
+          "group flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-muted-foreground outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+          open && "bg-muted/60 text-foreground",
+        )}
+        aria-expanded={open}
+        aria-controls={contentId}
         onClick={() => setOpen(!open)}
       >
         {running ? (
-          <LoaderCircle className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+          <LoaderCircle className="size-3.5 shrink-0 motion-safe:animate-spin" />
         ) : (
           <Icon className={cn("size-3.5 shrink-0", block.isError && "text-destructive")} />
         )}
-        <span className="shrink-0 font-medium">{block.name.startsWith("mcp__hive__") ? "Hive" : block.name}</span>
-        <span className="min-w-0 flex-1 truncate text-muted-foreground" title={summary}>
+        <span className={cn("shrink-0 font-medium", block.isError && "text-destructive")}>
+          {label(block.name)}
+        </span>
+        <span className="min-w-0 flex-1 truncate font-mono text-[11px]" title={summary}>
           {summary}
         </span>
         <ChevronRight
-          className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")}
+          className={cn(
+            "size-3.5 shrink-0 opacity-0 transition group-hover:opacity-100 motion-reduce:transition-none",
+            open && "rotate-90 opacity-100",
+          )}
         />
       </button>
       {open && (
-        <div className="space-y-2 border-t px-2 py-2">
-          <div>
-            <div className="mb-1 font-medium text-muted-foreground">Input</div>
-            <pre className="max-h-[300px] overflow-auto rounded-md bg-muted p-2 font-mono whitespace-pre-wrap break-words">
-              {JSON.stringify(block.input, null, 2) ?? String(block.input)}
-            </pre>
-          </div>
-          <div>
-            <div className="mb-1 font-medium text-muted-foreground">Output</div>
-            {running ? (
-              <div className="text-muted-foreground italic">Running...</div>
-            ) : (
-              <pre
-                className={cn(
-                  "max-h-[300px] overflow-auto rounded-md bg-muted p-2 font-mono whitespace-pre-wrap break-words",
-                  block.isError && "text-destructive",
-                )}
-              >
-                {block.output}
-              </pre>
-            )}
-          </div>
+        <div id={contentId} className="px-2 pt-1 pb-2">
+          <Details block={block} running={running} />
         </div>
       )}
     </div>
@@ -119,15 +219,15 @@ type ToolKind = "read" | "search" | "edit" | "command" | "other";
 const READ_COMMANDS = new Set(["cat", "head", "tail", "wc", "less", "nl"]);
 const SEARCH_COMMANDS = new Set(["grep", "rg", "find", "fd", "ls", "tree"]);
 
-// Sorts a call into a kind. Shell commands count by their first word, after a
-// leading `cd <dir> &&`, so `sed -n` and `grep` read like Read and Grep.
+// Sorts a call into a kind. Shell commands count by their first word, so
+// `sed -n` and `grep` read like Read and Grep.
 function toolKind(block: ToolBlock): ToolKind {
   const name = block.name;
   if (name === "Read") return "read";
   if (name === "Grep" || name === "Glob") return "search";
   if (["Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch"].includes(name)) return "edit";
-  if (name !== "Bash" && name !== "shell") return "other";
-  const command = (strField(block.input, "command") ?? "").replace(/^\s*cd\s+\S+\s*&&\s*/, "").trim();
+  if (!isShell(name)) return "other";
+  const command = shellCommand(block.input);
   const first = command.split(/\s+/)[0] ?? "";
   if (READ_COMMANDS.has(first) || (first === "sed" && /^sed\s+-n\b/.test(command))) return "read";
   if (SEARCH_COMMANDS.has(first)) return "search";
@@ -154,28 +254,38 @@ export function groupSummary(blocks: ToolBlock[]): string {
 // shows that call instead. Opening it lists every call as a ToolCard.
 export function ToolGroup({ blocks }: { blocks: ToolBlock[] }) {
   const [open, setOpen] = useState(false);
+  const contentId = useId();
   const running = blocks.find((b) => b.output === undefined);
   const failed = blocks.filter((b) => b.isError).length;
 
   return (
     <div className="text-xs">
       <button
-        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-muted-foreground hover:bg-muted"
+        className="group flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-muted-foreground outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        aria-expanded={open}
+        aria-controls={contentId}
         onClick={() => setOpen(!open)}
       >
         {running ? (
-          <LoaderCircle className="size-3.5 shrink-0 animate-spin" />
+          <LoaderCircle className="size-3.5 shrink-0 motion-safe:animate-spin" />
         ) : (
           <Wrench className="size-3.5 shrink-0" />
         )}
         <span className="min-w-0 flex-1 truncate">
-          {running ? `${running.name} ${summarize(running.name, running.input)}` : groupSummary(blocks)}
+          {running
+            ? `${label(running.name)} ${summarize(running.name, running.input)}`
+            : groupSummary(blocks)}
         </span>
         {failed > 0 && <span className="shrink-0 text-destructive">{failed} failed</span>}
-        <ChevronRight className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")} />
+        <ChevronRight
+          className={cn(
+            "size-3.5 shrink-0 transition-transform motion-reduce:transition-none",
+            open && "rotate-90",
+          )}
+        />
       </button>
       {open && (
-        <div className="mt-1 ml-3.5 space-y-1 border-l pl-3">
+        <div id={contentId} className="mt-0.5 ml-[13px] border-l border-border pl-1.5">
           {blocks.map((b) => (
             <ToolCard key={b.id} block={b} />
           ))}

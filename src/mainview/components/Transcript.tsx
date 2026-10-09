@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { ArrowDown } from "lucide-react";
 import type { Block } from "../../shared/bee";
 import { BlockRow } from "./BlockRow";
 import { Thinking } from "./Thinking";
@@ -37,33 +38,70 @@ function toTurns(blocks: Block[], busy: boolean): (Block | Turn)[] {
   return out;
 }
 
-// The chat's messages, across the full width of the chat. Scrolls to the newest
-// block when one is added.
+// Follow output while reading the latest messages; leave older messages in place.
 export function Transcript({ blocks, busy, empty }: Props) {
-  const endRef = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  const [newActivity, setNewActivity] = useState(false);
 
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
-  }, [blocks.length]);
+  function jumpToLatest() {
+    const el = viewport.current;
+    if (!el || !el.clientHeight) return;
+    following.current = true;
+    el.scrollTop = el.scrollHeight;
+    setNewActivity(false);
+  }
+
+  useLayoutEffect(() => {
+    if (following.current) jumpToLatest();
+    else setNewActivity(true);
+  }, [blocks, busy]);
+
+  // Streaming text, images and the composer can change height without a new block.
+  useLayoutEffect(() => {
+    if (!viewport.current || !content.current) return;
+    const observer = new ResizeObserver(() => {
+      if (following.current) jumpToLatest();
+    });
+    observer.observe(viewport.current);
+    observer.observe(content.current);
+    return () => observer.disconnect();
+  }, [blocks.length === 0]);
 
   if (blocks.length === 0) {
     return <div className="flex min-h-0 flex-1 items-center justify-center p-8">{empty}</div>;
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="space-y-4 px-6 py-6 text-[14.5px] leading-relaxed">
-        {toTurns(blocks, busy).map((item, i) =>
-          item.kind === "turn" ? (
-            <div key={i} className="space-y-2">
-              {item.work.length > 0 && <Thinking work={item.work} live={item.live} />}
-              {item.answer && <BlockRow block={item.answer} />}
-            </div>
-          ) : (
-            <BlockRow key={i} block={item} />
-          ),
-        )}
-        <div ref={endRef} />
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div
+        ref={viewport}
+        className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
+        onScroll={(event) => {
+          const el = event.currentTarget;
+          if (!el.clientHeight) return;
+          following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
+          if (following.current) setNewActivity(false);
+        }}
+      >
+        <div ref={content} className="mx-auto w-full max-w-4xl space-y-5 px-6 py-6 text-[0.9375rem] leading-relaxed">
+          {toTurns(blocks, busy).map((item, i) =>
+            item.kind === "turn" ? (
+              <div key={i} className="space-y-2">
+                {item.work.length > 0 && <Thinking work={item.work} live={item.live} />}
+                {item.answer && <BlockRow block={item.answer} />}
+              </div>
+            ) : (
+              <BlockRow key={i} block={item} />
+            ),
+          )}
+        </div>
+      </div>
+      <div data-visible={newActivity} aria-hidden={!newActivity} className="hive-new-activity pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+          <button disabled={!newActivity} tabIndex={newActivity ? 0 : -1} onClick={jumpToLatest} className={`${newActivity ? "pointer-events-auto" : "pointer-events-none"} flex items-center gap-2 rounded-full border bg-popover px-3 py-2 text-xs font-medium shadow-md focus-visible:outline-2 focus-visible:outline-ring`}>
+            New activity <ArrowDown aria-hidden className="size-3.5" />
+          </button>
       </div>
     </div>
   );

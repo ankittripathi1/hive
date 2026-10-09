@@ -1,15 +1,51 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, Paperclip, Square, X } from "lucide-react";
+import { mergeCommands } from "../../shared/commands";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  Archive,
+  ArrowUp,
+  Box,
+  Brain,
+  ChartNoAxesColumn,
+  CircleHelp,
+  Copy,
+  Eraser,
+  FileDiff,
+  FilePlus,
+  Gauge,
+  GitFork,
+  History,
+  LogOut,
+  Pencil,
+  Plug,
+  Plus,
+  SearchCheck,
+  ShieldCheck,
+  Shrink,
+  Sparkles,
+  Square,
+  SquarePen,
+  SquareSlash,
+  Target,
+  Webhook,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { ImageUpload } from "../../shared/bee";
+import type { ImageUpload, ProviderId, SlashCommand } from "../../shared/bee";
+import { ZoomableImage } from "./ImageLightbox";
 
 type Props = {
   placeholder: string;
+  disabled?: boolean; // preserve drafts while context is compacting
   busy: boolean; // the bee is working: show Stop, and sending steers it
-  onSubmit: (text: string, images: ImageUpload[]) => void;
+  onSubmit: (text: string, images: ImageUpload[]) => void | Promise<void>;
   onStop: () => void;
-  children?: React.ReactNode; // pickers shown in the footer, like the model
+  children?: React.ReactNode; // pickers shown on the left of the footer
+  trailing?: React.ReactNode; // shown on the right, just before Send (the model picker)
+  commandProvider: ProviderId;
+  commandMenuRequest?: number;
+  loadCommands: () => Promise<SlashCommand[]>;
 };
 
 // The image types the engines accept. Bun checks again before saving.
@@ -21,13 +57,86 @@ type Pending = ImageUpload & { preview: string };
 // The message box at the bottom of a chat. Enter sends, Shift+Enter adds a
 // line. It grows with the text up to a limit. Images can be pasted, dropped
 // on it, or picked with the paperclip; they show as thumbnails until sent.
-// The footer holds the pickers on the left and Send (or Stop) on the right.
-export function Composer({ placeholder, busy, onSubmit, onStop, children }: Props) {
+// The footer holds attach and pickers on the left, and the trailing picker
+// plus Send (or Stop) on the right. Typing "/" opens the command menu above.
+export function Composer({
+  placeholder,
+  busy,
+  disabled,
+  onSubmit,
+  onStop,
+  children,
+  trailing,
+  commandProvider,
+  commandMenuRequest,
+  loadCommands,
+}: Props) {
   const [text, setText] = useState("");
   const [images, setImages] = useState<Pending[]>([]);
   const [dragging, setDragging] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [commands, setCommands] = useState<SlashCommand[]>([]);
+  const [loadingCommands, setLoadingCommands] = useState(false);
+  const [commandError, setCommandError] = useState("");
+  const [selected, setSelected] = useState(0);
+  const [skillsOnly, setSkillsOnly] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const listId = useId();
+  const query = text.match(/^\/([^\s]*)$/)?.[1];
+  const commandOpen = query !== undefined && !dismissed;
+  const suggestions = mergeCommands(commandProvider, commands).filter((c) => !skillsOnly || c.kind === "skill").filter((c) =>
+    c.name.toLowerCase().includes((query ?? "").toLowerCase()) || c.aliases?.some((a) => a.includes(query ?? "")),
+  );
+  useEffect(() => {
+    if (!commandMenuRequest) return;
+    setText("/");
+    setSkillsOnly(commandProvider === "codex");
+    setDismissed(false);
+    box.current?.focus();
+  }, [commandMenuRequest]);
+
+  useEffect(() => {
+    if (!commandOpen) return;
+    let cancelled = false;
+    setLoadingCommands(true);
+    setCommandError("");
+    loadCommands()
+      .then((items) => {
+        if (!cancelled) setCommands(items);
+      })
+      .catch(() => {
+        if (!cancelled)
+          setCommandError("Couldn't load commands. Close and reopen the menu to retry.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCommands(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [commandOpen, loadCommands]);
+  useEffect(() => {
+    setCommands([]);
+    setSkillsOnly(false);
+    setDismissed(false);
+  }, [loadCommands]);
+  useEffect(() => {
+    setSelected(0);
+  }, [query]);
+  useEffect(() => {
+    if (commandOpen)
+      document.getElementById(`${listId}-${selected}`)?.scrollIntoView({ block: "nearest" });
+  }, [commandOpen, selected, listId]);
+
+  function choose(command: SlashCommand) {
+    setText(`/${command.name} `);
+    setSkillsOnly(false);
+    setDismissed(true);
+    box.current?.focus();
+  }
 
   // Fit the height to the text, between one line and about 12 lines.
   useLayoutEffect(() => {
@@ -44,21 +153,72 @@ export function Composer({ placeholder, busy, onSubmit, onStop, children }: Prop
     setImages((prev) => [...prev, ...added]);
   }
 
-  function send() {
-    if (!text.trim() && images.length === 0) return;
-    onSubmit(
-      text,
-      images.map(({ preview: _preview, ...upload }) => upload),
-    );
-    setText("");
-    setImages([]);
+  async function send() {
+    if (disabled || submitting || (!text.trim() && images.length === 0)) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      await onSubmit(
+        text,
+        images.map(({ preview: _preview, ...upload }) => upload),
+      );
+      setText((current) => (current === text ? "" : current));
+      setImages((current) => current.filter((image) => !images.includes(image)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
-    <div className="w-full px-6 pb-4">
+    <div className="relative mx-auto w-full max-w-4xl px-6 pb-4">
+      {commandOpen && (
+        <div className="absolute right-6 bottom-full left-6 z-30 mb-2 overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-lg">
+          <div
+            id={listId}
+            role="listbox"
+            aria-label={skillsOnly ? "Skills" : "Slash commands"}
+            className="max-h-80 overscroll-contain overflow-y-auto p-1.5"
+          >
+            {suggestions.map((command, index) => {
+              const Icon = commandIcon(command);
+              return (
+                <button
+                  key={command.name}
+                  id={`${listId}-${index}`}
+                  role="option"
+                  aria-selected={index === selected}
+                  tabIndex={-1}
+                  title={command.argumentHint ? `/${command.name} ${command.argumentHint}` : undefined}
+                  className={cn(
+                    "flex h-8 w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-sm hover:bg-muted/60",
+                    index === selected && "bg-muted",
+                  )}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onMouseMove={() => setSelected(index)}
+                  onClick={() => choose(command)}
+                >
+                  <Icon className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="shrink-0 font-medium">/{command.name}</span>
+                  <span className="min-w-0 truncate text-muted-foreground">{command.description}</span>
+                </button>
+              );
+            })}
+            {!suggestions.length && (
+              <p className="px-2.5 py-1.5 text-sm text-muted-foreground">No matching commands.</p>
+            )}
+          </div>
+          {(loadingCommands || commandError) && (
+            <p role="status" className="border-t px-3 py-2 text-xs text-muted-foreground">
+              {loadingCommands ? "Loading provider commands…" : commandError}
+            </p>
+          )}
+        </div>
+      )}
       <div
         className={cn(
-          "rounded-2xl border border-input bg-card shadow-[0_12px_30px_-14px_rgba(120,80,20,0.35)] focus-within:border-primary/50",
+          "hive-composer rounded-[1.25rem] border border-border bg-card shadow-[var(--composer-shadow)] focus-within:border-foreground/20",
           dragging && "border-primary/60 bg-primary/5",
         )}
         onDragOver={(e) => {
@@ -76,10 +236,15 @@ export function Composer({ placeholder, busy, onSubmit, onStop, children }: Prop
           <div className="flex flex-wrap gap-2 px-3 pt-3">
             {images.map((img, i) => (
               <div key={i} className="group relative">
-                <img src={img.preview} alt={img.name} className="size-16 rounded-md border object-cover" />
+                <ZoomableImage
+                  src={img.preview}
+                  alt={img.name}
+                  className="size-16 rounded-md border object-cover"
+                />
                 <button
                   title="Remove"
-                  className="absolute -top-1.5 -right-1.5 hidden rounded-full border bg-card p-0.5 group-hover:block"
+                  aria-label={`Remove ${img.name}`}
+                  className="absolute -top-1.5 -right-1.5 rounded-full border bg-card p-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
                   onClick={() => setImages((prev) => prev.filter((_, j) => j !== i))}
                 >
                   <X className="size-3" />
@@ -89,11 +254,27 @@ export function Composer({ placeholder, busy, onSubmit, onStop, children }: Prop
           </div>
         )}
         <textarea
+          aria-label="Message"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={commandOpen}
+          aria-controls={commandOpen ? listId : undefined}
+          aria-activedescendant={
+            commandOpen && suggestions[selected] ? `${listId}-${selected}` : undefined
+          }
+          name="message"
           ref={box}
           rows={1}
           value={text}
           placeholder={placeholder}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (!e.target.value) setSkillsOnly(false);
+            setDismissed(false);
+            setError("");
+          }}
+          onBlur={() => setDismissed(true)}
+          onFocus={() => setDismissed(false)}
           onPaste={(e) => {
             // Only take over the paste when it holds images; text pastes as usual.
             const files = [...e.clipboardData.files].filter((f) => IMAGE_TYPES.includes(f.type));
@@ -102,17 +283,50 @@ export function Composer({ placeholder, busy, onSubmit, onStop, children }: Prop
             addFiles(files);
           }}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (commandOpen) {
+              if ((e.key === "ArrowDown" || e.key === "ArrowUp") && suggestions.length) {
+                e.preventDefault();
+                setSelected(
+                  (current) =>
+                    (current + (e.key === "ArrowDown" ? 1 : -1) + suggestions.length) %
+                    suggestions.length,
+                );
+                return;
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setDismissed(true);
+                return;
+              }
+              if (
+                ((e.key === "Tab" && !e.shiftKey) || (e.key === "Enter" && !e.shiftKey)) &&
+                suggestions[selected]
+              ) {
+                e.preventDefault();
+                choose(suggestions[selected]);
+                return;
+              }
+            }
             // isComposing: don't send while an input method is still building a word.
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               send();
             }
           }}
-          className="block w-full resize-none bg-transparent px-4 pt-3 pb-1 text-sm outline-none placeholder:text-muted-foreground"
+          // min-h: a hidden tab measures scrollHeight as 0; never collapse the box.
+          className="block min-h-[2.625rem] w-full resize-none bg-transparent px-4 pt-3.5 pb-2 text-sm outline-none placeholder:text-muted-foreground"
         />
-        <div className="flex items-center gap-1 px-2 pb-2">
-          <Button size="icon-sm" variant="ghost" title="Attach images" onClick={() => picker.current?.click()}>
-            <Paperclip />
+        <div className="flex items-center gap-1 px-2.5 pb-2.5">
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            className="rounded-full"
+            title="Attach images"
+            aria-label="Attach images"
+            onClick={() => picker.current?.click()}
+          >
+            <Plus />
           </Button>
           <input
             ref={picker}
@@ -126,26 +340,69 @@ export function Composer({ placeholder, busy, onSubmit, onStop, children }: Prop
             }}
           />
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">{children}</div>
+          {trailing}
           {busy && (
-            <Button size="icon-sm" variant="secondary" title="Stop the current turn" onClick={onStop}>
+            <Button
+              size="icon-sm"
+              variant="secondary"
+              className="rounded-full"
+              title="Stop the current turn"
+              aria-label="Stop the current turn"
+              onClick={onStop}
+            >
               <Square className="fill-current" />
             </Button>
           )}
           <Button
             size="icon-sm"
+            className="rounded-full"
             title={busy ? "Send now to steer" : "Send"}
-            disabled={!text.trim() && images.length === 0}
+            aria-label={busy ? "Send now to steer" : "Send"}
+            disabled={disabled || submitting || (!text.trim() && images.length === 0)}
             onClick={send}
           >
             <ArrowUp />
           </Button>
         </div>
       </div>
-      <div className="mt-1.5 px-2 text-[11.5px] text-muted-foreground">
-        Enter to send · Shift+Enter for a new line · ⌘V pastes images
-      </div>
+      {error && (
+        <p role="alert" className="mt-2 px-2 text-xs text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
+}
+
+// The icon shown next to a command in the slash menu.
+const COMMAND_ICONS: Record<string, LucideIcon> = {
+  clear: Eraser,
+  new: SquarePen,
+  compact: Shrink,
+  model: Box,
+  reasoning: Brain,
+  permissions: ShieldCheck,
+  status: Gauge,
+  rename: Pencil,
+  diff: FileDiff,
+  skills: Sparkles,
+  copy: Copy,
+  fork: GitFork,
+  resume: History,
+  usage: ChartNoAxesColumn,
+  archive: Archive,
+  exit: LogOut,
+  help: CircleHelp,
+  goal: Target,
+  review: SearchCheck,
+  init: FilePlus,
+  mcp: Plug,
+  hooks: Webhook,
+};
+
+function commandIcon(command: SlashCommand): LucideIcon {
+  if (command.kind === "skill") return Sparkles;
+  return COMMAND_ICONS[command.name] ?? SquareSlash;
 }
 
 // Reads a file as base64 for sending, and as a data URL for its thumbnail.
@@ -154,7 +411,12 @@ function readImage(file: File): Promise<Pending> {
     const reader = new FileReader();
     reader.onload = () => {
       const preview = reader.result as string;
-      resolve({ name: file.name || "pasted image", mediaType: file.type, data: preview.split(",")[1], preview });
+      resolve({
+        name: file.name || "pasted image",
+        mediaType: file.type,
+        data: preview.split(",")[1],
+        preview,
+      });
     };
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);

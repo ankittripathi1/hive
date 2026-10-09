@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import type { Block, ImageRef } from "../../shared/bee";
 import { rpc } from "../rpc";
+import { ZoomableImage } from "./ImageLightbox";
 import { Markdown } from "./Markdown";
+import { ProviderIcon } from "./ProviderIcon";
 import { ToolCard } from "./ToolCard";
 
 // Draws one transcript block.
@@ -25,13 +27,32 @@ export function BlockRow({ block: b }: { block: Block }) {
     case "tool":
       return <ToolCard block={b} />;
     case "note":
+      if (b.provider && b.model)
+        return (
+          <div
+            className="flex items-center gap-3 py-1 text-xs text-muted-foreground"
+            title={b.text}
+          >
+            <span aria-hidden="true" className="h-px min-w-4 flex-1 bg-border" />
+            <span className="flex min-w-0 max-w-[80%] items-center gap-1.5">
+              <ProviderIcon provider={b.provider} />
+              <span className="min-w-0 break-words">
+                Switched to <span className="font-medium text-foreground">{b.model}</span> ·{" "}
+                {b.provider === "claude" ? "Claude Code" : "Codex"}
+              </span>
+            </span>
+            <span aria-hidden="true" className="h-px min-w-4 flex-1 bg-border" />
+          </div>
+        );
       return <div className="text-center text-xs text-muted-foreground">{b.text}</div>;
     case "report":
       // Hive itself writing to the agent: a report to the Queen, or a request
       // to a bee (like "commit your changes"). Not typed by the user.
       return (
         <div className="rounded-r-xl border-l-2 border-primary bg-primary/5 px-3.5 py-2.5 text-[13px] text-muted-foreground">
-          <div className="mb-1 text-[11px] font-semibold tracking-widest text-primary uppercase">From Hive</div>
+          <div className="mb-1 text-[11px] font-semibold tracking-widest text-primary uppercase">
+            From Hive
+          </div>
           <Markdown>{b.text}</Markdown>
         </div>
       );
@@ -47,10 +68,17 @@ function Attachment({ image }: { image: ImageRef }) {
   const [src, setSrc] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!imageCache.has(image.path)) imageCache.set(image.path, rpc.request.readImage({ path: image.path }));
+    if (!imageCache.has(image.path))
+      imageCache.set(image.path, rpc.request.readImage({ path: image.path }));
     imageCache.get(image.path)!.then(setSrc, () => setSrc(null));
   }, [image.path]);
 
   if (!src) return <div className="size-24 rounded-md bg-background/40" />;
-  return <img src={src} alt={image.name} className="max-h-48 max-w-64 rounded-md object-contain" />;
+  return (
+    <ZoomableImage
+      src={src}
+      alt={image.name}
+      className="max-h-48 max-w-64 rounded-md object-contain"
+    />
+  );
 }
