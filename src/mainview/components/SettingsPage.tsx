@@ -17,6 +17,9 @@ import {
   type Config,
   type SettingsChange,
   type Theme,
+  type UiFont,
+  UI_FONTS,
+  UI_SIZES,
 } from "../../shared/config";
 import { paletteFor, PALETTES } from "../../shared/themes";
 import { ACCESS_LABELS, type Access, type ProviderInfo } from "../../shared/bee";
@@ -155,6 +158,44 @@ export function SettingsPage({ settings, providers, onSave, onBack }: Props) {
                     />
                   </Section>
                 ))}
+              </div>
+              <div className="mt-8">
+                <Section title="Text" hint="The font and size of all text in Hive. Code keeps its monospace font.">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Font" hint="Built into macOS, or bundled with Hive.">
+                      {(id, hint) => (
+                        <Select value={settings.uiFont ?? "system"} onValueChange={(v: UiFont) => save({ uiFont: v }, true)}>
+                          <SelectTrigger id={id} aria-describedby={hint} className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(Object.keys(UI_FONTS) as UiFont[]).map((f) => (
+                              <SelectItem key={f} value={f} style={{ fontFamily: UI_FONTS[f].stack }}>
+                                {UI_FONTS[f].label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </Field>
+                    <Field label="Size" hint="Spacing grows and shrinks with the text.">
+                      {(id, hint) => (
+                        <Select value={String(settings.uiSize ?? 100)} onValueChange={(v) => save({ uiSize: Number(v) }, true)}>
+                          <SelectTrigger id={id} aria-describedby={hint} className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {UI_SIZES.map((size) => (
+                              <SelectItem key={size} value={String(size)}>
+                                {size === 100 ? "100% (default)" : `${size}%`}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </Field>
+                  </div>
+                </Section>
               </div>
             </Tabs.Content>
             <Tabs.Content value="sessions" className="space-y-6 outline-none">

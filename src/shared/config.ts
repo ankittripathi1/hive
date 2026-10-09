@@ -8,12 +8,26 @@ export const DEFAULT_EFFORT = "medium";
 
 export type Theme = "system" | "light" | "dark";
 
+// Fonts the app's text can use. All are built into macOS or bundled with Hive.
+export type UiFont = "system" | "geist" | "rounded" | "serif" | "mono";
+export const UI_FONTS: Record<UiFont, { label: string; stack: string }> = {
+  system: { label: "System (SF Pro)", stack: "-apple-system, BlinkMacSystemFont, 'Geist Variable', system-ui, sans-serif" },
+  geist: { label: "Geist", stack: "'Geist Variable', system-ui, sans-serif" },
+  rounded: { label: "Rounded (SF Pro Rounded)", stack: "ui-rounded, -apple-system, system-ui, sans-serif" },
+  serif: { label: "Serif (New York)", stack: "ui-serif, 'New York', Georgia, serif" },
+  mono: { label: "Monospace (SF Mono)", stack: "ui-monospace, 'SF Mono', Menlo, monospace" },
+};
+// Text size choices, in percent of the normal size. Spacing grows with the text.
+export const UI_SIZES = [85, 90, 100, 110, 120, 135];
+
 // The settings in ~/.hive/config.json. The Settings page edits all of them
 // except `projects`, which the sidebar manages.
 export type Config = {
   theme: Theme;
   lightTheme: string; // palette id used in light mode, from shared/themes.ts
   darkTheme: string; // palette id used in dark mode
+  uiFont: UiFont;
+  uiSize: number; // text size in percent, one of UI_SIZES
   projectsDir: string; // where the Queen looks for projects and creates new ones
   notesDir: string;
   docsDir: string;

@@ -10,7 +10,7 @@ import { useBees } from "@/hooks/useBees";
 import { useLimits } from "@/hooks/useLimits";
 import { useProjects } from "@/hooks/useProjects";
 import { useProviders } from "@/hooks/useProviders";
-import { useTheme } from "@/hooks/useTheme";
+import { useTheme, useTypography } from "@/hooks/useTheme";
 import { SessionTabs, sessionKey } from "@/components/SessionTabs";
 import { useSettings } from "@/hooks/useSettings";
 import type { Access, Bee, ProviderInfo } from "../shared/bee";
@@ -25,6 +25,7 @@ export default function App() {
   const limits = useLimits();
   const { settings, save: saveSettings } = useSettings();
   useTheme(settings ? { ...settings, theme: settings.theme ?? "light" } : undefined);
+  useTypography(settings ?? undefined);
   const bees = Object.values(useBees());
   const queen = bees.find((b) => b.role === "queen");
 

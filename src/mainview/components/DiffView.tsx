@@ -49,14 +49,14 @@ function FileSection({ diff, initiallyOpen, layout }: { diff: FileDiff; initiall
     <div className="min-w-0 border-b">
       <button type="button" className="flex w-full items-center gap-2 px-3 py-3 text-left text-xs hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring" aria-expanded={open} onClick={() => setOpen(!open)}>
         <ChevronRight aria-hidden className={cn("size-3 shrink-0 text-muted-foreground", open && "rotate-90")} />
-        <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] capitalize text-muted-foreground">{diff.status}</span>
+        <span className="rounded bg-muted px-1.5 py-0.5 text-[0.625rem] capitalize text-muted-foreground">{diff.status}</span>
         <span className="min-w-0 flex-1 truncate font-mono" title={diff.path}>{diff.oldPath ? `${diff.oldPath} → ${diff.path}` : diff.path}</span>
         <span className="shrink-0 font-mono text-added">+{count.add}</span>
         <span className="shrink-0 font-mono text-removed">−{count.del}</span>
       </button>
       {open && (diff.binary ? <p className="px-3 pb-3 text-xs text-muted-foreground">Binary file changed</p> : diff.hunks.length === 0 ? <p className="px-3 pb-3 text-xs text-muted-foreground">No text changes.</p> : (
         <div className="code-syntax overflow-auto font-mono text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring" tabIndex={0} aria-label={`Diff for ${diff.path}`}>
-          {layout === "split" && <div className="grid min-w-[640px] grid-cols-2 border-y bg-muted/40 text-[11px] text-muted-foreground"><span className="border-r px-3 py-1.5">Before · {diff.oldPath ?? diff.path}</span><span className="px-3 py-1.5">After · {diff.path}</span></div>}
+          {layout === "split" && <div className="grid min-w-[640px] grid-cols-2 border-y bg-muted/40 text-[0.6875rem] text-muted-foreground"><span className="border-r px-3 py-1.5">Before · {diff.oldPath ?? diff.path}</span><span className="px-3 py-1.5">After · {diff.path}</span></div>}
           {diff.hunks.map((hunk, index) => <Hunk key={index} hunk={hunk} path={diff.path} layout={layout} />)}
         </div>
       ))}
@@ -75,7 +75,7 @@ function Hunk({ hunk, path, layout }: { hunk: DiffHunk; path: string; layout: La
   }, [hunk, path]);
   return (
     <div className={layout === "split" ? "min-w-[640px]" : "w-max min-w-full"}>
-      <pre className="border-y bg-muted/30 px-3 py-1.5 text-[10px] text-muted-foreground">{hunk.header}</pre>
+      <pre className="border-y bg-muted/30 px-3 py-1.5 text-[0.625rem] text-muted-foreground">{hunk.header}</pre>
       {layout === "split" ? (
         <table className="w-full table-fixed border-collapse"><tbody>
           {splitDiffLines(hunk.lines).map((row, i) => <tr key={i}>

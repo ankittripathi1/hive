@@ -56,7 +56,7 @@ export function Thinking({ work, live }: Props) {
                 <ToolGroup key={i} blocks={item} />
               )
             ) : (
-              <div key={i} className="text-[13px] text-muted-foreground">
+              <div key={i} className="text-[0.8125rem] text-muted-foreground">
                 <Markdown>{item.kind === "text" ? item.text : ""}</Markdown>
               </div>
             ),

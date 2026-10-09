@@ -78,7 +78,7 @@ export function NavRail({
       </div>
 
       <div className="mt-5 flex items-center justify-between px-4 pb-1">
-        <span className="text-[11px] font-medium tracking-widest text-muted-foreground uppercase">
+        <span className="text-[0.6875rem] font-medium tracking-widest text-muted-foreground uppercase">
           Projects
         </span>
         <button

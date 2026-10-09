@@ -49,8 +49,8 @@ export function BlockRow({ block: b }: { block: Block }) {
       // Hive itself writing to the agent: a report to the Queen, or a request
       // to a bee (like "commit your changes"). Not typed by the user.
       return (
-        <div className="rounded-r-xl border-l-2 border-primary bg-primary/5 px-3.5 py-2.5 text-[13px] text-muted-foreground">
-          <div className="mb-1 text-[11px] font-semibold tracking-widest text-primary uppercase">
+        <div className="rounded-r-xl border-l-2 border-primary bg-primary/5 px-3.5 py-2.5 text-[0.8125rem] text-muted-foreground">
+          <div className="mb-1 text-[0.6875rem] font-semibold tracking-widest text-primary uppercase">
             From Hive
           </div>
           <Markdown>{b.text}</Markdown>

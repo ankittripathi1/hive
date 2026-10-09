@@ -15,6 +15,8 @@ const defaults: Config = {
   theme: "light",
   lightTheme: "beeswax",
   darkTheme: "night-hive",
+  uiFont: "system",
+  uiSize: 100,
   projectsDir: join(homedir(), "Developer"),
   notesDir: join(HIVE_DIR, "notes"),
   docsDir: join(HIVE_DIR, "docs"),

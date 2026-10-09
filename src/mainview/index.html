@@ -13,6 +13,10 @@
         root.style.colorScheme = dark ? "dark" : "light";
         for (const name in colors) root.style.setProperty(name, colors[name]);
       } catch { /* Config applies the theme once Hive loads. */ }
+      try {
+        // Set by useTypography: the last font and text size.
+        Object.assign(document.documentElement.style, JSON.parse(localStorage.getItem("hive-type")));
+      } catch { /* Config applies them once Hive loads. */ }
     </script>
   </head>
   <body>

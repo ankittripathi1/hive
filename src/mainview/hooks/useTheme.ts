@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import type { Config } from "../../shared/config";
+import { UI_FONTS, type Config } from "../../shared/config";
 import { paletteFor, PALETTES } from "../../shared/themes";
 
 // Every CSS variable any palette sets, so switching palettes clears the old ones.
@@ -34,4 +34,23 @@ export function useTheme(settings: Pick<Config, "theme" | "lightTheme" | "darkTh
     system.addEventListener("change", apply);
     return () => system.removeEventListener("change", apply);
   }, [mode, light, dark]);
+}
+
+// Applies the font and text size to the whole window. Sizes are in rem, so
+// changing the root font size scales text and spacing together. Like the
+// theme, a local cache lets index.html apply them before the RPC responds.
+export function useTypography(settings: Pick<Config, "uiFont" | "uiSize"> | undefined) {
+  const font = settings?.uiFont;
+  const size = settings?.uiSize;
+
+  useEffect(() => {
+    if (!font || !size) return;
+    const type = { fontFamily: (UI_FONTS[font] ?? UI_FONTS.system).stack, fontSize: `${size}%` };
+    Object.assign(document.documentElement.style, type);
+    try {
+      localStorage.setItem("hive-type", JSON.stringify(type));
+    } catch {
+      /* Fonts still work without storage. */
+    }
+  }, [font, size]);
 }

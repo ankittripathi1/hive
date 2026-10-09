@@ -94,7 +94,7 @@ function toolIcon(name: string) {
   return Wrench;
 }
 
-const PRE = "max-h-[320px] overflow-auto rounded-md bg-muted/70 p-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words";
+const PRE = "max-h-[320px] overflow-auto rounded-md bg-muted/70 p-2.5 font-mono text-[0.6875rem] leading-relaxed whitespace-pre-wrap break-words";
 
 // Colors a unified diff: added lines green, removed lines red.
 function Diff({ text }: { text: string }) {
@@ -137,7 +137,7 @@ function Details({ block, running }: { block: ToolBlock; running: boolean }) {
       <div className="space-y-2">
         {changes.map((c) => (
           <div key={c.path}>
-            <div className="mb-1 font-mono text-[11px] text-muted-foreground">{c.path}</div>
+            <div className="mb-1 font-mono text-[0.6875rem] text-muted-foreground">{c.path}</div>
             <Diff text={c.diff!} />
           </div>
         ))}
@@ -149,7 +149,7 @@ function Details({ block, running }: { block: ToolBlock; running: boolean }) {
     const plus = (strField(block.input, "new_string") ?? "").replace(/^/gm, "+");
     return (
       <div>
-        <div className="mb-1 font-mono text-[11px] text-muted-foreground">
+        <div className="mb-1 font-mono text-[0.6875rem] text-muted-foreground">
           {strField(block.input, "file_path")}
         </div>
         <Diff text={`${minus}\n${plus}`} />
@@ -194,7 +194,7 @@ export function ToolCard({ block }: { block: ToolBlock }) {
         <span className={cn("shrink-0 font-medium", block.isError && "text-destructive")}>
           {label(block.name)}
         </span>
-        <span className="min-w-0 flex-1 truncate font-mono text-[11px]" title={summary}>
+        <span className="min-w-0 flex-1 truncate font-mono text-[0.6875rem]" title={summary}>
           {summary}
         </span>
         <ChevronRight
