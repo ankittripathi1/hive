@@ -364,9 +364,9 @@ function start(opts: StartOptions): Runtime {
           input: command
             ? { command: params.command, cwd: params.cwd }
             : {
-                changes: items.get(params.itemId)?.changes ?? [],
-                grantRoot: params.grantRoot,
-              },
+              changes: items.get(params.itemId)?.changes ?? [],
+              grantRoot: params.grantRoot,
+            },
           canAlwaysAllow: true,
         },
         controller.signal,
@@ -471,9 +471,9 @@ function start(opts: StartOptions): Runtime {
         ...(opts.resumeId
           ? {}
           : {
-              developerInstructions: opts.extras?.instructions,
-              dynamicTools: tools.map(toolSpec),
-            }),
+            developerInstructions: opts.extras?.instructions,
+            dynamicTools: tools.map(toolSpec),
+          }),
       },
     );
     if (closed) return;
@@ -647,8 +647,8 @@ export function turnUsage(total: Tokens, baseline: Tokens): Usage {
     input: Math.max(
       0,
       total.inputTokens -
-        baseline.inputTokens -
-        Math.max(0, total.cachedInputTokens - baseline.cachedInputTokens),
+      baseline.inputTokens -
+      Math.max(0, total.cachedInputTokens - baseline.cachedInputTokens),
     ),
     output: Math.max(0, total.outputTokens - baseline.outputTokens),
     cacheRead: Math.max(0, total.cachedInputTokens - baseline.cachedInputTokens),
@@ -745,7 +745,7 @@ async function leanConfig(autoCompactTokens?: number): Promise<Record<string, un
 
 // Owns newline-delimited JSON-RPC over one app-server process's stdio.
 class AppServer {
-  private process: Bun.Subprocess<"pipe", "pipe", "inherit">;
+  private process: Bun.Subprocess<"pipe", "pipe", "pipe">;
   private nextId = 0;
   private pending = new Map<
     RpcId,
@@ -756,15 +756,16 @@ class AppServer {
   // Starts reading before callers send requests so fast replies are never missed.
   constructor(
     cwd?: string,
-    private onMessage: (msg: RpcMessage) => void = () => {},
-    onExit: (code: number) => void = () => {},
+    private onMessage: (msg: RpcMessage) => void = () => { },
+    onExit: (code: number) => void = () => { },
   ) {
     this.process = Bun.spawn([Bun.which("codex") ?? "codex", "app-server"], {
       cwd,
       stdin: "pipe",
       stdout: "pipe",
-      stderr: "inherit",
+      stderr: "pipe",
     });
+    void forwardLines(this.process.stderr, "[codex]")
     this.readingDone = this.read().catch((err) => {
       this.rejectPending(err instanceof Error ? err : new Error(String(err)));
       this.close();
@@ -854,4 +855,17 @@ class AppServer {
     }
     this.rejectPending(new Error("Codex app-server closed stdout"));
   }
+}
+
+
+async function forwardLines(stream: ReadableStream<Uint8Array>, tag: string) {
+  let buffer = "";
+  const decoder = new TextDecoder()
+  for await (const chunk of stream) {
+    buffer += decoder.decode(chunk, { stream: true });
+    const lines = buffer.split("\n")
+    buffer = lines.pop() ?? "";
+    for (const line of lines) if (line.trim()) console.error(tag, line);
+  }
+  if (buffer.trim()) console.error(tag, buffer);
 }

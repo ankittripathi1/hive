@@ -1,4 +1,5 @@
-import { ApplicationMenu } from "electrobun/main";
+import { ApplicationMenu, Utils } from "electrobun/main";
+import { LOG_DIR } from "./log";
 
 // Hive's menu bar. On macOS a web view only gets the standard editing
 // shortcuts (⌘C, ⌘V, ⌘X, ⌘A, ⌘Z) through the app's Edit menu, so without
@@ -35,5 +36,14 @@ export function setUpMenu() {
       label: "Window",
       submenu: [{ role: "minimize" }, { role: "zoom" }, { role: "toggleFullScreen" }, { type: "divider" }, { role: "close" }],
     },
+    {
+      label: "Help",
+      submenu: [{ label: "Show Logs", action: "show-log" }]
+    }
   ]);
+
+  ApplicationMenu.on("application-menu-clicked", (event) => {
+    const { action } = (event as { data: { action: string } }).data;
+    if (action === "show-log") Utils.openPath(LOG_DIR)
+  })
 }

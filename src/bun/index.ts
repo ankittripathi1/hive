@@ -1,3 +1,4 @@
+import "./log";
 import { mergeCommands } from "../shared/commands";
 import { BrowserView, BrowserWindow, Updater, Utils } from "electrobun/main";
 import type { HiveRPC, NotesKind } from "../shared/rpc";
@@ -216,6 +217,7 @@ const queen: Queen = new Queen({
   },
   onProjects: (projects) => rpc.send.projectsUpdated(projects),
 });
+
 
 setUpMenu();
 const url = await getMainViewUrl();
