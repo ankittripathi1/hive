@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
 import type { Bee, Project } from "../../shared/bee";
 import { timeAgo } from "../lib/format";
 import { rpc } from "../rpc";
-import type { Selection } from "../view";
+import { newDraft, type Selection } from "../view";
 import { StatusDot } from "./StatusDot";
 
 type Props = {
@@ -115,7 +115,7 @@ function ProjectGroup({ project, bees, open, onToggle, selected, onOpen, onRemov
           {!open && working && <StatusDot bee={working} />}
         </button>
         <span className="hidden items-center gap-0.5 group-hover/row:flex group-focus-within/row:flex has-[[data-state=open]]:flex">
-          <IconButton title="New session" onClick={() => onOpen({ kind: "new", cwd: project.path })}>
+          <IconButton title="New session" onClick={() => onOpen(newDraft(project.path))}>
             <Plus />
           </IconButton>
           <ProjectMenu
@@ -134,7 +134,7 @@ function ProjectGroup({ project, bees, open, onToggle, selected, onOpen, onRemov
           {visible.length === 0 && (
             <button
               className="w-full py-1 pl-5 text-left text-xs text-muted-foreground hover:text-foreground"
-              onClick={() => onOpen({ kind: "new", cwd: project.path })}
+              onClick={() => onOpen(newDraft(project.path))}
             >
               No sessions yet. Start one
             </button>
