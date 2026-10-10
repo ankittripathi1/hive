@@ -1,6 +1,6 @@
 # add the real icons of opencode and the ollama in the model picker 
 
-- STATUS: DONE
+- STATUS: CLOSED
 - PRIORITY: 400
 - TAGS: bug, Ui
 

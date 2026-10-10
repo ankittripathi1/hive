@@ -1,6 +1,6 @@
 #  improve the way we are choosing the varients of the model (low, medium, high, max, etc...)
 
-- STATUS: DONE
+- STATUS: CLOSED
 - PRIORITY: 300
 - TAGS: bug, Ui
 
