@@ -207,7 +207,8 @@ export function ChatPane({
             openRequest={modelRequest}
             provider={currentProvider}
             model={bee?.model ?? model}
-            disabled={bee?.busy || !active}
+            disabled={bee?.compacting || !active}
+            busy={bee?.busy}
             onSelect={selectModel}
             effort={currentEffort ?? currentModel?.defaultEffort}
             efforts={currentModel?.efforts}

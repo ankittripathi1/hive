@@ -256,7 +256,7 @@ export function Composer({
       )}
       <div
         className={cn(
-          "hive-composer rounded-[1.25rem] border border-border bg-card shadow-[var(--composer-shadow)] focus-within:border-foreground/20",
+          "hive-composer rounded-xl border border-border/70 bg-card focus-within:border-foreground/30",
           dragging && "border-primary/60 bg-primary/5",
         )}
         onDragOver={(e) => {
@@ -356,11 +356,11 @@ export function Composer({
           // min-h: a hidden tab measures scrollHeight as 0; never collapse the box.
           className="block min-h-[2.625rem] w-full resize-none bg-transparent px-4 pt-3.5 pb-2 text-sm outline-none placeholder:text-muted-foreground"
         />
-        <div className="flex items-center gap-1 px-2.5 pb-2.5">
+        <div className="flex flex-wrap items-center gap-1 px-2.5 pb-2.5">
           <Button
             size="icon-sm"
             variant="ghost"
-            className="rounded-full"
+            className="rounded-md text-muted-foreground"
             title="Attach images"
             aria-label="Attach images"
             onClick={() => picker.current?.click()}
@@ -379,12 +379,12 @@ export function Composer({
             }}
           />
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">{children}</div>
-          {trailing}
+          <div className="ml-auto flex min-w-0 max-w-full items-center">{trailing}</div>
           {busy && (
             <Button
               size="icon-sm"
               variant="secondary"
-              className="rounded-full"
+              className="rounded-md"
               title="Stop the current turn"
               aria-label="Stop the current turn"
               onClick={onStop}
@@ -394,7 +394,7 @@ export function Composer({
           )}
           <Button
             size="icon-sm"
-            className="rounded-full"
+            className="rounded-md"
             title={busy ? "Send now to steer" : "Send"}
             aria-label={busy ? "Send now to steer" : "Send"}
             disabled={disabled || submitting || (!text.trim() && images.length === 0)}
