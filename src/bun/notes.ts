@@ -1,4 +1,4 @@
-import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import type { NoteEntry } from "../shared/notes";
 
@@ -32,7 +32,8 @@ async function fileExists(path: string): Promise<boolean> {
 }
 
 // Lists the tree of notes in one root folder. Folders come first, then files,
-// both sorted by name. Hidden entries and folders without notes are skipped.
+// both sorted by name. Hidden entries are skipped. Empty folders are kept, so
+// a folder the user just made shows up.
 export async function listNotes(root: string): Promise<NoteEntry[]> {
   try {
     return await listDir(resolve(root), "");
@@ -44,7 +45,7 @@ export async function listNotes(root: string): Promise<NoteEntry[]> {
 }
 
 // Builds the tree for one folder. `prefix` is the folder path relative to the
-// notes root, empty at the top. Returns nothing when the folder holds no notes.
+// notes root, empty at the top.
 async function listDir(dir: string, prefix: string): Promise<NoteEntry[]> {
   const entries = await readdir(dir, { withFileTypes: true });
   const folders: NoteEntry[] = [];
@@ -53,8 +54,7 @@ async function listDir(dir: string, prefix: string): Promise<NoteEntry[]> {
     if (entry.name.startsWith(".")) continue;
     const path = prefix ? `${prefix}/${entry.name}` : entry.name;
     if (entry.isDirectory()) {
-      const children = await listDir(join(dir, entry.name), path);
-      if (children.length > 0) folders.push({ name: entry.name, path, children });
+      folders.push({ name: entry.name, path, children: await listDir(join(dir, entry.name), path) });
     } else if (entry.isFile() && entry.name.endsWith(".md")) {
       files.push({ name: entry.name, path });
     }
@@ -74,6 +74,24 @@ export async function writeNote(root: string, path: string, content: string): Pr
   const file = noteFile(root, path);
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, content, "utf8");
+}
+
+// Deletes one note for good. Its folder stays.
+export async function deleteNote(root: string, path: string): Promise<void> {
+  await rm(noteFile(root, path));
+}
+
+// Creates a folder, and its parents when needed.
+export async function createFolder(root: string, path: string): Promise<void> {
+  await mkdir(insideRoot(root, path), { recursive: true });
+}
+
+// Deletes a folder and every note in it, for good. The notes root itself
+// can't be deleted.
+export async function deleteFolder(root: string, path: string): Promise<void> {
+  const dir = insideRoot(root, path);
+  if (dir === resolve(root)) throw new Error("Can't delete the notes folder itself.");
+  await rm(dir, { recursive: true });
 }
 
 // Creates an empty note and returns its final path, relative to the root.

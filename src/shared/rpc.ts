@@ -94,6 +94,9 @@ export type HiveRPC = {
       readNote: { params: { kind: NotesKind; path: string }; response: string };
       writeNote: { params: { kind: NotesKind; path: string; content: string }; response: void };
       createNote: { params: { kind: NotesKind; path: string }; response: string }; // returns the final path
+      deleteNote: { params: { kind: NotesKind; path: string }; response: void };
+      createFolder: { params: { kind: NotesKind; path: string }; response: void };
+      deleteFolder: { params: { kind: NotesKind; path: string }; response: void }; // and every note in it
       answerPermission: {
         params: { beeId: string; requestId: string; answer: PermissionAnswer };
         response: void;

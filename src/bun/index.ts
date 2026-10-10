@@ -12,7 +12,7 @@ import { exportTranscript } from "./exportTranscript";
 import { setUpMenu } from "./menu";
 import { changeSettings, DB_PATH, HIVE_DIR, loadConfig } from "./home";
 import { getDiff, listFiles, readFile } from "./files";
-import { createNote, listNotes, readNote, writeNote } from "./notes";
+import { createFolder, createNote, deleteFolder, deleteNote, listNotes, readNote, writeNote } from "./notes";
 import { listTerminalSessions, readTerminalSession } from "./terminalSessions";
 import { addProject, projectList, removeProject } from "./projects";
 import { Queen } from "./queen";
@@ -176,6 +176,9 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       readNote: ({ kind, path }) => readNote(notesRoot(kind), path),
       writeNote: ({ kind, path, content }) => writeNote(notesRoot(kind), path, content),
       createNote: ({ kind, path }) => createNote(notesRoot(kind), path),
+      deleteNote: ({ kind, path }) => deleteNote(notesRoot(kind), path),
+      createFolder: ({ kind, path }) => createFolder(notesRoot(kind), path),
+      deleteFolder: ({ kind, path }) => deleteFolder(notesRoot(kind), path),
       answerPermission: ({ beeId, requestId, answer }) =>
         bees.answerPermission(beeId, requestId, answer),
     },
