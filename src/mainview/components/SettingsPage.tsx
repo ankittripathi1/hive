@@ -1,6 +1,5 @@
 import { useId, useState } from "react";
-import { ArrowLeft, FolderOpen, Monitor, Moon, Sun } from "lucide-react";
-import { Tabs } from "radix-ui";
+import { ArrowLeft, Bot, FolderOpen, Monitor, Moon, Palette, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -40,6 +39,7 @@ const themes = [
 // Appearance applies immediately. Session and workspace defaults stay in a draft
 // across tabs until Save, so navigating never silently discards edits.
 export function SettingsPage({ settings, providers, onSave, onBack }: Props) {
+  const [section, setSection] = useState("appearance");
   const [draft, setDraft] = useState<SettingsChange>({});
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -75,8 +75,8 @@ export function SettingsPage({ settings, providers, onSave, onBack }: Props) {
     }
   }
   return (
-    <main className="relative min-w-0 flex-1 overflow-y-auto">
-      <header className="electrobun-webkit-app-region-drag flex h-11 items-center border-b px-6 text-sm font-medium">
+    <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <header className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center border-b px-6 text-sm font-medium">
         <Button
           variant="ghost"
           size="sm"
@@ -87,78 +87,41 @@ export function SettingsPage({ settings, providers, onSave, onBack }: Props) {
         </Button>
         Settings
       </header>
-      <div className="mx-auto max-w-3xl px-6 py-8">
-        <h1 className="font-heading text-3xl font-medium">Make Hive yours</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Your space, your tools, your way of working.
-        </p>
-        <fieldset disabled={busy} className="min-w-0">
-          <Tabs.Root defaultValue="appearance" className="mt-7">
-            <Tabs.List aria-label="Settings sections" className="mb-7 flex gap-1 border-b pb-2">
-              {["appearance", "sessions", "workspace"].map((tab) => (
-                <Tabs.Trigger
-                  key={tab}
-                  value={tab}
-                  className="rounded-md px-4 py-2 text-sm capitalize text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-secondary data-[state=active]:text-foreground"
-                >
-                  {tab}
-                </Tabs.Trigger>
-              ))}
-            </Tabs.List>
-            <Tabs.Content value="appearance" className="outline-none">
+      <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+        <nav aria-label="Settings sections" className="flex shrink-0 gap-1 overflow-x-auto border-b p-3 sm:w-44 sm:flex-col sm:border-r sm:border-b-0 sm:p-4">
+          {[
+            { id: "appearance", label: "Appearance", icon: Palette },
+            { id: "sessions", label: "Sessions", icon: Bot },
+            { id: "workspace", label: "Workspace", icon: FolderOpen },
+          ].map(({ id, label, icon: Icon }) => (
+            <button key={id} aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)}
+              className={cn("flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm whitespace-nowrap outline-none hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring", section === id ? "bg-secondary font-medium text-foreground" : "text-muted-foreground")}>
+              <Icon className="size-4 shrink-0" />{label}
+            </button>
+          ))}
+        </nav>
+        <div className="min-w-0 flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-4xl px-6 py-7">
+            <h1 className="mb-6 font-heading text-2xl font-medium capitalize">{section}</h1>
+            <fieldset disabled={busy} className="min-w-0">
+            <div hidden={section !== "appearance"}>
               <Section title="Theme" hint="Choose a mood for your hive. Changes apply immediately.">
-                <div role="group" aria-label="Theme" className="grid gap-3 sm:grid-cols-3">
-                  {themes.map(({ value, label, description, icon: Icon }) => {
-                    const selected = (settings.theme ?? "light") === value;
-                    return (
-                      <button
-                        key={value}
-                        aria-pressed={selected}
-                        disabled={busy}
-                        onClick={() => save({ theme: value }, true)}
-                        className={cn(
-                          "rounded-xl border bg-card p-4 text-left outline-none hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-                          selected && "border-primary ring-1 ring-primary",
-                        )}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="mb-4 flex h-16 items-center justify-center rounded-lg border border-border bg-secondary text-primary"
-                          style={
-                            value === "system"
-                              ? undefined
-                              : (([bg, , accent]) => ({ background: bg, color: accent }))(
-                                  paletteFor(value, settings[`${value}Theme`]).swatch,
-                                )
-                          }
-                        >
-                          <Icon className="size-6" />
-                        </span>
-                        <span className="block text-sm font-medium">{label}</span>
-                        <span className="mt-1 block text-xs text-muted-foreground">
-                          {description}
-                        </span>
-                      </button>
-                    );
-                  })}
+                <div role="group" aria-label="Theme mode" className="inline-flex max-w-full flex-wrap rounded-lg border bg-secondary/30 p-1">
+                  {themes.map(({ value, label, icon: Icon }) => (
+                    <button key={value} aria-pressed={settings.theme === value} onClick={() => save({ theme: value }, true)}
+                      className={cn("flex items-center gap-2 rounded-md px-4 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring", settings.theme === value ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+                      <Icon className="size-4" />{label}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {(["light", "dark"] as const).map((mode) => (
+                    <Field key={mode} label={mode === "light" ? "Light palette" : "Dark palette"} hint={`Used in ${mode} mode.`}>
+                      {(id, hint) => <PalettePicker mode={mode} selected={paletteFor(mode, settings[`${mode}Theme`]).id} id={id} hint={hint} onSelect={(id) => save({ [`${mode}Theme`]: id }, true)} />}
+                    </Field>
+                  ))}
                 </div>
               </Section>
-              <div className="mt-8 space-y-8">
-                {(["light", "dark"] as const).map((mode) => (
-                  <Section
-                    key={mode}
-                    title={mode === "light" ? "Light palette" : "Dark palette"}
-                    hint={`Colors Hive uses in ${mode} mode.`}
-                  >
-                    <PaletteGrid
-                      mode={mode}
-                      selected={paletteFor(mode, settings[`${mode}Theme`]).id}
-                      disabled={busy}
-                      onSelect={(id) => save({ [`${mode}Theme`]: id }, true)}
-                    />
-                  </Section>
-                ))}
-              </div>
               <div className="mt-8">
                 <Section title="Text" hint="The font and size of all text in Hive. Code keeps its monospace font.">
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -197,8 +160,8 @@ export function SettingsPage({ settings, providers, onSave, onBack }: Props) {
                   </div>
                 </Section>
               </div>
-            </Tabs.Content>
-            <Tabs.Content value="sessions" className="space-y-6 outline-none">
+            </div>
+            <div hidden={section !== "sessions"} className="space-y-6">
               <Section
                 title="Session defaults"
                 hint="A starting point for new sessions and Queen Bee."
@@ -269,8 +232,8 @@ export function SettingsPage({ settings, providers, onSave, onBack }: Props) {
                   )}
                 </Field>
               </Section>
-            </Tabs.Content>
-            <Tabs.Content value="workspace" className="space-y-6 outline-none">
+            </div>
+            <div hidden={section !== "workspace"} className="space-y-6">
               <Section
                 title="Folders & tools"
                 hint="Where Hive keeps your work and how you open it."
@@ -308,13 +271,12 @@ export function SettingsPage({ settings, providers, onSave, onBack }: Props) {
                   )}
                 </Field>
               </Section>
-            </Tabs.Content>
-          </Tabs.Root>
-        </fieldset>
+            </div>
+            </fieldset>
         <div aria-live="polite" className="mt-7 flex items-center gap-3">
           {Object.keys(draft).length > 0 && (
             <Button disabled={busy} onClick={() => save(draft)}>
-              {busy ? "Saving…" : "Save changes"}
+              {busy ? "Saving…" : "Save settings"}
             </Button>
           )}
           <span className="sr-only">{saved ? "Changes saved." : ""}</span>
@@ -325,54 +287,30 @@ export function SettingsPage({ settings, providers, onSave, onBack }: Props) {
             </span>
           )}
         </div>
+          </div>
+        </div>
       </div>
     </main>
   );
 }
-// The palettes for one mode, each drawn in its own colors.
-function PaletteGrid({
-  mode,
-  selected,
-  disabled,
-  onSelect,
-}: {
-  mode: "light" | "dark";
-  selected: string;
-  disabled: boolean;
-  onSelect: (id: string) => void;
+// A compact chooser retains the palette colours without permanent preview cards.
+function PalettePicker({ mode, selected, id, hint, onSelect }: {
+  mode: "light" | "dark"; selected: string; id: string; hint: string; onSelect: (id: string) => void;
 }) {
   return (
-    <div
-      role="group"
-      aria-label={`${mode} palette`}
-      className="grid grid-cols-2 gap-3 sm:grid-cols-4"
-    >
-      {PALETTES.filter((p) => p.mode === mode).map(({ id, name, swatch: [bg, fg, accent] }) => (
-        <button
-          key={id}
-          aria-pressed={selected === id}
-          disabled={disabled}
-          onClick={() => onSelect(id)}
-          className={cn(
-            "rounded-xl border p-1.5 text-left outline-none hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-            selected === id && "border-primary ring-1 ring-primary",
-          )}
-        >
-          <span
-            aria-hidden="true"
-            className="flex h-14 flex-col justify-between rounded-lg p-2.5"
-            style={{ background: bg }}
-          >
-            <span className="h-1.5 w-3/4 rounded-full" style={{ background: fg, opacity: 0.8 }} />
-            <span className="flex items-center gap-1.5">
-              <span className="h-1.5 w-1/2 rounded-full" style={{ background: fg, opacity: 0.35 }} />
-              <span className="ml-auto size-3 rounded-full" style={{ background: accent }} />
+    <Select value={selected} onValueChange={onSelect}>
+      <SelectTrigger id={id} aria-describedby={hint} className="w-full"><SelectValue /></SelectTrigger>
+      <SelectContent>
+        {PALETTES.filter((p) => p.mode === mode).map((palette) => (
+          <SelectItem key={palette.id} value={palette.id}>
+            <span aria-hidden="true" className="inline-flex overflow-hidden rounded border">
+              {palette.swatch.map((color, i) => <span key={i} className="h-4 w-3" style={{ background: color }} />)}
             </span>
-          </span>
-          <span className="block px-1 pt-1.5 pb-0.5 text-xs font-medium">{name}</span>
-        </button>
-      ))}
-    </div>
+            {palette.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 function Section({
