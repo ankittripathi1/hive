@@ -6,7 +6,7 @@ export function sessionCommands(provider: ProviderId): SlashCommand[] {
   const commands: SlashCommand[] = [
     { name: "clear", description: "Start fresh context and hide earlier messages; keep saved history", argumentHint: "[new title]" },
     { name: "new", description: "Start fresh context while keeping earlier messages visible", argumentHint: "[new title]" },
-    { name: "compact", description: "Compact native context; keep the transcript", argumentHint: provider === "claude" ? "[what to preserve]" : undefined },
+    { name: "compact", description: "Compact native context; keep the transcript", argumentHint: provider !== "codex" ? "[what to preserve]" : undefined },
     { name: "model", description: "Choose the session model and reasoning effort", argumentHint: "[model id]" },
     { name: "reasoning", description: "Choose reasoning effort", aliases: ["effort"], argumentHint: "[level]" },
     { name: "permissions", description: "Choose what the agent can do without asking", aliases: ["approvals"], argumentHint: "[ask | edits | auto | all]" },

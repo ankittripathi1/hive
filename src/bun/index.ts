@@ -3,6 +3,7 @@ import { BrowserView, BrowserWindow, Updater, Utils } from "electrobun/main";
 import type { HiveRPC, NotesKind } from "../shared/rpc";
 import { claudeEngine } from "./engines/claude";
 import { codexEngine } from "./engines/codex";
+import { ollamaEngine } from "./engines/ollama";
 import { readImageDataUrl, saveImage } from "./attachments";
 import { BeeManager } from "./beeManager";
 import { BeeStore } from "./beeStore";
@@ -51,7 +52,7 @@ async function pickFolder(startIn: string): Promise<string | null> {
 function notesRoot(kind: NotesKind): string {
   return kind === "notes" ? config.notesDir : config.docsDir;
 }
-const engines = { claude: claudeEngine, codex: codexEngine };
+const engines = { claude: claudeEngine, codex: codexEngine, ollama: ollamaEngine };
 
 // Requests the UI can make. Bee changes go back as "beeUpdated" messages.
 const rpc = BrowserView.defineRPC<HiveRPC>({
@@ -62,11 +63,13 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       // Logs what it found, so an empty model picker is easy to debug.
       listProviders: async () => {
         const providers = await Promise.all(
-          Object.values(engines).map(async (e) => ({
-            id: e.id,
-            name: e.name,
-            models: await e.listModels(),
-          })),
+          Object.values(engines).map(async (e) => {
+            try {
+              return { id: e.id, name: e.name, models: await e.listModels() };
+            } catch (err) {
+              return { id: e.id, name: e.name, models: [], error: err instanceof Error ? err.message : String(err) };
+            }
+          }),
         );
         console.log(
           "listProviders:",
@@ -186,6 +189,12 @@ const queen: Queen = new Queen({
   bees,
   config,
   defaultCodexModel: async () => DEFAULT_MODELS.codex,
+  defaultOllamaModel: async () => {
+    const models = await ollamaEngine.listModels();
+    const model = models.find((m) => m.id === DEFAULT_MODELS.ollama) ?? models[0];
+    if (!model) throw new Error("No local coding models found. Run ollama pull qwen3.5:4b first.");
+    return model.id;
+  },
   onProjects: (projects) => rpc.send.projectsUpdated(projects),
 });
 

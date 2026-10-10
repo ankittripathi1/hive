@@ -232,7 +232,7 @@ export class BeeManager {
     // come back as a terminal session to continue.
     if (oldSession && oldSession !== sessionId) {
       const cwd = current.worktree?.path ?? current.cwd;
-      await this.engines[current.provider].deleteSession?.(oldSession, cwd).catch(() => {});
+      await this.engines[current.provider].deleteSession?.(oldSession, cwd).catch(() => { });
     }
     return { text: target.text, images: target.images ?? [] };
   }
@@ -272,7 +272,8 @@ export class BeeManager {
         if (args.length > 200 || /[\r\n]/.test(args)) throw new Error("Use a single-line title of at most 200 characters.");
         this.closeRuntime(beeId);
         const current = this.get(beeId);
-        this.save({ ...current, providerSessionId: undefined, handoffBrief: undefined,
+        this.save({
+          ...current, providerSessionId: undefined, handoffBrief: undefined,
           context: undefined, compacting: false, permissionRequests: [],
           title: args || current.title,
           contextStart: current.blocks.length,
@@ -365,7 +366,7 @@ export class BeeManager {
         if (!runtime.review) throw new Error("Native review is unavailable in this provider.");
         const target = args.startsWith("--base ") ? { type: "baseBranch" as const, branch: args.slice(7).trim() }
           : args.startsWith("--commit ") ? { type: "commit" as const, sha: args.slice(9).trim(), title: null }
-          : args && args !== "--uncommitted" ? { type: "custom" as const, instructions: args } : { type: "uncommittedChanges" as const };
+            : args && args !== "--uncommitted" ? { type: "custom" as const, instructions: args } : { type: "uncommittedChanges" as const };
         if (args === "--base" || args === "--commit") throw new Error("Supply a branch or commit after the option.");
         this.save({ ...bee, busy: true, blocks: [...bee.blocks, { kind: "note", text: `Native Codex review${args ? `: ${args}` : " of uncommitted changes"}` }] });
         try { await runtime.review(target); }
@@ -400,6 +401,9 @@ export class BeeManager {
   setModel(beeId: string, model: string) {
     const bee = this.get(beeId);
     if (bee.model === model) return;
+    if (bee.provider === "ollama" && bee.busy) throw new Error("Wait for the local model’s turn to finish before switching models.");
+    // Recreate local subprocess settings so helper turns use the chosen model too.
+    if (bee.provider === "ollama") this.closeRuntime(beeId);
     this.save({
       ...bee,
       model,
@@ -552,18 +556,11 @@ export class BeeManager {
     if (bee.handoffBrief)
       throw new Error("Send a message to establish the new provider's context before compacting.");
     if (!bee.providerSessionId) throw new Error("Send a message before compacting this session.");
-    if (bee.provider === "codex" && instructions?.trim())
-      throw new Error(
-        "Codex native compaction does not support custom instructions. Use /compact without arguments.",
-      );
     this.manualCompactions.add(beeId);
     this.save({
       ...bee,
       busy: true,
       compacting: true,
-      blocks: instructions
-        ? [...bee.blocks, { kind: "note", text: `Compaction instructions: ${instructions}` }]
-        : bee.blocks,
     });
     try {
       await this.runtimeFor(beeId).compact(instructions);
@@ -572,6 +569,19 @@ export class BeeManager {
       this.save({ ...this.get(beeId), busy: false, compacting: false });
       this.flushReports(beeId);
       throw error;
+    }
+    if (instructions) {
+      const current = this.get(beeId);
+      this.save({
+        ...current,
+        blocks: [
+          ...current.blocks,
+          {
+            kind: "note",
+            text: `Compaction instructions: ${instructions}`
+          }
+        ]
+      })
     }
   }
 

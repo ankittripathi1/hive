@@ -50,7 +50,7 @@ export const claudeEngine: Engine = {
     });
     return modelsCache;
   },
-  start,
+  start: startClaudeSession,
   async listCommands(cwd) {
     const q = query({
       prompt: new InputQueue(),
@@ -70,7 +70,7 @@ export const claudeEngine: Engine = {
 
 // Starts one Claude Code session. Messages pushed with send() go in as user
 // turns. Everything Claude Code says comes back through opts.onEvent.
-function start(opts: StartOptions): Runtime {
+export function startClaudeSession(opts: StartOptions, sdkOptions: Partial<Options> = {}): Runtime {
   const input = new InputQueue();
   const q = query({
     prompt: input,
@@ -87,6 +87,7 @@ function start(opts: StartOptions): Runtime {
       pathToClaudeCodeExecutable: CLAUDE_PATH,
       ...leanOptions(opts.autoCompactTokens),
       ...extraOptions(opts.extras),
+      ...sdkOptions,
     },
   });
 

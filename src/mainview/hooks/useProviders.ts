@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import type { ProviderInfo } from "../../shared/bee";
-import { rpc } from "../rpc";
+import { onProvidersUpdated, refreshProviders } from "../rpc";
 
-// Providers and their live model lists. Loads once.
+// Keep every picker in sync when installed models are refreshed.
 export function useProviders() {
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
 
   useEffect(() => {
-    rpc.request.listProviders({}).then(setProviders);
+    const unsubscribe = onProvidersUpdated(setProviders);
+    void refreshProviders().catch(console.error);
+    return unsubscribe;
   }, []);
 
   return providers;

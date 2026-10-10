@@ -1,11 +1,12 @@
 import { Electroview } from "electrobun/view";
-import type { Bee, PlanLimits, Project } from "../shared/bee";
+import type { Bee, PlanLimits, Project, ProviderInfo } from "../shared/bee";
 import type { HiveRPC } from "../shared/rpc";
 
 const beeListeners = new Set<(bee: Bee) => void>();
 const deletedListeners = new Set<(beeId: string) => void>();
 const limitsListeners = new Set<(limits: PlanLimits) => void>();
 const projectsListeners = new Set<(projects: Project[]) => void>();
+const providerListeners = new Set<(providers: ProviderInfo[]) => void>();
 
 export const rpc = Electroview.defineRPC<HiveRPC>({
   maxRequestTime: Infinity,
@@ -21,6 +22,17 @@ export const rpc = Electroview.defineRPC<HiveRPC>({
 });
 
 new Electroview({ rpc });
+
+export async function refreshProviders() {
+  const providers = await rpc.request.listProviders({});
+  providerListeners.forEach((listener) => listener(providers));
+  return providers;
+}
+
+export function onProvidersUpdated(listener: (providers: ProviderInfo[]) => void) {
+  providerListeners.add(listener);
+  return () => { providerListeners.delete(listener); };
+}
 
 // Subscribe to bee changes. Returns an unsubscribe function for useEffect.
 export function onBeeUpdated(l: (bee: Bee) => void) {

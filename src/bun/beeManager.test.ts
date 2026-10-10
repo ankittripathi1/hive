@@ -3,7 +3,7 @@ import { BeeManager } from "./beeManager";
 import { BeeStore } from "./beeStore";
 import type { Engine, Runtime, StartOptions } from "./engines/types";
 
-function fixture(provider: "codex" | "claude" = "codex", overrides: Partial<Runtime> = {}) {
+function fixture(provider: "codex" | "claude" | "ollama" = "codex", overrides: Partial<Runtime> = {}) {
   const starts: StartOptions[] = [];
   const sent: string[] = [];
   let closes = 0;
@@ -19,14 +19,14 @@ function fixture(provider: "codex" | "claude" = "codex", overrides: Partial<Runt
     start: (opts) => { starts.push(opts); return { ...runtime }; },
   };
   const store = new BeeStore(":memory:");
-  const manager = new BeeManager({ claude: engine, codex: engine }, store, {
+  const manager = new BeeManager({ claude: engine, codex: engine, ollama: engine }, store, {
     onBee: () => {}, onBeeDeleted: () => {}, onLimits: () => {},
   });
   const bee = manager.create("/private/tmp", provider, "test-model");
   return { manager, engine, bee, store, starts, sent, get closes() { return closes; } };
 }
 
-for (const provider of ["codex", "claude"] as const) {
+for (const provider of ["codex", "claude", "ollama"] as const) {
   test(`${provider} /clear starts fresh context and preserves saved history`, async () => {
     const f = fixture(provider);
     await f.manager.submit(f.bee.id, "remember this");
@@ -44,7 +44,7 @@ for (const provider of ["codex", "claude"] as const) {
     await f.manager.submit(f.bee.id, "fresh task");
     expect(f.starts[1].resumeId).toBeUndefined();
     expect(f.sent).toEqual(["remember this", "fresh task"]);
-    const restarted = new BeeManager({ claude: f.engine, codex: f.engine }, f.store, {
+    const restarted = new BeeManager({ claude: f.engine, codex: f.engine, ollama: f.engine }, f.store, {
       onBee: () => {}, onBeeDeleted: () => {}, onLimits: () => {},
     });
     expect(restarted.find(f.bee.id)!.transcriptStart).toBe(1);
@@ -57,6 +57,19 @@ test("a reset cannot interrupt running work; read-only commands reject arguments
   await f.manager.submit(f.bee.id, "working");
   await expect(f.manager.submit(f.bee.id, "/clear")).rejects.toThrow("Wait");
   expect(f.closes).toBe(0);
+});
+
+test("switching local models resumes history with new subprocess settings and rejects busy switches", async () => {
+  const f = fixture("ollama");
+  await f.manager.submit(f.bee.id, "remember this");
+  f.starts[0].onEvent({ type: "started", sessionId: "local-session", model: "test-model" });
+  expect(() => f.manager.setModel(f.bee.id, "next-model")).toThrow("finish");
+  f.starts[0].onEvent({ type: "turn_done", usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0 });
+  f.manager.setModel(f.bee.id, "next-model");
+  expect(f.closes).toBe(1);
+  await f.manager.submit(f.bee.id, "continue");
+  expect(f.starts[1]).toMatchObject({ model: "next-model", resumeId: "local-session" });
+  expect(f.sent).toEqual(["remember this", "continue"]);
 });
 
 test("model and effort commands validate catalog values without calling the model", async () => {

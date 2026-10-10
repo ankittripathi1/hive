@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Block, ImageRef } from "../../shared/bee";
+import { PROVIDER_NAMES } from "../../shared/bee";
 import { rpc } from "../rpc";
 import { ZoomableImage } from "./ImageLightbox";
 import { Markdown } from "./Markdown";
@@ -38,7 +39,7 @@ export function BlockRow({ block: b }: { block: Block }) {
               <ProviderIcon provider={b.provider} />
               <span className="min-w-0 break-words">
                 Switched to <span className="font-medium text-foreground">{b.model}</span> ·{" "}
-                {b.provider === "claude" ? "Claude Code" : "Codex"}
+                {PROVIDER_NAMES[b.provider]}
               </span>
             </span>
             <span aria-hidden="true" className="h-px min-w-4 flex-1 bg-border" />

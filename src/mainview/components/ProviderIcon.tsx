@@ -2,9 +2,10 @@ import claude from "../assets/providers/claude.svg";
 import codex from "../assets/providers/codex.svg";
 import type { ProviderId } from "../../shared/bee";
 import { cn } from "@/lib/utils";
+import { Laptop } from "lucide-react";
 
 // Provider marks from MonoCode; the asset folder includes its MIT notice.
-const icons: Record<ProviderId, string> = { claude, codex };
+const icons = { claude, codex };
 
 export function ProviderIcon({
   provider,
@@ -13,6 +14,7 @@ export function ProviderIcon({
   provider: ProviderId;
   className?: string;
 }) {
+  if (provider === "ollama") return <Laptop aria-hidden="true" className={cn("size-5 shrink-0", className)} />;
   return (
     <img
       src={icons[provider]}

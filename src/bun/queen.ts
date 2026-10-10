@@ -7,6 +7,7 @@ import type { HiveTool, SessionExtras } from "./engines/types";
 import { canMakeWorktree } from "./git";
 import { HIVE_DIR, type Config } from "./home";
 import { addProject } from "./projects";
+import { DEFAULT_MODELS } from "../shared/config";
 
 // The Queen's own instructions file. Hive creates it once and never changes
 // it again, so the user can add their own rules for the Queen there. Codex
@@ -25,6 +26,7 @@ type QueenOptions = {
   bees: BeeManager;
   config: Config;
   defaultCodexModel: () => Promise<string>; // Codex has no aliases, so this asks its model list
+  defaultOllamaModel: () => Promise<string>;
   onProjects: (projects: Project[]) => void; // the sidebar's project list changed
 };
 
@@ -141,16 +143,16 @@ export class Queen {
             .string()
             .describe("The full task for the bee. It can't see this chat, so include all context."),
           provider: z
-            .enum(["claude", "codex"])
+            .enum(["claude", "codex", "ollama"])
             .optional()
             .describe(
-              "Which agent runs the bee: claude (Claude Code) or codex. Defaults to claude.",
+              "Which provider runs the bee: claude, codex, or ollama (a downloaded local model). Defaults to ollama when the Queen is local, otherwise claude.",
             ),
           model: z
             .string()
             .optional()
             .describe(
-              `Model id. Omit to use the configured default: Claude ${config.defaultModel}, Codex GPT-6.1-Sol.`,
+              `Model id. Omit to use the default: Claude ${config.defaultModel}, Codex GPT-6.1-Sol, Ollama the Queen’s local model or an installed model (preferring ${DEFAULT_MODELS.ollama}).`,
             ),
           worktree: z
             .boolean()
@@ -166,10 +168,13 @@ export class Queen {
           }
           if (!config.projects.includes(project_path))
             this.opts.onProjects(await addProject(config, project_path));
-          const engine = provider ?? "claude";
+          const queen = this.open();
+          const engine = provider ?? (queen.provider === "ollama" ? "ollama" : "claude");
           const chosen =
             model ??
-            (engine === "claude" ? config.defaultModel : await this.opts.defaultCodexModel());
+            (engine === "claude" ? config.defaultModel
+              : engine === "ollama" ? (queen.provider === "ollama" ? queen.model : await this.opts.defaultOllamaModel())
+              : await this.opts.defaultCodexModel());
           const ownBranch = worktree ?? canMakeWorktree(project_path);
           const bee = bees.create(project_path, engine, chosen, {
             startedBy: "queen",

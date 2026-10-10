@@ -3,6 +3,7 @@ import type { Access, ProviderId } from "./bee";
 export const DEFAULT_MODELS: Record<ProviderId, string> = {
   claude: "opus",
   codex: "gpt-6.1-sol",
+  ollama: "qwen3.5:4b",
 };
 export const DEFAULT_EFFORT = "medium";
 

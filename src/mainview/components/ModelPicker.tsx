@@ -1,9 +1,10 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { Popover } from "radix-ui";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown, RefreshCw, Search } from "lucide-react";
 import type { ProviderId, ProviderInfo } from "../../shared/bee";
 import { ProviderIcon } from "./ProviderIcon";
 import { cn } from "@/lib/utils";
+import { refreshProviders } from "../rpc";
 
 type Props = {
   providers: ProviderInfo[];
@@ -29,6 +30,15 @@ export function ModelPicker({ providers, provider, model, disabled, onSelect, ef
   const [open, setOpen] = useState(false);
   const [browse, setBrowse] = useState(provider);
   const [query, setQuery] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState("");
+  async function refresh() {
+    setRefreshing(true);
+    setRefreshError("");
+    try { await refreshProviders(); }
+    catch { setRefreshError("Couldn’t refresh models. Please try again."); }
+    finally { setRefreshing(false); }
+  }
   useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
   useEffect(() => {
     if (!openRequest || disabled) return;
@@ -85,6 +95,10 @@ export function ModelPicker({ providers, provider, model, disabled, onSelect, ef
               onChange={(e) => setQuery(e.target.value)}
               className="min-w-0 flex-1 bg-transparent text-sm outline-none"
             />
+            <button type="button" aria-label="Refresh models" title="Refresh models" disabled={refreshing}
+              onClick={refresh} className="rounded-md p-1.5 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+              <RefreshCw className={cn("size-4", refreshing && "motion-safe:animate-spin")} />
+            </button>
           </div>
           <div className="grid grid-cols-[minmax(7rem,1fr)_minmax(0,2fr)]">
             <div
@@ -113,6 +127,11 @@ export function ModelPicker({ providers, provider, model, disabled, onSelect, ef
               className="max-h-72 overflow-y-auto p-2"
               aria-label={`${selected?.name ?? "Provider"} models`}
             >
+              {browse === "ollama" && (
+                <p role="status" className="px-2 py-1 text-xs text-muted-foreground">
+                  {refreshing ? "Checking Ollama…" : selected?.error ? "Ollama unavailable" : "Connected to local Ollama"}
+                </p>
+              )}
               {models.map((m) => (
                 <button
                   key={m.id}
@@ -138,11 +157,17 @@ export function ModelPicker({ providers, provider, model, disabled, onSelect, ef
               ))}
               {!models.length && (
                 <p className="p-3 text-xs text-muted-foreground">
-                  {query ? "No matching models." : "No models available for this provider yet."}
+                  {query ? "No matching models." : selected?.error ?? (browse === "ollama"
+                    ? "No local coding models found. Download a model with tool support using ollama pull qwen3.5:4b, then refresh."
+                    : "No models available for this provider yet.")}
                 </p>
               )}
             </div>
           </div>
+          {refreshError && <p role="alert" className="border-t px-3 py-2 text-xs text-destructive">{refreshError}</p>}
+          {browse === "ollama" && <p className="border-t px-3 py-2 text-xs text-muted-foreground">
+            Runs on this laptop. Set Ollama’s context length to at least 64k for coding. Local Auto accepts edits and asks before shell commands.
+          </p>}
           {!!efforts?.length && browse === provider && (
             <div className="space-y-2.5 border-t bg-sidebar/30 p-3">
               <div className="flex items-center justify-between gap-2">

@@ -1,5 +1,11 @@
 // The agent CLIs Hive can run. A string union stays readable in JSON and SQLite.
-export type ProviderId = "claude" | "codex";
+export type ProviderId = "claude" | "codex" | "ollama";
+
+export const PROVIDER_NAMES: Record<ProviderId, string> = {
+  claude: "Claude Code",
+  codex: "Codex",
+  ollama: "Ollama",
+};
 
 export type SlashCommand = {
   name: string;
@@ -57,6 +63,7 @@ export type ProviderInfo = {
   id: ProviderId;
   name: string;
   models: ModelInfo[];
+  error?: string;
 };
 
 export type Block =

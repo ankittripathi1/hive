@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Popover } from "radix-ui";
 import { Gauge, LoaderCircle } from "lucide-react";
 import type { Bee } from "../../shared/bee";
+import { PROVIDER_NAMES } from "../../shared/bee";
 import { rpc } from "../rpc";
 import { Button } from "./ui/button";
 
@@ -58,7 +59,7 @@ export function ContextControl({ bee, active = true }: { bee: Bee; active?: bool
           className="hive-popover z-50 w-80 max-w-[calc(100vw-2rem)] rounded-xl border bg-popover p-4 text-sm text-popover-foreground shadow-lg"
         >
           <div className="font-medium">
-            {bee.provider === "claude" ? "Claude Code" : "Codex"} context
+            {PROVIDER_NAMES[bee.provider]} context
           </div>
           {context ? (
             <>
@@ -84,6 +85,7 @@ export function ContextControl({ bee, active = true }: { bee: Bee; active?: bool
             <p className="mt-2 text-xs text-muted-foreground">
               No context reading yet. It appears when this provider reports usage.
               {bee.provider === "claude" && " Some Claude Code versions don’t expose it."}
+              {bee.provider === "ollama" && " Local context usage is not reported yet."}
             </p>
           )}
           <p className="mt-3 text-xs text-muted-foreground">
