@@ -1,6 +1,6 @@
 # add a voice input method
 
-- STATUS: OPEN
+- STATUS: DONE
 - PRIORITY: 300
 - TAGS: feat
 

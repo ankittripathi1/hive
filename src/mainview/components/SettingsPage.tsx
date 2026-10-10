@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ArrowLeft, BookOpen, Bot, FolderOpen, Monitor, Moon, Palette, Sun } from "lucide-react";
+import { ArrowLeft, BookOpen, Bot, FolderOpen, Mic, Monitor, Moon, Palette, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -23,6 +23,7 @@ import {
 import { paletteFor, PALETTES } from "../../shared/themes";
 import { ACCESS_LABELS, type Access, type ProviderInfo } from "../../shared/bee";
 import { rpc } from "../rpc";
+import { DictationSettings } from "./DictationSettings";
 import { SkillsSettings } from "./SkillsSettings";
 
 type Props = {
@@ -30,6 +31,7 @@ type Props = {
   providers: ProviderInfo[];
   onSave: (change: SettingsChange) => Promise<void>;
   onBack: () => void;
+  initialSection?: string; // the section shown first, like "dictation"
 };
 const themes = [
   { value: "light", label: "Light", description: "Cream & beeswax", icon: Sun },
@@ -39,8 +41,8 @@ const themes = [
 
 // Appearance applies immediately. Session and workspace defaults stay in a draft
 // across tabs until Save, so navigating never silently discards edits.
-export function SettingsPage({ settings, providers, onSave, onBack }: Props) {
-  const [section, setSection] = useState("appearance");
+export function SettingsPage({ settings, providers, onSave, onBack, initialSection = "appearance" }: Props) {
+  const [section, setSection] = useState(initialSection);
   const [draft, setDraft] = useState<SettingsChange>({});
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -95,6 +97,7 @@ export function SettingsPage({ settings, providers, onSave, onBack }: Props) {
             { id: "sessions", label: "Sessions", icon: Bot },
             { id: "workspace", label: "Workspace", icon: FolderOpen },
             { id: "skills", label: "Skills", icon: BookOpen },
+            { id: "dictation", label: "Dictation", icon: Mic },
           ].map(({ id, label, icon: Icon }) => (
             <button key={id} aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)}
               className={cn("flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm whitespace-nowrap outline-none hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring", section === id ? "bg-secondary font-medium text-foreground" : "text-muted-foreground")}>
@@ -276,6 +279,9 @@ export function SettingsPage({ settings, providers, onSave, onBack }: Props) {
             </div>
               <div hidden={section !== "skills"}>
                 <SkillsSettings autoLearn={settings.autoLearnSkills ?? true} onAutoLearn={(enabled) => save({ autoLearnSkills: enabled }, true)} />
+              </div>
+              <div hidden={section !== "dictation"}>
+                <DictationSettings settings={settings} onSave={(change) => save(change, true)} />
               </div>
             </fieldset>
         <div aria-live="polite" className="mt-7 flex items-center gap-3">

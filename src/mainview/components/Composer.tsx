@@ -15,6 +15,7 @@ import {
   GitFork,
   History,
   LogOut,
+  Mic,
   Pencil,
   Plug,
   Plus,
@@ -35,9 +36,12 @@ import { cn } from "@/lib/utils";
 import type { ImageUpload, ProviderId, SlashCommand } from "../../shared/bee";
 import { insertSlash, replaceSlashToken, slashTokenAt } from "@/lib/slash";
 import { ZoomableImage } from "./ImageLightbox";
+import { openDictationSettings, useComposerDictation } from "@/hooks/useDictation";
+import { rpc } from "../rpc";
 
 type Props = {
   placeholder: string;
+  active?: boolean; // the composer on screen; dictation goes here
   welcome?: boolean; // the new-session composer sits inside the welcome layout
   disabled?: boolean; // preserve drafts while context is compacting
   busy: boolean; // the bee is working: show Stop, and sending steers it
@@ -63,9 +67,11 @@ type Pending = ImageUpload & { preview: string };
 // on it, or picked with the paperclip; they show as thumbnails until sent.
 // The footer holds attach and pickers on the left, and the trailing picker
 // plus Send (or Stop) on the right. Typing "/" at the start of a word opens
-// the command menu above, for the word under the caret.
+// the command menu above, for the word under the caret. The mic button and
+// the dictation key type speech in at the caret, with unsure words in grey.
 export function Composer({
   placeholder,
+  active = true,
   welcome = false,
   busy,
   disabled,
@@ -95,6 +101,15 @@ export function Composer({
   const [skillsOnly, setSkillsOnly] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const listId = useId();
+  const mirror = useRef<HTMLDivElement>(null);
+  const dictation = useComposerDictation({
+    active,
+    text,
+    setText,
+    box,
+    placeCaret: (at) => (nextCursor.current = at),
+  });
+  const dictating = dictation.phase !== "idle";
   const token = slashTokenAt(text, cursor);
   const query = token?.query;
   const commandOpen = !!token && !dismissed;
@@ -192,15 +207,18 @@ export function Composer({
   }
 
   async function send() {
-    if (disabled || submitting || (!text.trim() && images.length === 0)) return;
+    if (disabled || submitting) return;
+    // A live dictation stops first, so its last words go out with the message.
+    const message = await dictation.finish();
+    if (!message.trim() && images.length === 0) return;
     setSubmitting(true);
     setError("");
     try {
       await onSubmit(
-        text,
+        message,
         images.map(({ preview: _preview, ...upload }) => upload),
       );
-      setText((current) => (current === text ? "" : current));
+      setText((current) => (current === message ? "" : current));
       setImages((current) => current.filter((image) => !images.includes(image)));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -291,6 +309,7 @@ export function Composer({
             ))}
           </div>
         )}
+        <div className="relative">
         <textarea
           aria-label="Message"
           role="combobox"
@@ -306,12 +325,13 @@ export function Composer({
           value={text}
           placeholder={placeholder}
           onChange={(e) => {
-            setText(e.target.value);
+            setText(dictation.userChange(e.target.value, e.target.selectionStart));
             if (!e.target.value) setSkillsOnly(false);
             setDismissed(false);
             setError("");
           }}
           onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
+          onScroll={(e) => mirror.current && (mirror.current.scrollTop = e.currentTarget.scrollTop)}
           onBlur={() => setDismissed(true)}
           onFocus={() => setDismissed(false)}
           onPaste={(e) => {
@@ -354,8 +374,24 @@ export function Composer({
             }
           }}
           // min-h: a hidden tab measures scrollHeight as 0; never collapse the box.
-          className="block min-h-[2.625rem] w-full resize-none bg-transparent px-4 pt-3.5 pb-2 text-sm outline-none placeholder:text-muted-foreground"
+          className={cn(
+            "block min-h-[2.625rem] w-full resize-none bg-transparent px-4 pt-3.5 pb-2 text-sm outline-none placeholder:text-muted-foreground",
+            dictation.volatile && "text-transparent caret-foreground",
+          )}
         />
+        {/* While words may still change, this copy of the text draws them grey over the box. */}
+        {dictation.volatile && (
+          <div
+            ref={mirror}
+            aria-hidden
+            className="pointer-events-none absolute inset-0 overflow-hidden px-4 pt-3.5 pb-2 text-sm break-words whitespace-pre-wrap"
+          >
+            {text.slice(0, dictation.volatile.from)}
+            <span className="text-muted-foreground">{text.slice(dictation.volatile.from, dictation.volatile.to)}</span>
+            {text.slice(dictation.volatile.to)}
+          </div>
+        )}
+        </div>
         <div className="flex flex-wrap items-center gap-1 px-2.5 pb-2.5">
           <Button
             size="icon-sm"
@@ -380,6 +416,27 @@ export function Composer({
           />
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">{children}</div>
           <div className="ml-auto flex min-w-0 max-w-full items-center">{trailing}</div>
+          {dictating && (
+            <span role="status" className="flex items-center gap-1.5 px-1.5 text-xs text-muted-foreground">
+              <span
+                className="size-2 rounded-full bg-red-500 transition-transform"
+                style={{ transform: `scale(${1 + Math.min(dictation.level * 2, 1)})` }}
+              />
+              {dictation.phase === "starting" ? "Starting" : "Listening"}
+            </span>
+          )}
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            className={cn("rounded-md text-muted-foreground", dictating && "text-red-500")}
+            title={dictating ? "Stop dictation" : "Dictate"}
+            aria-label={dictating ? "Stop dictation" : "Dictate"}
+            aria-pressed={dictating}
+            onMouseDown={(e) => e.preventDefault()} // keep the caret where it is
+            onClick={dictation.toggle}
+          >
+            <Mic />
+          </Button>
           {busy && (
             <Button
               size="icon-sm"
@@ -407,6 +464,32 @@ export function Composer({
       {error && (
         <p role="alert" className="mt-2 px-2 text-xs text-destructive">
           {error}
+        </p>
+      )}
+      {dictation.error && (
+        <p role="alert" className="mt-2 flex items-center gap-2 px-2 text-xs text-destructive">
+          {dictation.error === "model-missing"
+            ? "The speech model for your dictation language isn't downloaded."
+            : dictation.error === "mic-denied"
+              ? "Hive may not use the microphone. Allow it in System Settings, then try again."
+              : `Dictation stopped: ${dictation.error}`}
+          {dictation.error === "model-missing" && (
+            <Button size="xs" variant="outline" onClick={() => { dictation.clearError(); openDictationSettings(); }}>
+              Open Settings
+            </Button>
+          )}
+          {dictation.error === "mic-denied" && (
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => rpc.request.openExternal({ url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone" })}
+            >
+              Open Privacy Settings
+            </Button>
+          )}
+          <button className="ml-auto text-muted-foreground hover:text-foreground" aria-label="Dismiss" onClick={dictation.clearError}>
+            <X className="size-3" />
+          </button>
         </p>
       )}
     </div>

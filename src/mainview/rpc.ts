@@ -1,5 +1,6 @@
 import { Electroview } from "electrobun/view";
 import type { Bee, PlanLimits, Project, ProviderInfo } from "../shared/bee";
+import type { DictationEvent, DictationLanguage } from "../shared/config";
 import type { HiveRPC } from "../shared/rpc";
 
 const beeListeners = new Set<(bee: Bee) => void>();
@@ -8,6 +9,8 @@ const limitsListeners = new Set<(limits: PlanLimits) => void>();
 const projectsListeners = new Set<(projects: Project[]) => void>();
 const skillListeners = new Set<() => void>();
 const providerListeners = new Set<(providers: ProviderInfo[]) => void>();
+const speechProgressListeners = new Set<(progress: { language: DictationLanguage; fraction: number }) => void>();
+const dictationListeners = new Set<(id: string, event: DictationEvent) => void>();
 
 export const rpc = Electroview.defineRPC<HiveRPC>({
   maxRequestTime: Infinity,
@@ -19,6 +22,8 @@ export const rpc = Electroview.defineRPC<HiveRPC>({
       limitsUpdated: (limits) => limitsListeners.forEach((l) => l(limits)),
       projectsUpdated: (projects) => projectsListeners.forEach((l) => l(projects)),
       skillsChanged: () => skillListeners.forEach((l) => l()),
+      speechModelProgress: (progress) => speechProgressListeners.forEach((l) => l(progress)),
+      dictationEvent: ({ id, event }) => dictationListeners.forEach((l) => l(id, event)),
     },
   },
 });
@@ -39,6 +44,18 @@ export function onProvidersUpdated(listener: (providers: ProviderInfo[]) => void
 export function onSkillsChanged(listener: () => void) {
   skillListeners.add(listener);
   return () => { skillListeners.delete(listener); };
+}
+
+// Speech model download progress, 0 to 1.
+export function onSpeechModelProgress(listener: (progress: { language: DictationLanguage; fraction: number }) => void) {
+  speechProgressListeners.add(listener);
+  return () => { speechProgressListeners.delete(listener); };
+}
+
+// Events from the speech helper, tagged with the dictation's id.
+export function onDictationEvent(listener: (id: string, event: DictationEvent) => void) {
+  dictationListeners.add(listener);
+  return () => { dictationListeners.delete(listener); };
 }
 
 // Subscribe to bee changes. Returns an unsubscribe function for useEffect.

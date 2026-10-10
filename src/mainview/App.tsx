@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { DEFAULT_MODELS } from "../shared/config";
 import { Tabs } from "radix-ui";
 import { ChatPane } from "@/components/ChatPane";
@@ -13,6 +13,7 @@ import { useProviders } from "@/hooks/useProviders";
 import { useTheme, useTypography } from "@/hooks/useTheme";
 import { SessionTabs, sessionKey } from "@/components/SessionTabs";
 import { useSettings } from "@/hooks/useSettings";
+import { useDictationKey } from "@/hooks/useDictation";
 import type { Access, Bee, ProviderInfo } from "../shared/bee";
 import { onBeeDeleted, rpc } from "./rpc";
 import { newDraft, type Selection, type View } from "./view";
@@ -31,10 +32,23 @@ export default function App() {
 
   const [view, setView] = useState<View>({ kind: "queen" });
   const [returnView, setReturnView] = useState<View>({ kind: "queen" });
+  const [settingsSection, setSettingsSection] = useState<string>();
   function navigate(next: View) {
-    if (next.kind === "settings" && view.kind !== "settings") setReturnView(view);
+    if (next.kind === "settings" && view.kind !== "settings") {
+      setReturnView(view);
+      setSettingsSection(undefined);
+    }
     setView(next);
   }
+  // Dictation asks for its settings when the speech model is missing.
+  const openDictationSettings = useCallback(() => {
+    setView((current) => {
+      if (current.kind !== "settings") setReturnView(current);
+      return { kind: "settings" };
+    });
+    setSettingsSection("dictation");
+  }, []);
+  useDictationKey(settings, openDictationSettings);
   // The open chat per project, so coming back to a project shows the same session.
   const [openChat, setOpenChat] = useState<Record<string, Selection>>({});
   // The code pane stays open or closed across projects, like a window layout.
@@ -138,6 +152,7 @@ export default function App() {
       {view.kind === "settings" && settings && (
         <div className="hive-view flex min-w-0 flex-1">
           <SettingsPage
+            initialSection={settingsSection}
             settings={settings}
             providers={providers}
             onSave={saveSettings}

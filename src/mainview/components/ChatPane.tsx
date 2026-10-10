@@ -188,6 +188,7 @@ export function ChatPane({
 
   const composer = (
       <Composer
+        active={active}
         placeholder={
           isQueen ? "Ask Queen Bee..." : bee?.busy ? "Steer the bee..." : bee ? "Message the bee..." : "What would you like to work on?"
         }
