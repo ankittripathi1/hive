@@ -75,7 +75,7 @@
     --chart-3: #2563a8;
     --chart-4: #8b5a9e;
     --chart-5: #957f63;
-    --radius: 0.75rem;
+    --radius: 0.5rem;
     --sidebar: #f3ead8;
     --sidebar-foreground: #3d3022;
     --sidebar-accent: #fffaf0;
@@ -307,7 +307,7 @@ button:active:not(:disabled) {
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--primary) 15%, transparent);
 }
 .hive-welcome-composer .hive-composer {
-  border-radius: 1rem;
+  border-radius: 0.7rem;
   box-shadow: 0 2px 4px rgb(0 0 0 / 3%), 0 12px 32px -12px rgb(0 0 0 / 12%);
 }
 .hive-welcome-composer textarea { min-height: 6rem; padding: 1.125rem; font-size: 0.9375rem; }
