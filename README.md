@@ -57,6 +57,52 @@ When you run `hutch run dev` (without HMR):
 - **Window settings**: Edit `src/bun/index.ts`
 - **App metadata**: Edit `electrobun.config.ts`
 
+## Shared Hive skills
+
+Hive learns reusable procedures automatically after substantive worker turns. A
+short background reflection uses the same provider and model as the worker. It
+checks the completed task for a useful procedure and cites successful tool output
+that supports verification. Routine replies and interrupted turns are skipped.
+Reflection prompts and generated JSON stay out of the visible conversation.
+
+Skills are saved as Markdown in `~/.hive/skills/<id>/SKILL.md` and enabled for
+future matching requests. They belong to Hive, so Claude Code, Codex, and future
+providers can use the same library. Local models do not need a cloud teacher.
+The model judges whether the evidence supports the procedure; this is not an
+independent benchmark or a guarantee of correctness.
+
+Open **Settings → Skills** to:
+
+- Search all skills or filter by project.
+- Edit names, descriptions, tags and Markdown procedures, then save.
+- Enable or disable skills and inspect their source and verification evidence.
+- Turn automatic learning off. Enabled saved skills remain available.
+
+Background learning uses an extra model turn, included in the source session’s
+usage and cost totals. A worker has at most one reflection running at a time.
+Temporary reflection sessions are closed and removed after completion or failure.
+Switching, resetting or deleting the source session cancels its reflection.
+
+Manual edits take priority: automatic learning never overwrites an edited or
+disabled procedure. Disabling through Settings disables its older revisions too,
+so they do not unexpectedly return. Existing draft skills can be enabled from
+the editor. Edits are preserved when switching Settings sections; save or discard
+before choosing another skill.
+
+Project skills stay scoped to the original project, including worktree sessions.
+General skills are available across projects. Hive matches names, descriptions
+and tags, supplying at most two procedures within a 6,000-character budget.
+Usage counts record how often a skill was supplied, not whether it succeeded.
+
+Skills are supplied on ordinary requests, including resumed sessions and provider
+handoffs. Native provider slash commands remain intact. Disabling stops future
+retrieval; existing conversations may still contain a skill in their history.
+Use `/new` for fresh context.
+
+Skill files contain single-line JSON frontmatter and the Markdown procedure.
+Malformed files are skipped. This version does not train models or automatically
+benchmark skills.
+
 ## Local coding with Ollama
 
 Hive can run downloaded Ollama models for chat and coding through the existing
@@ -86,7 +132,8 @@ cloud models and embeddings are excluded. Hive checks capabilities again before
 starting a session. Sessions can read and edit files, run commands with Hive's
 approval flow, resume conversations, and switch between local and cloud providers.
 Local Auto accepts file edits and asks before shell commands; it does not use
-Claude's cloud approval classifier. Switching the Queen to Ollama also makes her workers use her local
+Claude's cloud approval classifier. Background skill learning uses the same
+local model. Switching the Queen to Ollama also makes her workers use her local
 model by default, unless another provider or model is explicitly requested.
 
 Local inference reports tokens and zero API cost. This does not measure electricity

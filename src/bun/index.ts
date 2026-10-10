@@ -9,13 +9,15 @@ import { BeeManager } from "./beeManager";
 import { BeeStore } from "./beeStore";
 import { exportTranscript } from "./exportTranscript";
 import { setUpMenu } from "./menu";
-import { changeSettings, DB_PATH, loadConfig } from "./home";
+import { changeSettings, DB_PATH, HIVE_DIR, loadConfig } from "./home";
 import { getDiff, listFiles, readFile } from "./files";
 import { createNote, listNotes, readNote, writeNote } from "./notes";
 import { listTerminalSessions, readTerminalSession } from "./terminalSessions";
 import { addProject, projectList, removeProject } from "./projects";
 import { Queen } from "./queen";
 import { DEFAULT_MODELS } from "../shared/config";
+import { join } from "node:path";
+import { SkillStore } from "./skills";
 
 const DEV_SERVER_PORT = 5173;
 const DEV_SERVER_URL = `http://localhost:${DEV_SERVER_PORT}`;
@@ -36,6 +38,7 @@ async function getMainViewUrl(): Promise<string> {
 }
 
 const config = await loadConfig();
+const skills = new SkillStore(join(HIVE_DIR, "skills"));
 
 // Opens the Mac folder picker and returns the chosen folder, or null.
 async function pickFolder(startIn: string): Promise<string | null> {
@@ -79,7 +82,17 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       },
       listProjects: () => projectList(config),
       getSettings: () => config,
-      saveSettings: (change) => changeSettings(config, change),
+      saveSettings: async (change) => {
+        const saved = await changeSettings(config, change);
+        if (!saved.autoLearnSkills) bees.stopSkillLearning();
+        return saved;
+      },
+      listSkills: () => skills.list(),
+      saveSkill: ({ id, edit }) => {
+        const saved = skills.update(id, edit);
+        rpc.send.skillsChanged({});
+        return saved;
+      },
       pickFolder: ({ startIn }) => pickFolder(startIn),
       // Opens the folder picker in the projects folder. Cancelling it leaves
       // the list as it was.
@@ -180,7 +193,9 @@ const bees: BeeManager = new BeeManager(engines, new BeeStore(DB_PATH), {
   extrasFor: (bee) => (bee.role === "queen" ? queen.extras() : undefined),
   autoCompactTokens: () => config.autoCompactTokens,
   autoAnswer: (bee, request) => queen.autoAnswer(bee, request),
-});
+  autoLearnSkills: () => config.autoLearnSkills,
+  onSkillsChanged: () => rpc.send.skillsChanged({}),
+}, skills);
 
 // Plan use from other apps on the account: read it once at start.
 void bees.refreshLimits();

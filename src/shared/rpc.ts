@@ -16,6 +16,7 @@ import type {
 import type { Config, SettingsChange } from "./config";
 import type { FileContent, FileDiff } from "./files";
 import type { NoteEntry } from "./notes";
+import type { HiveSkill, SkillEdit } from "./skills";
 
 // Which folder a notes request is about. Bun maps it to the folder in the settings.
 export type NotesKind = "notes" | "docs";
@@ -29,6 +30,8 @@ export type HiveRPC = {
       listProjects: { params: {}; response: Project[] };
       getSettings: { params: {}; response: Config };
       saveSettings: { params: SettingsChange; response: Config };
+      listSkills: { params: {}; response: HiveSkill[] };
+      saveSkill: { params: { id: string; edit: SkillEdit }; response: HiveSkill };
       pickFolder: { params: { startIn: string }; response: string | null }; // the Mac folder picker; null if cancelled
       addProject: { params: {}; response: Project[] }; // opens the folder picker
       removeProject: { params: { path: string }; response: Project[] };
@@ -105,6 +108,7 @@ export type HiveRPC = {
       beeDeleted: { beeId: string };
       limitsUpdated: PlanLimits;
       projectsUpdated: Project[]; // the Queen added a project
+      skillsChanged: {}; // background learning or a user edit changed the library
     };
   }>;
 };

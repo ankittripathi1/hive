@@ -39,6 +39,7 @@ export type Config = {
   // Sessions compact their context when it reaches this many tokens.
   // Claude accepts 100k to 1M. Applies to sessions started after a change.
   autoCompactTokens: number;
+  autoLearnSkills: boolean; // background reflection after substantive worker turns
 };
 
 export const AUTO_COMPACT_MIN = 100_000;

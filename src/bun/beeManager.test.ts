@@ -1,9 +1,13 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { SkillStore } from "./skills";
 import { BeeManager } from "./beeManager";
 import { BeeStore } from "./beeStore";
 import type { Engine, Runtime, StartOptions } from "./engines/types";
 
-function fixture(provider: "codex" | "claude" | "ollama" = "codex", overrides: Partial<Runtime> = {}) {
+function fixture(provider: "codex" | "claude" | "ollama" = "codex", overrides: Partial<Runtime> = {}, skills?: SkillStore, autoLearn = false) {
   const starts: StartOptions[] = [];
   const sent: string[] = [];
   let closes = 0;
@@ -20,8 +24,8 @@ function fixture(provider: "codex" | "claude" | "ollama" = "codex", overrides: P
   };
   const store = new BeeStore(":memory:");
   const manager = new BeeManager({ claude: engine, codex: engine, ollama: engine }, store, {
-    onBee: () => {}, onBeeDeleted: () => {}, onLimits: () => {},
-  });
+    onBee: () => {}, onBeeDeleted: () => {}, onLimits: () => {}, autoLearnSkills: () => autoLearn,
+  }, skills);
   const bee = manager.create("/private/tmp", provider, "test-model");
   return { manager, engine, bee, store, starts, sent, get closes() { return closes; } };
 }
@@ -225,4 +229,72 @@ test("rewind cuts the chat before a message, including a turn it steered, and ke
   f.manager.send(f.bee.id, "again");
   expect(f.starts).toHaveLength(1);
   expect(f.sent.at(-1)).toBe("again");
+});
+
+const skillDirs: string[] = [];
+afterEach(() => { for (const dir of skillDirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+function skillStore() {
+  const root = mkdtempSync(join(tmpdir(), "hive-manager-skills-"));
+  skillDirs.push(root);
+  return new SkillStore(root);
+}
+const skillAnswer = 'Verified using startup logs.\n```hive-skill\n' + JSON.stringify({
+  name: "startup-check", description: "Diagnose startup errors", tags: ["startup"], scope: "project",
+  content: "## When to use\nStartup errors.\n\n## Procedure\nRead logs before changing configuration.\n\n## Pitfalls\nPreserve the running server.\n\n## Verification\nCheck startup completes.",
+}) + '\n```';
+const skillDone = { type: "turn_done", usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0 } as const;
+
+for (const provider of ["claude", "codex", "ollama"] as const) {
+  test(`${provider} learns automatically without putting extraction prompts in the visible chat`, async () => {
+    const skills = skillStore();
+    const f = fixture(provider, {}, skills, true);
+    await f.manager.submit(f.bee.id, "Fix startup errors");
+    expect(f.sent[0]).not.toContain("short-kebab-name");
+    expect(f.sent[0].endsWith("\n\nFix startup errors")).toBe(true);
+    const live = f.starts[0];
+    live.onEvent({ type: "tool_call", id: "edit", name: "apply_patch", input: {} });
+    live.onEvent({ type: "tool_result", id: "edit", output: "applied", isError: false });
+    live.onEvent({ type: "tool_call", id: "check", name: "shell", input: {} });
+    live.onEvent({ type: "tool_result", id: "check", output: "startup passed", isError: false });
+    live.onEvent({ type: "text", text: "Fixed startup and verified it." });
+    live.onEvent(skillDone);
+    expect(f.starts).toHaveLength(2);
+    expect(f.manager.find(f.bee.id)!.busy).toBe(false);
+    expect(f.manager.find(f.bee.id)!.blocks.at(-1)).toMatchObject({ kind: "text", text: "Fixed startup and verified it." });
+    const learner = f.starts[1];
+    expect(learner.model).toBe("test-model");
+    expect(learner.cwd).not.toBe(f.bee.cwd);
+    expect(await learner.askPermission({} as never, new AbortController().signal)).toBe("deny");
+    const proposal = JSON.parse(skillAnswer.match(/hive-skill\n([\s\S]*?)\n```/)![1]);
+    learner.onEvent({ type: "text", text: JSON.stringify({ skill: proposal, evidenceToolIds: ["check"] }) });
+    learner.onEvent({ ...skillDone, costUsd: 0.25 });
+    await Bun.sleep(0);
+    const saved = skills.list(f.bee.cwd)[0];
+    expect(saved.status).toBe("approved");
+    expect(saved.source.evidence).toEqual([{ name: "shell", output: "startup passed" }]);
+    expect(f.manager.find(f.bee.id)!.costUsd).toBe(0.25);
+    f.manager.switchProvider(f.bee.id, provider === "claude" ? "codex" : "claude", "test-model");
+    await f.manager.submit(f.bee.id, "Another startup error");
+    expect(f.sent.at(-1)).toContain("Read logs before changing configuration");
+    expect(f.sent.at(-1)?.endsWith("\n\nAnother startup error")).toBe(true);
+    f.starts.at(-1)!.onEvent(skillDone);
+    await f.manager.submit(f.bee.id, "/example-skill task");
+    expect(f.sent.at(-1)).toBe("/example-skill task");
+  });
+}
+
+test("disabled learning and interrupted turns do not start background sessions", async () => {
+  for (const enabled of [false, true]) {
+    const f = fixture("codex", {}, skillStore(), enabled);
+    f.manager.send(f.bee.id, "Fix startup");
+    const live = f.starts[0];
+    for (const id of ["edit", "check"]) {
+      live.onEvent({ type: "tool_call", id, name: "shell", input: {} });
+      live.onEvent({ type: "tool_result", id, output: "passed", isError: false });
+    }
+    live.onEvent({ type: "text", text: "Fixed." });
+    if (enabled) f.manager.interrupt(f.bee.id);
+    live.onEvent(skillDone);
+    expect(f.starts).toHaveLength(1);
+  }
 });

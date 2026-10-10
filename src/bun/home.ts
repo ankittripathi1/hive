@@ -25,6 +25,7 @@ const defaults: Config = {
   defaultModel: DEFAULT_MODELS.claude,
   defaultAccess: "edits",
   autoCompactTokens: 200_000,
+  autoLearnSkills: true,
 };
 
 // Reads the settings and makes sure Hive's folders exist. Keys missing from

@@ -18,8 +18,12 @@ import type { BeeStore } from "./beeStore";
 import type { Engine, EngineEvent, Runtime, SessionExtras } from "./engines/types";
 import { createWorktree, mergeWorktree, removeWorktree } from "./git";
 import { handoffBrief } from "./handoff";
+import type { SkillStore } from "./skills";
+import { learnSkill, learningTurn } from "./skillLearning";
 
 type Hooks = {
+  autoLearnSkills?: () => boolean;
+  onSkillsChanged?: () => void;
   onBee: (bee: Bee) => void; // a bee changed
   onBeeDeleted: (beeId: string) => void; // a bee was deleted
   onLimits: (limits: PlanLimits) => void; // a provider reported new plan use
@@ -47,6 +51,8 @@ type CreateOptions = {
 // A runtime can end or crash. The bee and its transcript stay, saved in the store.
 export class BeeManager {
   private bees = new Map<string, Bee>();
+  private learning = new Map<string, AbortController>();
+  private interrupted = new Set<string>();
   private runtimes = new Map<string, Runtime>();
   private runtimeGeneration = new Map<string, number>();
   private manualCompactions = new Set<string>();
@@ -63,6 +69,7 @@ export class BeeManager {
     private engines: Record<ProviderId, Engine>,
     private store: BeeStore,
     private hooks: Hooks,
+    private skills?: SkillStore,
   ) {
     for (const saved of store.loadAll()) {
       // Bees saved before roles existed are workers started by the user.
@@ -99,6 +106,11 @@ export class BeeManager {
 
   list(): Bee[] {
     return [...this.bees.values()];
+  }
+
+  stopSkillLearning() {
+    for (const controller of this.learning.values()) controller.abort();
+    this.learning.clear();
   }
 
   find(beeId: string): Bee | undefined {
@@ -179,6 +191,11 @@ export class BeeManager {
     // After a provider switch, the first message also carries the handoff brief.
     const message = kind === "report" ? `[Hive] ${text}` : text;
     const withBrief = bee.handoffBrief ? `${bee.handoffBrief}\n\n---\n\n${message}` : message;
+    // Put portable procedures in the message itself: resumed threads and
+    // providers without custom-tool support receive the same skill context.
+    // Native slash commands must stay at the start for provider dispatch.
+    const skillContext = kind === "user" && !text.trimStart().startsWith("/") ? this.skills?.context(bee.cwd, text) : undefined;
+    const outgoing = skillContext?.text ? `${skillContext.text}\n\n[Current request]\n\n${withBrief}` : withBrief;
     // A message to an archived bee brings it back to the list.
     const id = crypto.randomUUID();
     const block: Block =
@@ -189,9 +206,9 @@ export class BeeManager {
       busy: true,
       archived: false,
       handoffBrief: undefined,
-      blocks: [...bee.blocks, block],
+      blocks: [...bee.blocks, ...(skillContext?.names.length ? [{ kind: "note" as const, text: `Hive skills supplied: ${skillContext.names.join(", ")}` }] : []), block],
     });
-    this.runtimeFor(beeId).send(withBrief, images, kind === "user" ? id : undefined);
+    this.runtimeFor(beeId).send(outgoing, images, kind === "user" ? id : undefined);
   }
 
   // Cuts the chat back to just before one of the user's messages, in Hive and
@@ -592,6 +609,7 @@ export class BeeManager {
 
   // Stops the current turn. The session stays, so you can keep talking.
   interrupt(beeId: string) {
+    this.interrupted.add(beeId);
     this.runtimes.get(beeId)?.interrupt();
   }
 
@@ -642,6 +660,9 @@ export class BeeManager {
 
   // Ends the bee's live session, if it has one.
   private closeRuntime(beeId: string) {
+    this.learning.get(beeId)?.abort();
+    this.learning.delete(beeId);
+    this.interrupted.delete(beeId);
     this.runtimeGeneration.set(beeId, (this.runtimeGeneration.get(beeId) ?? 0) + 1);
     this.manualCompactions.delete(beeId);
     this.deferredReports.delete(beeId);
@@ -677,11 +698,33 @@ export class BeeManager {
       return;
     }
     const bee = applyEvent(this.get(beeId), e);
+    if (e.type === "turn_done") {
+      const stopped = this.interrupted.delete(beeId);
+      if (!stopped && !this.manualCompactions.has(beeId)) this.learnInBackground(bee);
+    }
     this.save(bee);
     // Manual compaction is maintenance, not completed worker work to report.
     if (e.type === "turn_done" && !this.manualCompactions.delete(beeId))
       this.hooks.onAttention?.(bee, "turn_done");
     if (e.type === "turn_done" || e.type === "exited") this.flushReports(beeId);
+  }
+
+  private learnInBackground(bee: Bee) {
+    if (!this.skills || !this.hooks.autoLearnSkills?.() || this.learning.has(bee.id) || !learningTurn(bee).length) return;
+    const controller = new AbortController();
+    this.learning.set(bee.id, controller);
+    void learnSkill(this.engines[bee.provider], bee, this.skills, controller.signal).then((result) => {
+      const current = this.bees.get(bee.id);
+      if (!current || controller.signal.aborted) return;
+      const usage = { ...current.usage };
+      for (const key of ["input", "output", "cacheRead", "cacheWrite"] as const) usage[key] += result.usage[key];
+      this.save({ ...current, usage, costUsd: current.costUsd + result.costUsd });
+      if (result.skill) this.hooks.onSkillsChanged?.();
+    }).catch((err) => {
+      if (!controller.signal.aborted) console.error("Background skill learning:", err);
+    }).finally(() => {
+      if (this.learning.get(bee.id) === controller) this.learning.delete(bee.id);
+    });
   }
 
   private flushReports(beeId: string) {

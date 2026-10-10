@@ -87,6 +87,7 @@ export function startClaudeSession(opts: StartOptions, sdkOptions: Partial<Optio
       pathToClaudeCodeExecutable: CLAUDE_PATH,
       ...leanOptions(opts.autoCompactTokens),
       ...extraOptions(opts.extras),
+      ...(opts.ephemeral ? { persistSession: false, tools: [] } : {}),
       ...sdkOptions,
     },
   });

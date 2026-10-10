@@ -26,6 +26,7 @@ export type EngineEvent =
   | { type: "exited"; code: number };
 
 export type StartOptions = {
+  ephemeral?: boolean; // background reflection: do not retain a native conversation
   cwd: string;
   model: string;
   effort?: string; // unset: the model's default

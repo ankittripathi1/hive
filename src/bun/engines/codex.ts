@@ -461,6 +461,7 @@ function start(opts: StartOptions): Runtime {
         ...(opts.resumeId ? { threadId: opts.resumeId } : {}),
         cwd: opts.cwd,
         model,
+        ...(!opts.resumeId && opts.ephemeral ? { ephemeral: true } : {}),
         approvalPolicy: accessPolicy(access).approvalPolicy,
         sandbox: access === "all" ? "danger-full-access" : "workspace-write",
         approvalsReviewer: accessPolicy(access).approvalsReviewer,

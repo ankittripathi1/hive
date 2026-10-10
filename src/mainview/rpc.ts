@@ -6,6 +6,7 @@ const beeListeners = new Set<(bee: Bee) => void>();
 const deletedListeners = new Set<(beeId: string) => void>();
 const limitsListeners = new Set<(limits: PlanLimits) => void>();
 const projectsListeners = new Set<(projects: Project[]) => void>();
+const skillListeners = new Set<() => void>();
 const providerListeners = new Set<(providers: ProviderInfo[]) => void>();
 
 export const rpc = Electroview.defineRPC<HiveRPC>({
@@ -17,6 +18,7 @@ export const rpc = Electroview.defineRPC<HiveRPC>({
       beeDeleted: ({ beeId }) => deletedListeners.forEach((l) => l(beeId)),
       limitsUpdated: (limits) => limitsListeners.forEach((l) => l(limits)),
       projectsUpdated: (projects) => projectsListeners.forEach((l) => l(projects)),
+      skillsChanged: () => skillListeners.forEach((l) => l()),
     },
   },
 });
@@ -32,6 +34,11 @@ export async function refreshProviders() {
 export function onProvidersUpdated(listener: (providers: ProviderInfo[]) => void) {
   providerListeners.add(listener);
   return () => { providerListeners.delete(listener); };
+}
+
+export function onSkillsChanged(listener: () => void) {
+  skillListeners.add(listener);
+  return () => { skillListeners.delete(listener); };
 }
 
 // Subscribe to bee changes. Returns an unsubscribe function for useEffect.

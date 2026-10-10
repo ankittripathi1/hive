@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ArrowLeft, Bot, FolderOpen, Monitor, Moon, Palette, Sun } from "lucide-react";
+import { ArrowLeft, BookOpen, Bot, FolderOpen, Monitor, Moon, Palette, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -23,6 +23,7 @@ import {
 import { paletteFor, PALETTES } from "../../shared/themes";
 import { ACCESS_LABELS, type Access, type ProviderInfo } from "../../shared/bee";
 import { rpc } from "../rpc";
+import { SkillsSettings } from "./SkillsSettings";
 
 type Props = {
   settings: Config;
@@ -93,6 +94,7 @@ export function SettingsPage({ settings, providers, onSave, onBack }: Props) {
             { id: "appearance", label: "Appearance", icon: Palette },
             { id: "sessions", label: "Sessions", icon: Bot },
             { id: "workspace", label: "Workspace", icon: FolderOpen },
+            { id: "skills", label: "Skills", icon: BookOpen },
           ].map(({ id, label, icon: Icon }) => (
             <button key={id} aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)}
               className={cn("flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm whitespace-nowrap outline-none hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring", section === id ? "bg-secondary font-medium text-foreground" : "text-muted-foreground")}>
@@ -272,6 +274,9 @@ export function SettingsPage({ settings, providers, onSave, onBack }: Props) {
                 </Field>
               </Section>
             </div>
+              <div hidden={section !== "skills"}>
+                <SkillsSettings autoLearn={settings.autoLearnSkills ?? true} onAutoLearn={(enabled) => save({ autoLearnSkills: enabled }, true)} />
+              </div>
             </fieldset>
         <div aria-live="polite" className="mt-7 flex items-center gap-3">
           {Object.keys(draft).length > 0 && (
