@@ -37,10 +37,12 @@ import { ZoomableImage } from "./ImageLightbox";
 
 type Props = {
   placeholder: string;
+  welcome?: boolean; // the new-session composer sits inside the welcome layout
   disabled?: boolean; // preserve drafts while context is compacting
   busy: boolean; // the bee is working: show Stop, and sending steers it
   onSubmit: (text: string, images: ImageUpload[]) => void | Promise<void>;
   draft?: { text: string; images: ImageUpload[] }; // replaces the box's content when it changes, like after a rewind
+  suggestion?: { text: string }; // adds a starting prompt without discarding a draft or attachments
   onStop: () => void;
   children?: React.ReactNode; // pickers shown on the left of the footer
   trailing?: React.ReactNode; // shown on the right, just before Send (the model picker)
@@ -62,10 +64,12 @@ type Pending = ImageUpload & { preview: string };
 // plus Send (or Stop) on the right. Typing "/" opens the command menu above.
 export function Composer({
   placeholder,
+  welcome = false,
   busy,
   disabled,
   onSubmit,
   draft,
+  suggestion,
   onStop,
   children,
   trailing,
@@ -98,6 +102,11 @@ export function Composer({
     setImages(draft.images.map((img) => ({ ...img, preview: `data:${img.mediaType};base64,${img.data}` })));
     box.current?.focus();
   }, [draft]);
+  useEffect(() => {
+    if (!suggestion) return;
+    setText((current) => current ? `${current}\n\n${suggestion.text}` : suggestion.text);
+    box.current?.focus();
+  }, [suggestion]);
   useEffect(() => {
     if (!commandMenuRequest) return;
     setText("/");
@@ -180,9 +189,9 @@ export function Composer({
   }
 
   return (
-    <div className="relative mx-auto w-full max-w-4xl px-6 pb-4">
+    <div className={cn("relative mx-auto w-full max-w-4xl", welcome ? "hive-welcome-composer" : "px-6 pb-4")}>
       {commandOpen && (
-        <div className="absolute right-6 bottom-full left-6 z-30 mb-2 overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-lg">
+        <div className={cn("absolute bottom-full z-30 mb-2 overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-lg", welcome ? "inset-x-0" : "right-6 left-6")}>
           <div
             id={listId}
             role="listbox"

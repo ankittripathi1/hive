@@ -293,16 +293,32 @@ button:active:not(:disabled) {
 /* The sidebar grows and shrinks; its content keeps a fixed width inside, so
    it's revealed or covered instead of squeezed, and fades in after a swap. */
 .hive-rail { overflow: hidden; transition: width 220ms var(--ease-out); }
-.hive-rail-content { transition: opacity 180ms var(--ease-out); }
-/* A view, tab or new session settles in when it shows. Applies on mount and
-   when an element goes from display: none to shown. */
-.hive-view, .hive-rise {
-  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
-}
+.hive-rail-content { transition: opacity 120ms var(--ease-out); }
+/* Navigation fades as one surface; readable content never slides on tab changes. */
+.hive-view { transition: opacity 140ms var(--ease-out); }
+.hive-session-start { transition: opacity 180ms var(--ease-out); }
 @starting-style {
   .hive-rail-content { opacity: 0; }
-  .hive-view { opacity: 0; transform: translateY(4px); }
-  .hive-rise { opacity: 0; transform: translateY(8px); }
+  .hive-view { opacity: 0; }
+  .hive-session-start { opacity: 0; }
+}
+.hive-session-mark {
+  background: color-mix(in oklch, var(--primary) 8%, var(--background));
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--primary) 15%, transparent);
+}
+.hive-welcome-composer .hive-composer {
+  border-radius: 1rem;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 3%), 0 12px 32px -12px rgb(0 0 0 / 12%);
+}
+.hive-welcome-composer textarea { min-height: 6rem; padding: 1.125rem; font-size: 0.9375rem; }
+.hive-welcome-composer .hive-composer:focus-within { border-color: var(--ring); }
+.hive-session-starter {
+  background: transparent;
+  transition: transform 160ms var(--ease-out), background-color 120ms ease, color 120ms ease;
+}
+.hive-session-starter:active:not(:disabled) { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) {
+  .hive-session-starter:hover { background: var(--muted); color: var(--foreground); }
 }
 /* Honeycomb's live cells: a soft glow under the pointer. */
 .hive-comb-live path { transition: fill-opacity 200ms ease, opacity 200ms ease; }
@@ -320,6 +336,14 @@ button:active:not(:disabled) {
   to { opacity: 1; transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
+  .hive-rail, .hive-rail-content, .hive-view, .hive-session-start {
+    transition: none;
+    transform: none;
+  }
+  .hive-session-starter:active:not(:disabled) { transform: none; }
+  @starting-style {
+    .hive-rail-content, .hive-view, .hive-session-start { opacity: 1; transform: none; }
+  }
   .hive-image-backdrop, .hive-image-preview, .hive-approval-arrive {
     animation-duration: 80ms !important;
   }

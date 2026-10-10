@@ -74,7 +74,7 @@ export function Transcript({ blocks, busy, empty, onRewind, onEdit }: Props) {
   }, [blocks.length === 0]);
 
   if (blocks.length === 0) {
-    return <div className="flex min-h-0 flex-1 items-center justify-center p-8">{empty}</div>;
+    return <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-8"><div className="mx-auto my-auto flex w-full shrink-0 justify-center">{empty}</div></div>;
   }
 
   return (

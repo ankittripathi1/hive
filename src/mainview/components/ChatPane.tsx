@@ -2,7 +2,7 @@ import { Dialog } from "radix-ui";
 import type { CommandResult } from "../../shared/commands";
 import { useCallback, useEffect, useState } from "react";
 import { DEFAULT_EFFORT, DEFAULT_MODELS } from "../../shared/config";
-import { ArrowRight, Crown, Folder, GitBranch, GitMerge, PanelRight, Terminal } from "lucide-react";
+import { Crown, Folder, GitBranch, GitMerge, PanelRight, Compass, ListTodo, Bug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -21,7 +21,6 @@ import {
   type ProviderId,
   type ProviderInfo,
 } from "../../shared/bee";
-import { useTerminalSessions } from "@/hooks/useTerminalSessions";
 import { beeStatus, timeAgo } from "../lib/format";
 import { rpc } from "../rpc";
 import { ModelPicker } from "./ModelPicker";
@@ -80,6 +79,7 @@ export function ChatPane({
   const [resumeError, setResumeError] = useState("");
   const [showHistory, setShowHistory] = useState(false);
   const [draft, setDraft] = useState<{ text: string; images: ImageUpload[] }>();
+  const [suggestion, setSuggestion] = useState<{ text: string }>();
   useEffect(() => setShowHistory(false), [bee?.id, bee?.transcriptStart]);
   const isQueen = bee?.role === "queen";
   const loadCommands = useCallback(
@@ -186,49 +186,17 @@ export function ChatPane({
     else setEffort(next);
   }
 
-  return (
-    <main className="flex min-w-0 flex-1 flex-col">
-      <ChatHeader bee={bee} cwd={cwd} codeOpen={codeOpen} onToggleCode={onToggleCode} />
-
-      {!!bee?.transcriptStart && (
-        <button type="button" onClick={() => setShowHistory((v) => !v)} className="mx-auto mt-2 rounded-md px-3 py-1 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
-          {showHistory ? "Hide earlier messages" : "Show saved messages from before /clear"}
-        </button>
-      )}
-      <Transcript
-        key={`${bee?.id}:${bee?.transcriptStart}:${showHistory}`}
-        blocks={showHistory ? bee?.blocks ?? [] : bee?.blocks.slice(bee.transcriptStart ?? 0) ?? []}
-        busy={!!bee?.busy && !bee?.compacting}
-        empty={<EmptyChat isQueen={isQueen} cwd={cwd} onOpened={onCreated} />}
-        onRewind={async (block) => setDraft(await rewindTo(block))}
-        onEdit={async (block, text) => submit(text, (await rewindTo(block)).images)}
-      />
-
-      {/* Oldest request first. The next one shows after this one is answered. */}
-      {bee?.permissionRequests[0] && (
-        <div className="mx-auto w-full max-w-4xl px-6">
-          <PermissionPrompt
-            key={bee.permissionRequests[0].id}
-            request={bee.permissionRequests[0]}
-            onAnswer={(answer) =>
-              rpc.request.answerPermission({
-                beeId: bee.id,
-                requestId: bee.permissionRequests[0].id,
-                answer,
-              })
-            }
-          />
-        </div>
-      )}
-
+  const composer = (
       <Composer
         placeholder={
-          isQueen ? "Ask Queen Bee..." : bee?.busy ? "Steer the bee..." : "Message the bee..."
+          isQueen ? "Ask Queen Bee..." : bee?.busy ? "Steer the bee..." : bee ? "Message the bee..." : "What would you like to work on?"
         }
+        welcome={!bee}
         busy={!!bee?.busy}
         disabled={bee?.compacting}
         onSubmit={submit}
         draft={draft}
+        suggestion={suggestion}
         onStop={() => bee && rpc.request.interrupt({ beeId: bee.id })}
         commandProvider={currentProvider}
         commandMenuRequest={commandMenuRequest}
@@ -260,7 +228,7 @@ export function ChatPane({
           )}
           options={(Object.keys(ACCESS_LABELS) as Access[]).map((a) => ({
             value: a,
-            label: ACCESS_LABELS[a],
+            label: (currentProvider === "ollama" || currentProvider === "opencode") && a === "auto" ? "Auto (edits only)" : ACCESS_LABELS[a],
           }))}
         />
         {!bee && canWorktree && (
@@ -277,6 +245,44 @@ export function ChatPane({
         )}
         {bee && <ContextControl key={`${bee.id}:${bee.provider}`} bee={bee} active={active} />}
       </Composer>
+  );
+
+  return (
+    <main className="flex min-w-0 flex-1 flex-col">
+      <ChatHeader bee={bee} cwd={cwd} codeOpen={codeOpen} onToggleCode={onToggleCode} />
+
+      {!!bee?.transcriptStart && (
+        <button type="button" onClick={() => setShowHistory((v) => !v)} className="mx-auto mt-2 rounded-md px-3 py-1 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+          {showHistory ? "Hide earlier messages" : "Show saved messages from before /clear"}
+        </button>
+      )}
+      <Transcript
+        key={`${bee?.id}:${bee?.transcriptStart}:${showHistory}`}
+        blocks={showHistory ? bee?.blocks ?? [] : bee?.blocks.slice(bee.transcriptStart ?? 0) ?? []}
+        busy={!!bee?.busy && !bee?.compacting}
+        empty={<EmptyChat isQueen={isQueen} cwd={cwd} onPrompt={(text) => setSuggestion({ text })}>{!bee && composer}</EmptyChat>}
+        onRewind={async (block) => setDraft(await rewindTo(block))}
+        onEdit={async (block, text) => submit(text, (await rewindTo(block)).images)}
+      />
+
+      {/* Oldest request first. The next one shows after this one is answered. */}
+      {bee?.permissionRequests[0] && (
+        <div className="mx-auto w-full max-w-4xl px-6">
+          <PermissionPrompt
+            key={bee.permissionRequests[0].id}
+            request={bee.permissionRequests[0]}
+            onAnswer={(answer) =>
+              rpc.request.answerPermission({
+                beeId: bee.id,
+                requestId: bee.permissionRequests[0].id,
+                answer,
+              })
+            }
+          />
+        </div>
+      )}
+
+      {bee && composer}
       <Dialog.Root open={savedSessions !== null} onOpenChange={(open) => { if (!open) setSavedSessions(null); }}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
@@ -394,15 +400,16 @@ function StatusPill({ bee }: { bee: Bee }) {
   );
 }
 
-type EmptyProps = { isQueen: boolean; cwd: string; onOpened: (bee: Bee) => void };
+type EmptyProps = { isQueen: boolean; cwd: string; onPrompt: (text: string) => void; children?: React.ReactNode };
 
-// What an empty chat shows before the first message. A new session in a
-// project also lists the newest Claude sessions run in a terminal there,
-// so you can pick one up instead.
-function EmptyChat({ isQueen, cwd, onOpened }: EmptyProps) {
-  const terminal = useTerminalSessions(isQueen ? null : cwd);
-  const [opening, setOpening] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+const SESSION_STARTERS = [
+  { icon: Compass, title: "Explore the project", prompt: "Help me understand this project. Explain its structure, main entry points, and how to run it." },
+  { icon: ListTodo, title: "Plan a change", prompt: "Help me plan a change to this project. Ask me what I want to build, then suggest a simple approach before making changes." },
+  { icon: Bug, title: "Find a bug", prompt: "Help me debug a problem in this project. Ask me about the symptoms and expected behavior, then investigate the cause." },
+];
+
+// The welcome layout and starting prompts shown before the first message.
+function EmptyChat({ isQueen, cwd, onPrompt, children }: EmptyProps) {
   if (isQueen) {
     return (
       <div className="space-y-2 text-center">
@@ -415,74 +422,29 @@ function EmptyChat({ isQueen, cwd, onOpened }: EmptyProps) {
       </div>
     );
   }
-  // Parts rise in one after another, 60ms apart.
-  const rise = (step: number) => ({ transitionDelay: `${step * 60}ms` });
   return (
-    <div className="w-full max-w-md space-y-8">
-      <div className="flex flex-col items-center gap-3 text-center">
-        <div className="hive-rise" style={rise(0)}>
-          <Honeycomb live className="h-20 w-32" />
+    <section aria-label="Start a session" className="hive-session-start w-full max-w-[46rem]">
+      <div className="mb-7 flex flex-col items-center text-center">
+        <div aria-hidden="true" className="hive-session-mark mb-5 flex size-11 items-center justify-center rounded-[14px]">
+          <span className="hex flex size-6 items-center justify-center bg-primary"><span className="hex size-2.5 bg-background" /></span>
         </div>
-        <div className="hive-rise" style={rise(1)}>
-          <div className="font-heading text-3xl font-semibold tracking-tight">New session</div>
-          <span title={cwd} className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">
-            <Folder aria-hidden className="size-3.5 shrink-0" />
-            <span className="truncate">{cwd.replace(/^\/Users\/[^/]+/, "~")}</span>
-          </span>
-        </div>
-        <p style={rise(2)} className="hive-rise text-sm text-muted-foreground">
-          Type below to start. <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">/</kbd> shows commands and skills.
-        </p>
+        <h1 className="text-[clamp(1.75rem,3vw,2.125rem)] leading-tight font-semibold tracking-[-0.035em]">Start something new</h1>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">A question, an idea, a fix. Start here.</p>
+        <span title={cwd} className="mt-4 inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground">
+          <Folder aria-hidden className="size-3.5 shrink-0" />
+          <span className="truncate">{cwd.replace(/^\/Users\/[^/]+/, "~")}</span>
+        </span>
       </div>
-      {terminal.length > 0 && (
-        <div style={rise(3)} className="hive-rise space-y-1.5">
-          <div className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
-            <Terminal className="size-3.5" />
-            Or continue one from the terminal
-          </div>
-          <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-            {terminal.slice(0, 5).map((s) => (
-              <button
-                key={s.sessionId}
-                className="group flex w-full items-center gap-3 border-b px-3 py-2.5 text-left text-sm transition-colors duration-150 last:border-b-0 hover:bg-muted/70 focus-visible:bg-muted/70 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
-                title="Your next message continues this session."
-                disabled={opening !== null}
-                onClick={async () => {
-                  setOpening(s.sessionId);
-                  setError(null);
-                  try {
-                    onOpened(await rpc.request.openTerminalSession({ cwd, ...s }));
-                  } catch {
-                    setError("Couldn't open this session. Try again.");
-                  } finally {
-                    setOpening(null);
-                  }
-                }}
-              >
-                <Terminal aria-hidden className="size-3.5 shrink-0 text-muted-foreground transition-colors duration-150 group-hover:text-primary group-focus-visible:text-primary" />
-                <span className="min-w-0 flex-1 truncate">
-                  {opening === s.sessionId ? "Opening…" : s.title}
-                </span>
-                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                  {timeAgo(s.updatedAt)}
-                </span>
-                <ArrowRight aria-hidden className="size-3.5 shrink-0 -translate-x-1 text-muted-foreground opacity-0 transition-[opacity,transform] duration-150 ease-(--ease-out) group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100" />
-              </button>
-            ))}
-          </div>
-          {error && (
-            <p role="alert" className="px-1 text-xs text-destructive">
-              {error}
-            </p>
-          )}
-          {terminal.length > 5 && (
-            <p className="px-1 text-xs text-muted-foreground">
-              More in the project's ... menu in the sidebar.
-            </p>
-          )}
-        </div>
-      )}
-    </div>
+      {children}
+      <div className="hive-session-starters mt-4 flex flex-wrap items-center justify-center gap-2">
+        {SESSION_STARTERS.map(({ icon: Icon, title, prompt }) => (
+          <button key={title} type="button" onClick={() => onPrompt(prompt)} className="hive-session-starter inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <Icon aria-hidden className="size-3.5" />
+            {title}
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 
