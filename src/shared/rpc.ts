@@ -13,7 +13,7 @@ import type {
   TerminalSession,
   SlashCommand,
 } from "./bee";
-import type { Config, SettingsChange } from "./config";
+import type { Config, DictationEvent, DictationLanguage, SettingsChange, SpeechModelStatus } from "./config";
 import type { FileContent, FileDiff } from "./files";
 import type { NoteEntry } from "./notes";
 import type { HiveSkill, SkillEdit } from "./skills";
@@ -101,6 +101,13 @@ export type HiveRPC = {
         params: { beeId: string; requestId: string; answer: PermissionAnswer };
         response: void;
       };
+      speechModelStatus: { params: {}; response: Record<DictationLanguage, SpeechModelStatus> };
+      // Progress arrives as "speechModelProgress" messages.
+      downloadSpeechModel: { params: { language: DictationLanguage }; response: SpeechModelStatus };
+      // Starts listening with the language and dictionary from the settings.
+      // Events arrive as "dictationEvent" messages with the same id.
+      startDictation: { params: { id: string }; response: void };
+      stopDictation: { params: {}; response: void };
     };
     messages: {};
   }>;
@@ -112,6 +119,8 @@ export type HiveRPC = {
       limitsUpdated: PlanLimits;
       projectsUpdated: Project[]; // the Queen added a project
       skillsChanged: {}; // background learning or a user edit changed the library
+      speechModelProgress: { language: DictationLanguage; fraction: number };
+      dictationEvent: { id: string; event: DictationEvent };
     };
   }>;
 };

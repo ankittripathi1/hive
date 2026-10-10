@@ -22,6 +22,18 @@ export const UI_FONTS: Record<UiFont, { label: string; stack: string }> = {
 // Text size choices, in percent of the normal size. Spacing grows with the text.
 export const UI_SIZES = [85, 90, 100, 110, 120, 135];
 
+// Dictation languages. Hindi is written in Devanagari. Mixed is English and
+// Hindi in one stream, written in Roman letters (Apple's model can't do
+// Devanagari for mixed speech).
+export type DictationLanguage = "en" | "hi" | "mix";
+export const DICTATION_LANGUAGES: Record<DictationLanguage, string> = {
+  en: "English",
+  hi: "Hindi",
+  mix: "English + Hindi",
+};
+// Hold: talk while the key is down. Tap: press once to start, again to stop.
+export type DictationMode = "hold" | "tap";
+
 // The settings in ~/.hive/config.json. The Settings page edits all of them
 // except `projects`, which the sidebar manages.
 export type Config = {
@@ -41,7 +53,25 @@ export type Config = {
   // Claude accepts 100k to 1M. Applies to sessions started after a change.
   autoCompactTokens: number;
   autoLearnSkills: boolean; // background reflection after substantive worker turns
+  dictationKey: string; // the dictation key, like "Alt+Space"; see lib/shortcut.ts
+  dictationMode: DictationMode;
+  dictationLanguage: DictationLanguage;
+  dictationRemoveFillers: boolean; // drop "um", "uh" and the like
+  dictationAddSpace: boolean; // add a space after each dictation
+  dictationWords: string[]; // the dictionary: words the speech model should expect
 };
+
+// Speech model state for a dictation language, from Apple's asset store.
+export type SpeechModelStatus = "unsupported" | "supported" | "downloading" | "installed";
+
+// What the speech helper reports during a dictation. `final` and `volatile`
+// cover the whole dictation so far; `volatile` may still change.
+export type DictationEvent =
+  | { type: "listening" }
+  | { type: "level"; peak: number }
+  | { type: "text"; final: string; volatile: string }
+  | { type: "error"; message: string }
+  | { type: "done" };
 
 export const AUTO_COMPACT_MIN = 100_000;
 export const AUTO_COMPACT_MAX = 1_000_000;

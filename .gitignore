@@ -10,3 +10,7 @@ artifacts/
 docs/*
 !docs/ideas/
 .DS_Store
+
+# Local domain glossary, not committed.
+CONTEXT.md
+dist-native/

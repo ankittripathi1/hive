@@ -26,6 +26,12 @@ const defaults: Config = {
   defaultAccess: "edits",
   autoCompactTokens: 200_000,
   autoLearnSkills: true,
+  dictationKey: "Alt+Space",
+  dictationMode: "hold",
+  dictationLanguage: "en",
+  dictationRemoveFillers: true,
+  dictationAddSpace: true,
+  dictationWords: [],
 };
 
 // Reads the settings and makes sure Hive's folders exist. Keys missing from

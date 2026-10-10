@@ -17,7 +17,8 @@ import { createFolder, createNote, deleteFolder, deleteNote, listNotes, readNote
 import { listTerminalSessions, readTerminalSession } from "./terminalSessions";
 import { addProject, projectList, removeProject } from "./projects";
 import { Queen } from "./queen";
-import { DEFAULT_MODELS } from "../shared/config";
+import { DEFAULT_MODELS, DICTATION_LANGUAGES, type DictationLanguage } from "../shared/config";
+import { downloadSpeechModel, speechModelStatus, startDictation, stopDictation } from "./dictation";
 import { join } from "node:path";
 import { SkillStore } from "./skills";
 
@@ -182,6 +183,14 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       deleteFolder: ({ kind, path }) => deleteFolder(notesRoot(kind), path),
       answerPermission: ({ beeId, requestId, answer }) =>
         bees.answerPermission(beeId, requestId, answer),
+      speechModelStatus: () => speechModelStatus(Object.keys(DICTATION_LANGUAGES) as DictationLanguage[]),
+      downloadSpeechModel: ({ language }) =>
+        downloadSpeechModel(language, (fraction) => rpc.send.speechModelProgress({ language, fraction })),
+      startDictation: ({ id }) =>
+        startDictation(config.dictationLanguage, config.dictationWords, (event) =>
+          rpc.send.dictationEvent({ id, event }),
+        ),
+      stopDictation: () => stopDictation(),
     },
     messages: {},
   },
