@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, Check, Copy, Pencil, Undo2 } from "lucide-react";
 import type { Block } from "../../shared/bee";
 import { BlockRow } from "./BlockRow";
+import { ChatMinimap } from "./ChatMinimap";
 import { Thinking } from "./Thinking";
 
 type Props = {
@@ -73,12 +74,21 @@ export function Transcript({ blocks, busy, empty, onRewind, onEdit }: Props) {
     return () => observer.disconnect();
   }, [blocks.length === 0]);
 
+  const items = toTurns(blocks, busy);
+  const userIndex = new Map<Block | Turn, number>();
+  const labels: string[] = [];
+  for (const item of items) {
+    if (item.kind !== "user") continue;
+    userIndex.set(item, labels.length);
+    labels.push(item.text.trim().split("\n")[0] || (item.images?.length ? "Image" : "Message"));
+  }
+
   if (blocks.length === 0) {
     return <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-8"><div className="mx-auto my-auto flex w-full shrink-0 justify-center">{empty}</div></div>;
   }
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div className="@container relative flex min-h-0 flex-1 flex-col">
       <div
         ref={viewport}
         className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
@@ -90,7 +100,7 @@ export function Transcript({ blocks, busy, empty, onRewind, onEdit }: Props) {
         }}
       >
         <div ref={content} className="mx-auto w-full max-w-4xl space-y-5 px-6 py-6 text-[0.9375rem] leading-relaxed">
-          {toTurns(blocks, busy).map((item, i) =>
+          {items.map((item, i) =>
             item.kind === "turn" ? (
               <div key={i} className="space-y-2">
                 {item.work.length > 0 && <Thinking work={item.work} live={item.live} />}
@@ -105,6 +115,7 @@ export function Transcript({ blocks, busy, empty, onRewind, onEdit }: Props) {
               <UserMessage
                 key={i}
                 block={item}
+                index={userIndex.get(item)!}
                 onRewind={!busy && onRewind ? () => onRewind(item) : undefined}
                 onEdit={!busy && onEdit ? (text) => onEdit(item, text) : undefined}
               />
@@ -114,6 +125,7 @@ export function Transcript({ blocks, busy, empty, onRewind, onEdit }: Props) {
           )}
         </div>
       </div>
+      <ChatMinimap viewport={viewport} labels={labels} />
       <div data-visible={newActivity} aria-hidden={!newActivity} className="hive-new-activity pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
           <button disabled={!newActivity} tabIndex={newActivity ? 0 : -1} onClick={jumpToLatest} className={`${newActivity ? "pointer-events-auto" : "pointer-events-none"} flex items-center gap-2 rounded-full border bg-popover px-3 py-2 text-xs font-medium shadow-md focus-visible:outline-2 focus-visible:outline-ring`}>
             New activity <ArrowDown aria-hidden className="size-3.5" />
@@ -123,11 +135,16 @@ export function Transcript({ blocks, busy, empty, onRewind, onEdit }: Props) {
   );
 }
 
-type UserProps = { block: UserBlock; onRewind?: () => Promise<void>; onEdit?: (text: string) => Promise<void> };
+type UserProps = {
+  block: UserBlock;
+  index: number; // its place among the user's messages, for the minimap
+  onRewind?: () => Promise<void>;
+  onEdit?: (text: string) => Promise<void>;
+};
 
 // One of the user's messages. Edit turns the bubble into a text box; sending
 // it rewinds to this message and sends the new text in its place.
-function UserMessage({ block, onRewind, onEdit }: UserProps) {
+function UserMessage({ block, index, onRewind, onEdit }: UserProps) {
   const [editing, setEditing] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -148,13 +165,13 @@ function UserMessage({ block, onRewind, onEdit }: UserProps) {
 
   if (editing === null)
     return (
-      <div className="group space-y-1">
+      <div data-minimap={index} className="group scroll-mt-6 space-y-1">
         <BlockRow block={block} />
         <MessageActions block={block} onRewind={onRewind} onEdit={onEdit && (() => setEditing(block.text))} />
       </div>
     );
   return (
-    <div className="ml-auto w-full max-w-[80%] space-y-2 rounded-2xl rounded-br-sm bg-bubble px-3.5 py-2.5">
+    <div data-minimap={index} className="ml-auto w-full max-w-[80%] scroll-mt-6 space-y-2 rounded-2xl rounded-br-sm bg-bubble px-3.5 py-2.5">
       <textarea
         autoFocus
         aria-label="Edit message"
