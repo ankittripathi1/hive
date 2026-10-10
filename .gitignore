@@ -9,3 +9,4 @@ artifacts/
 # Working notes and research; docs/ideas stays tracked.
 docs/*
 !docs/ideas/
+.DS_Store
