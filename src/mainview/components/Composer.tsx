@@ -33,6 +33,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ImageUpload, ProviderId, SlashCommand } from "../../shared/bee";
+import { insertSlash, replaceSlashToken, slashTokenAt } from "@/lib/slash";
 import { ZoomableImage } from "./ImageLightbox";
 
 type Props = {
@@ -61,7 +62,8 @@ type Pending = ImageUpload & { preview: string };
 // line. It grows with the text up to a limit. Images can be pasted, dropped
 // on it, or picked with the paperclip; they show as thumbnails until sent.
 // The footer holds attach and pickers on the left, and the trailing picker
-// plus Send (or Stop) on the right. Typing "/" opens the command menu above.
+// plus Send (or Stop) on the right. Typing "/" at the start of a word opens
+// the command menu above, for the word under the caret.
 export function Composer({
   placeholder,
   welcome = false,
@@ -78,6 +80,8 @@ export function Composer({
   loadCommands,
 }: Props) {
   const [text, setText] = useState("");
+  const [cursor, setCursor] = useState(0); // the caret, so the slash menu follows it
+  const nextCursor = useRef<number | null>(null); // where to put the caret after a text change
   const [images, setImages] = useState<Pending[]>([]);
   const [dragging, setDragging] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -91,9 +95,13 @@ export function Composer({
   const [skillsOnly, setSkillsOnly] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const listId = useId();
-  const query = text.match(/^\/([^\s]*)$/)?.[1];
-  const commandOpen = query !== undefined && !dismissed;
-  const suggestions = mergeCommands(commandProvider, commands).filter((c) => !skillsOnly || c.kind === "skill").filter((c) =>
+  const token = slashTokenAt(text, cursor);
+  const query = token?.query;
+  const commandOpen = !!token && !dismissed;
+  // Hive and the providers only run commands at the start of a message. Later
+  // in the text, only skills make sense, as a hint the agent reads.
+  const midText = !!token && text.slice(0, token.start).trim() !== "";
+  const suggestions = mergeCommands(commandProvider, commands).filter((c) => (!skillsOnly && !midText) || c.kind === "skill").filter((c) =>
     c.name.toLowerCase().includes((query ?? "").toLowerCase()) || c.aliases?.some((a) => a.includes(query ?? "")),
   );
   useEffect(() => {
@@ -109,7 +117,9 @@ export function Composer({
   }, [suggestion]);
   useEffect(() => {
     if (!commandMenuRequest) return;
-    setText("/");
+    const next = insertSlash(text, box.current?.selectionStart ?? text.length);
+    nextCursor.current = next.cursor;
+    setText(next.text);
     setSkillsOnly(commandProvider === "codex");
     setDismissed(false);
     box.current?.focus();
@@ -143,24 +153,35 @@ export function Composer({
   useEffect(() => {
     setSelected(0);
   }, [query]);
+  // Moving the caret to another slash word opens the menu again after Escape.
+  useEffect(() => {
+    setDismissed(false);
+  }, [token?.start]);
   useEffect(() => {
     if (commandOpen)
       document.getElementById(`${listId}-${selected}`)?.scrollIntoView({ block: "nearest" });
   }, [commandOpen, selected, listId]);
 
   function choose(command: SlashCommand) {
-    setText(`/${command.name} `);
+    if (!token) return;
+    const next = replaceSlashToken(text, token, command.name);
+    nextCursor.current = next.cursor;
+    setText(next.text);
     setSkillsOnly(false);
     setDismissed(true);
     box.current?.focus();
   }
 
-  // Fit the height to the text, between one line and about 12 lines.
+  // Fit the height to the text, between one line and about 12 lines. Also
+  // place the caret after a command is picked, and read where it ended up.
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 260)}px`;
+    if (nextCursor.current !== null) el.setSelectionRange(nextCursor.current, nextCursor.current);
+    nextCursor.current = null;
+    setCursor(el.selectionStart);
   }, [text]);
 
   // Reads image files into the pending list. Other files are ignored.
@@ -290,6 +311,7 @@ export function Composer({
             setDismissed(false);
             setError("");
           }}
+          onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
           onBlur={() => setDismissed(true)}
           onFocus={() => setDismissed(false)}
           onPaste={(e) => {
