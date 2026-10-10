@@ -15,7 +15,7 @@ import { SessionTabs, sessionKey } from "@/components/SessionTabs";
 import { useSettings } from "@/hooks/useSettings";
 import type { Access, Bee, ProviderInfo } from "../shared/bee";
 import { onBeeDeleted, rpc } from "./rpc";
-import type { Selection, View } from "./view";
+import { newDraft, type Selection, type View } from "./view";
 
 // The whole window: the nav rail on the left, with the projects and their
 // sessions, and the main area for whatever the nav rail picked.
@@ -71,16 +71,6 @@ export default function App() {
     setView({ kind: "project", path });
   }
 
-  // What a project shows: the session picked last, else its newest, else a new one.
-  function selectionFor(path: string): Selection {
-    const picked = openChat[path];
-    if (picked) return picked;
-    const newest = workers
-      .filter((b) => b.cwd === path && !b.archived)
-      .sort((a, b) => b.updatedAt - a.updatedAt)[0];
-    return newest ? { kind: "bee", beeId: newest.id } : { kind: "new", cwd: path };
-  }
-
   return (
     <div className="flex h-full bg-background text-foreground">
       <NavRail
@@ -91,7 +81,7 @@ export default function App() {
         queen={queen}
         projects={projects.projects}
         bees={bees}
-        selection={view.kind === "project" ? selectionFor(view.path) : null}
+        selection={view.kind === "project" ? (openChat[view.path] ?? null) : null}
         onOpen={open}
         limits={limits}
         onAddProject={projects.add}
@@ -129,7 +119,7 @@ export default function App() {
               workers={workers.filter((b) => b.cwd === path)}
               canWorktree={!!projects.projects.find((p) => p.path === path)?.git}
               providers={providers}
-              selection={selectionFor(path)}
+              selection={openChat[path]}
               onSelect={(s) => open(path, s)}
               codeOpen={codeOpen}
               onToggleCode={() => setCodeOpen((open) => !open)}
@@ -208,7 +198,7 @@ function ProjectView({
 
   function close(s: Selection) {
     const remaining = shown.filter((tab) => sessionKey(tab) !== sessionKey(s));
-    const fallback: Selection = remaining.at(-1) ?? { kind: "new", cwd: path };
+    const fallback: Selection = remaining.at(-1) ?? newDraft(path);
     setTabs(remaining.length ? remaining : [fallback]);
     if (sessionKey(selection) === sessionKey(s)) onSelect(fallback);
   }
@@ -256,7 +246,7 @@ function ProjectView({
         selections={shown}
         workers={workers}
         onClose={close}
-        onNew={() => onSelect({ kind: "new", cwd: path })}
+        onNew={() => onSelect(newDraft(path))}
       />
       {shown.map((tab) => {
         const bee = tab.kind === "bee" ? workers.find((b) => b.id === tab.beeId) : undefined;

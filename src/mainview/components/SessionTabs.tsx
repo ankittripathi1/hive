@@ -4,7 +4,7 @@ import type { Bee } from "../../shared/bee";
 import type { Selection } from "../view";
 import { StatusDot } from "./StatusDot";
 export function sessionKey(selection: Selection) {
-  return selection.kind === "bee" ? selection.beeId : `new:${selection.cwd}`;
+  return selection.kind === "bee" ? selection.beeId : `new:${selection.id}`;
 }
 export function SessionTabs({
   selections,

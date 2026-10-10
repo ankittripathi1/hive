@@ -6,5 +6,11 @@ export type View =
   | { kind: "docs" }
   | { kind: "settings" };
 
-// Inside a project: an existing bee, or a new session that starts with the first message.
-export type Selection = { kind: "bee"; beeId: string } | { kind: "new"; cwd: string };
+// Inside a project: an existing bee, or a new session draft that starts with
+// the first message. Each draft has its own id, so a project can hold many.
+export type Selection = { kind: "bee"; beeId: string } | { kind: "new"; cwd: string; id: string };
+
+// A fresh draft tab for a project.
+export function newDraft(cwd: string): Selection {
+  return { kind: "new", cwd, id: crypto.randomUUID() };
+}
