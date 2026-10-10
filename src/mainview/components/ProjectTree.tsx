@@ -371,7 +371,9 @@ function SessionRow({ bee, active, rowRef, onHover, onClick }: SessionRowProps) 
       onMouseEnter={onHover}
       onFocus={onHover}
       className={cn(
-        "group/row flex h-7 items-center gap-2 rounded-md pr-1 pl-5 text-sm transition-colors",
+        // ml-3.5 starts the row where the rail's hook ends, so the hook
+        // runs into the row's edge instead of over its background.
+        "group/row ml-3.5 flex h-7 items-center gap-2 rounded-md pr-1 pl-1.5 text-sm transition-colors",
         active ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-foreground/55 hover:bg-sidebar-accent/50 hover:text-foreground/85",
         bee.archived && "opacity-60",
       )}
