@@ -396,6 +396,8 @@ function start(opts: StartOptions): Runtime {
       }).catch(fail);
     },
     async compact(instructions) {
+      if (instructions?.trim())
+        throw new Error("Opencode compaction does not support custom instruction. use /compact without arguments.")
       const { api, sessionId } = await idle();
       busy = true;
       opts.onEvent({ type: "compaction", phase: "started" });
