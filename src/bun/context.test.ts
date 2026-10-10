@@ -97,7 +97,7 @@ test("switching providers clears context and sends a bounded brief only once", a
     },
   };
   const manager = new BeeManager(
-    { claude: engine, codex: { ...engine, id: "codex", name: "Codex" }, ollama: { ...engine, id: "ollama" } },
+    { claude: engine, codex: { ...engine, id: "codex", name: "Codex" }, ollama: { ...engine, id: "ollama" }, opencode: { ...engine, id: "opencode" } },
     store,
     { onBee: (b) => (latest = b), onBeeDeleted: () => {}, onLimits: () => {} },
   );
@@ -152,7 +152,7 @@ test("compaction waits for native events and does not send a worker completion r
       return runtime;
     },
   };
-  const manager = new BeeManager({ claude: engine, codex: { ...engine, id: "codex" }, ollama: { ...engine, id: "ollama" } }, store, {
+  const manager = new BeeManager({ claude: engine, codex: { ...engine, id: "codex" }, ollama: { ...engine, id: "ollama" }, opencode: { ...engine, id: "opencode" } }, store, {
     onBee: (b) => (latest = b),
     onBeeDeleted: () => {},
     onLimits: () => {},
@@ -217,7 +217,7 @@ test("slash commands forward compact instructions, dispatch native commands, and
       return runtime;
     },
   };
-  const manager = new BeeManager({ claude: engine, codex: { ...engine, id: "codex" }, ollama: { ...engine, id: "ollama" } }, store, {
+  const manager = new BeeManager({ claude: engine, codex: { ...engine, id: "codex" }, ollama: { ...engine, id: "ollama" }, opencode: { ...engine, id: "opencode" } }, store, {
     onBee: () => {},
     onBeeDeleted: () => {},
     onLimits: () => {},

@@ -143,16 +143,16 @@ export class Queen {
             .string()
             .describe("The full task for the bee. It can't see this chat, so include all context."),
           provider: z
-            .enum(["claude", "codex", "ollama"])
+            .enum(["claude", "codex", "ollama", "opencode"])
             .optional()
             .describe(
-              "Which provider runs the bee: claude, codex, or ollama (a downloaded local model). Defaults to ollama when the Queen is local, otherwise claude.",
+              "Which provider runs the bee: claude, codex, ollama (a downloaded local model), or opencode (models from the user's OpenCode login, like Zen and Go). Defaults to ollama when the Queen is local, otherwise claude.",
             ),
           model: z
             .string()
             .optional()
             .describe(
-              `Model id. Omit to use the default: Claude ${config.defaultModel}, Codex GPT-6.1-Sol, Ollama the Queen’s local model or an installed model (preferring ${DEFAULT_MODELS.ollama}).`,
+              `Model id. Omit to use the default: Claude ${config.defaultModel}, Codex GPT-6.1-Sol, Ollama the Queen’s local model or an installed model (preferring ${DEFAULT_MODELS.ollama}), OpenCode ${DEFAULT_MODELS.opencode}. OpenCode ids look like provider/model, for example opencode-go/kimi-k2.`,
             ),
           worktree: z
             .boolean()
@@ -174,6 +174,7 @@ export class Queen {
             model ??
             (engine === "claude" ? config.defaultModel
               : engine === "ollama" ? (queen.provider === "ollama" ? queen.model : await this.opts.defaultOllamaModel())
+              : engine === "opencode" ? (queen.provider === "opencode" ? queen.model : DEFAULT_MODELS.opencode)
               : await this.opts.defaultCodexModel());
           const ownBranch = worktree ?? canMakeWorktree(project_path);
           const bee = bees.create(project_path, engine, chosen, {

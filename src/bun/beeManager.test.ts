@@ -23,7 +23,7 @@ function fixture(provider: "codex" | "claude" | "ollama" = "codex", overrides: P
     start: (opts) => { starts.push(opts); return { ...runtime }; },
   };
   const store = new BeeStore(":memory:");
-  const manager = new BeeManager({ claude: engine, codex: engine, ollama: engine }, store, {
+  const manager = new BeeManager({ claude: engine, codex: engine, ollama: engine, opencode: engine }, store, {
     onBee: () => {}, onBeeDeleted: () => {}, onLimits: () => {}, autoLearnSkills: () => autoLearn,
   }, skills);
   const bee = manager.create("/private/tmp", provider, "test-model");
@@ -48,7 +48,7 @@ for (const provider of ["codex", "claude", "ollama"] as const) {
     await f.manager.submit(f.bee.id, "fresh task");
     expect(f.starts[1].resumeId).toBeUndefined();
     expect(f.sent).toEqual(["remember this", "fresh task"]);
-    const restarted = new BeeManager({ claude: f.engine, codex: f.engine, ollama: f.engine }, f.store, {
+    const restarted = new BeeManager({ claude: f.engine, codex: f.engine, ollama: f.engine, opencode: f.engine }, f.store, {
       onBee: () => {}, onBeeDeleted: () => {}, onLimits: () => {},
     });
     expect(restarted.find(f.bee.id)!.transcriptStart).toBe(1);

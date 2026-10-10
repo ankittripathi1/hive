@@ -4,6 +4,7 @@ import type { HiveRPC, NotesKind } from "../shared/rpc";
 import { claudeEngine } from "./engines/claude";
 import { codexEngine } from "./engines/codex";
 import { ollamaEngine } from "./engines/ollama";
+import { opencodeEngine } from "./engines/opencode";
 import { readImageDataUrl, saveImage } from "./attachments";
 import { BeeManager } from "./beeManager";
 import { BeeStore } from "./beeStore";
@@ -55,7 +56,7 @@ async function pickFolder(startIn: string): Promise<string | null> {
 function notesRoot(kind: NotesKind): string {
   return kind === "notes" ? config.notesDir : config.docsDir;
 }
-const engines = { claude: claudeEngine, codex: codexEngine, ollama: ollamaEngine };
+const engines = { claude: claudeEngine, codex: codexEngine, ollama: ollamaEngine, opencode: opencodeEngine };
 
 // Requests the UI can make. Bee changes go back as "beeUpdated" messages.
 const rpc = BrowserView.defineRPC<HiveRPC>({
