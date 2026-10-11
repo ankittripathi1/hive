@@ -1,18 +1,20 @@
+import { useContext } from "react";
+import { OpenFileContext } from "./FilePreview";
 import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { rpc } from "../rpc";
 
-// Class names for each markdown element. Dark theme, compact like a chat app.
+// Shared document typography with room between paragraphs and sections.
 const components: Components = {
-  h1: ({ children }) => <h1 className="mt-3 mb-1 font-heading text-xl font-semibold">{children}</h1>,
-  h2: ({ children }) => <h2 className="mt-3 mb-1 font-heading text-lg font-semibold">{children}</h2>,
-  h3: ({ children }) => <h3 className="mt-2 mb-1 font-heading text-base font-semibold">{children}</h3>,
-  p: ({ children }) => <p className="mb-2 leading-relaxed last:mb-0">{children}</p>,
-  ul: ({ children }) => <ul className="mb-2 list-disc space-y-0.5 pl-5 last:mb-0">{children}</ul>,
-  ol: ({ children }) => <ol className="mb-2 list-decimal space-y-0.5 pl-5 last:mb-0">{children}</ol>,
+  h1: ({ children }) => <h1 className="mt-6 mb-3 first:mt-0 font-heading text-xl font-semibold">{children}</h1>,
+  h2: ({ children }) => <h2 className="mt-6 mb-3 first:mt-0 font-heading text-lg font-semibold">{children}</h2>,
+  h3: ({ children }) => <h3 className="mt-5 mb-2 first:mt-0 font-heading text-base font-semibold">{children}</h3>,
+  p: ({ children }) => <p className="mb-4 leading-relaxed last:mb-0">{children}</p>,
+  ul: ({ children }) => <ul className="mb-4 list-disc space-y-2 pl-5 last:mb-0">{children}</ul>,
+  ol: ({ children }) => <ol className="mb-4 list-decimal space-y-2 pl-5 last:mb-0">{children}</ol>,
   pre: ({ children }) => (
-    <pre className="mb-2 overflow-x-auto rounded-md bg-muted p-2 font-mono text-xs last:mb-0">{children}</pre>
+    <pre className="mb-2 overflow-x-auto rounded-md bg-muted p-4 font-mono text-xs last:mb-0">{children}</pre>
   ),
   code: ({ className, children }) => {
     // Block code sits inside pre, which draws the box. Inline code gets a pill.
@@ -21,27 +23,7 @@ const components: Components = {
     }
     return <code className="rounded bg-muted px-1 py-0.5 font-mono text-[0.9em]">{children}</code>;
   },
-  // Web links open in the browser; local files open in the configured editor.
-  // Neither should navigate away from Hive. Agent file links may include a line number.
-  a: ({ children, href }) => (
-    <a
-      href={href}
-      className="text-primary underline underline-offset-2"
-      onClick={(e) => {
-        e.preventDefault();
-        if (!href) return;
-        if (href.startsWith("/") && !href.startsWith("//")) {
-          let path = href;
-          try { path = decodeURIComponent(href); } catch { /* Keep literal percent signs in file names. */ }
-          rpc.request.openInEditor({ path: path.replace(/:\d+(?::\d+)?$/, "") });
-        } else {
-          rpc.request.openExternal({ url: href });
-        }
-      }}
-    >
-      {children}
-    </a>
-  ),
+  a: FileLink,
   table: ({ children }) => (
     <div className="mb-2 overflow-x-auto last:mb-0">
       <table className="w-full text-xs">{children}</table>
@@ -61,4 +43,21 @@ export function Markdown({ children }: { children: string }) {
       {children}
     </ReactMarkdown>
   );
+}
+
+// Keep local file links inside the project preview; web links still use the browser.
+function FileLink({ children, href }: React.ComponentProps<"a">) {
+  const openFile = useContext(OpenFileContext);
+  return <a href={href} className="text-primary underline underline-offset-2" onClick={(event) => {
+    event.preventDefault();
+    if (!href) return;
+    let path = href;
+    try { path = decodeURIComponent(href); } catch { /* Literal percent signs in file names. */ }
+    const location = /(?::(\d+)(?::\d+)?|#L(\d+)(?:-L?\d+)?)$/.exec(path);
+    const file = { path: location ? path.slice(0, location.index) : path, line: location ? Number(location[1] ?? location[2]) : undefined };
+    if (!file.path.startsWith("//") && !/^[a-z][a-z\d+.-]*:/i.test(file.path) && !file.path.startsWith("#")) {
+      if (openFile) openFile(file);
+      else if (file.path.startsWith("/")) void rpc.request.openInEditor({ path: file.path });
+    } else if (!href.startsWith("#")) void rpc.request.openExternal({ url: href });
+  }}>{children}</a>;
 }

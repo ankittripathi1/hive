@@ -228,12 +228,6 @@ button:active:not(:disabled) {
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .hook-rail, .hook-rail * {
-    transition: none !important;
-  }
-}
-
 /* Syntax accents retain diff backgrounds and adapt to the active palette. */
 .code-syntax { tab-size: 4; }
 .code-syntax .hljs-comment,
@@ -290,15 +284,10 @@ button:active:not(:disabled) {
 @starting-style {
   .hive-new-activity[data-visible="true"], .hive-save-feedback[data-visible="true"] { opacity: 0; }
 }
-/* The sidebar grows and shrinks; its content keeps a fixed width inside, so
-   it's revealed or covered instead of squeezed, and fades in after a swap. */
-.hive-rail { overflow: hidden; transition: width 220ms var(--ease-out); }
-.hive-rail-content { transition: opacity 120ms var(--ease-out); }
 /* Navigation fades as one surface; readable content never slides on tab changes. */
 .hive-view { transition: opacity 140ms var(--ease-out); }
 .hive-session-start { transition: opacity 180ms var(--ease-out); }
 @starting-style {
-  .hive-rail-content { opacity: 0; }
   .hive-view { opacity: 0; }
   .hive-session-start { opacity: 0; }
 }
@@ -336,13 +325,13 @@ button:active:not(:disabled) {
   to { opacity: 1; transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hive-rail, .hive-rail-content, .hive-view, .hive-session-start {
+  .hive-view, .hive-session-start {
     transition: none;
     transform: none;
   }
   .hive-session-starter:active:not(:disabled) { transform: none; }
   @starting-style {
-    .hive-rail-content, .hive-view, .hive-session-start { opacity: 1; transform: none; }
+    .hive-view, .hive-session-start { opacity: 1; transform: none; }
   }
   .hive-image-backdrop, .hive-image-preview, .hive-approval-arrive {
     animation-duration: 80ms !important;
@@ -355,3 +344,25 @@ button:active:not(:disabled) {
     transition-duration: 80ms !important;
   }
 }
+
+/* One quiet divider; keyboard resizing gets a short neutral focus marker. */
+.hive-separator {
+  position: relative;
+  z-index: 20;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--border) 60%, transparent);
+  outline: none;
+}
+.hive-separator[data-axis="horizontal"] { width: 1px; }
+.hive-separator[data-axis="vertical"] { height: 1px; }
+.hive-separator::after { content: ""; position: absolute; }
+.hive-separator[data-axis="horizontal"]::after { inset: 0 -3px; }
+.hive-separator[data-axis="vertical"]::after { inset: -3px 0; }
+.hive-separator:hover { background: color-mix(in srgb, var(--foreground) 25%, transparent); }
+.hive-separator:focus-visible::before {
+  content: "";
+  position: absolute;
+  background: var(--muted-foreground);
+}
+.hive-separator[data-axis="horizontal"]:focus-visible::before { width: 1px; height: 24px; top: calc(50% - 12px); }
+.hive-separator[data-axis="vertical"]:focus-visible::before { height: 1px; width: 24px; left: calc(50% - 12px); }

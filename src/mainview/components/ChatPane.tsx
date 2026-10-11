@@ -2,7 +2,7 @@ import { Dialog } from "radix-ui";
 import type { CommandResult } from "../../shared/commands";
 import { useCallback, useEffect, useState } from "react";
 import { DEFAULT_EFFORT, DEFAULT_MODELS } from "../../shared/config";
-import { Crown, Folder, GitBranch, GitMerge, PanelRight, Compass, ListTodo, Bug } from "lucide-react";
+import { Crown, Folder, GitBranch, GitMerge, Compass, ListTodo, Bug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -37,11 +37,11 @@ type Props = {
   providers: ProviderInfo[];
   canWorktree: boolean; // the project is a git repo with commits
   onCreated: (bee: Bee) => void; // a new session got its first message
-  codeOpen?: boolean; // the code pane is showing
   onClose?: () => void;
-  onToggleCode?: () => void; // shows the code pane button when set
+  onShowChanges?: () => void; // /diff shows the project's Changes tab
   defaultModel?: string; // the Claude model a new session starts with
   defaultAccess?: Access; // what a new session may do without asking
+  initialPrompt?: string; // fills the composer of a new session once, like a task to work on
 };
 
 // One chat: a session with a bee or the Queen, or a new session about to
@@ -54,11 +54,11 @@ export function ChatPane({
   providers,
   canWorktree,
   onCreated,
-  codeOpen,
-  onToggleCode,
+  onShowChanges,
   defaultModel,
   defaultAccess,
   onClose,
+  initialPrompt,
 }: Props) {
   // Choices for a new session. An existing bee uses its own record instead.
   const [provider, setProvider] = useState<ProviderId>("claude");
@@ -78,7 +78,9 @@ export function ChatPane({
   const [savedSessions, setSavedSessions] = useState<Bee[] | null>(null);
   const [resumeError, setResumeError] = useState("");
   const [showHistory, setShowHistory] = useState(false);
-  const [draft, setDraft] = useState<{ text: string; images: ImageUpload[] }>();
+  const [draft, setDraft] = useState<{ text: string; images: ImageUpload[] } | undefined>(() =>
+    initialPrompt ? { text: initialPrompt, images: [] } : undefined,
+  );
   const [suggestion, setSuggestion] = useState<{ text: string }>();
   useEffect(() => setShowHistory(false), [bee?.id, bee?.transcriptStart]);
   const isQueen = bee?.role === "queen";
@@ -93,8 +95,8 @@ export function ChatPane({
       case "model": setModelRequest((n) => n + 1); break;
       case "permissions": setPermissionsRequest((n) => n + 1); break;
       case "diff":
-        if (!onToggleCode) throw new Error("Open a project conversation to view its files and changes.");
-        if (!codeOpen) onToggleCode();
+        if (!onShowChanges) throw new Error("Open a project conversation to see its changes.");
+        onShowChanges();
         break;
       case "skills": setCommandMenuRequest((n) => n + 1); break;
       case "close":
@@ -251,7 +253,7 @@ export function ChatPane({
 
   return (
     <main className="flex min-w-0 flex-1 flex-col">
-      <ChatHeader bee={bee} cwd={cwd} codeOpen={codeOpen} onToggleCode={onToggleCode} />
+      <ChatHeader bee={bee} cwd={cwd} />
 
       {!!bee?.transcriptStart && (
         <button type="button" onClick={() => setShowHistory((v) => !v)} className="mx-auto mt-2 rounded-md px-3 py-1 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
@@ -317,12 +319,12 @@ export function ChatPane({
   );
 }
 
-type HeaderProps = { bee?: Bee; cwd: string; codeOpen?: boolean; onToggleCode?: () => void };
+type HeaderProps = { bee?: Bee; cwd: string };
 
-// The chat's top bar: its project and workspace, status and
-// the Merge and code pane buttons. It doubles as the window's
-// drag area, so the buttons opt out of dragging.
-function ChatHeader({ bee, cwd, codeOpen, onToggleCode }: HeaderProps) {
+// The chat's top bar: its project and workspace, status and the Merge
+// button. It doubles as the window's drag area, so the button opts out
+// of dragging.
+function ChatHeader({ bee, cwd }: HeaderProps) {
   const isQueen = bee?.role === "queen";
   const project = cwd.split("/").pop();
 
@@ -360,19 +362,6 @@ function ChatHeader({ bee, cwd, codeOpen, onToggleCode }: HeaderProps) {
           >
             <GitMerge />
             Merge
-          </Button>
-        )}
-        {onToggleCode && (
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            className={cn(codeOpen && "bg-muted")}
-            title="Files and changes"
-            aria-label="Files and changes"
-            aria-expanded={!!codeOpen}
-            onClick={onToggleCode}
-          >
-            <PanelRight />
           </Button>
         )}
       </div>

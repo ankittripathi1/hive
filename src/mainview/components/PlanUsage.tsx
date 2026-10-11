@@ -4,9 +4,10 @@ import { ChevronRight, Gauge, RefreshCw } from "lucide-react";
 import type { PlanLimits } from "../../shared/bee";
 import { rpc } from "../rpc";
 import { cn } from "@/lib/utils";
+import { SidebarTooltip } from "./ui/sidebar-tooltip";
 
 // Fixed sidebar footprint. Provider details scroll inside an on-demand panel.
-export function PlanUsage({ limits }: { limits: PlanLimits[] }) {
+export function PlanUsage({ limits, collapsed = false }: { limits: PlanLimits[]; collapsed?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   async function refresh() {
@@ -23,14 +24,18 @@ export function PlanUsage({ limits }: { limits: PlanLimits[] }) {
   const high = limits.some((l) => l.fiveHour >= 0.8 || l.sevenDay >= 0.8);
   return (
     <Popover.Root>
-      <Popover.Trigger asChild>
-        <button className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring">
-          <Gauge className="size-4 text-muted-foreground" />
-          <span className="flex-1 text-left">Plan usage</span>
-          {high && <span className="text-xs text-destructive">Near limit</span>}
-          <ChevronRight className="size-3.5 text-muted-foreground" />
-        </button>
-      </Popover.Trigger>
+      <SidebarTooltip label={high ? "Plan usage · Near limit" : "Plan usage"} enabled={collapsed}>
+        <Popover.Trigger asChild>
+          <button type="button" aria-label={high ? "Plan usage · Near limit" : "Plan usage"} className={cn("relative flex items-center rounded-md text-sm text-sidebar-foreground/80 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-sidebar-accent", collapsed ? "mx-auto size-9 justify-center" : "h-9 w-full gap-2.5 px-2.5")}>
+            <Gauge className={cn(collapsed ? "size-[1.125rem]" : "size-4", high ? "text-destructive" : "text-muted-foreground")} />
+            {!collapsed && <>
+              <span className="min-w-0 flex-1 truncate text-left">Plan usage</span>
+              {high && <span className="text-[0.625rem] text-destructive">Near limit</span>}
+              <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+            </>}
+          </button>
+        </Popover.Trigger>
+      </SidebarTooltip>
       <Popover.Portal>
         <Popover.Content
           side="right"

@@ -7,4 +7,3 @@ export type FileDiff = {
   binary: boolean;
   hunks: DiffHunk[];
 };
-export type FileContent = { path: string; content: string; tooBig: boolean; binary: boolean };

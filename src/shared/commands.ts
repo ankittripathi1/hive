@@ -12,7 +12,7 @@ export function sessionCommands(provider: ProviderId): SlashCommand[] {
     { name: "permissions", description: "Choose what the agent can do without asking", aliases: ["approvals"], argumentHint: "[ask | edits | auto | all]" },
     { name: "status", description: "Show model, permissions, context and token usage" },
     { name: "rename", description: "Rename this conversation", argumentHint: "<title>" },
-    { name: "diff", description: "Open the files and changes pane" },
+    { name: "diff", description: "Show the Changes tab" },
     { name: "skills", description: "Browse the provider's skills" },
     { name: "copy", description: "Copy the latest completed answer" },
     { name: "fork", description: "Fork the native provider session into a new conversation" },

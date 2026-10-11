@@ -8,6 +8,7 @@ const deletedListeners = new Set<(beeId: string) => void>();
 const limitsListeners = new Set<(limits: PlanLimits) => void>();
 const projectsListeners = new Set<(projects: Project[]) => void>();
 const skillListeners = new Set<() => void>();
+const projectChangeListeners = new Set<(change: { cwd: string; tasks: boolean }) => void>();
 const providerListeners = new Set<(providers: ProviderInfo[]) => void>();
 const speechProgressListeners = new Set<(progress: { language: DictationLanguage; fraction: number }) => void>();
 const dictationListeners = new Set<(id: string, event: DictationEvent) => void>();
@@ -22,6 +23,7 @@ export const rpc = Electroview.defineRPC<HiveRPC>({
       limitsUpdated: (limits) => limitsListeners.forEach((l) => l(limits)),
       projectsUpdated: (projects) => projectsListeners.forEach((l) => l(projects)),
       skillsChanged: () => skillListeners.forEach((l) => l()),
+      projectChanged: (change) => projectChangeListeners.forEach((l) => l(change)),
       speechModelProgress: (progress) => speechProgressListeners.forEach((l) => l(progress)),
       dictationEvent: ({ id, event }) => dictationListeners.forEach((l) => l(id, event)),
     },
@@ -44,6 +46,12 @@ export function onProvidersUpdated(listener: (providers: ProviderInfo[]) => void
 export function onSkillsChanged(listener: () => void) {
   skillListeners.add(listener);
   return () => { skillListeners.delete(listener); };
+}
+
+// Files changed in a project folder. `tasks` is true when some were under tasks/.
+export function onProjectChanged(listener: (change: { cwd: string; tasks: boolean }) => void) {
+  projectChangeListeners.add(listener);
+  return () => { projectChangeListeners.delete(listener); };
 }
 
 // Speech model download progress, 0 to 1.

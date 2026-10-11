@@ -14,9 +14,11 @@ import type {
   SlashCommand,
 } from "./bee";
 import type { Config, DictationEvent, DictationLanguage, SettingsChange, SpeechModelStatus } from "./config";
-import type { FileContent, FileDiff } from "./files";
+import type { FileDiff } from "./files";
+import type { ChangeList, GitChange, GitCommit, GitStatus } from "./git";
 import type { NoteEntry } from "./notes";
 import type { HiveSkill, SkillEdit } from "./skills";
+import type { TaskSourceResult } from "./tasks";
 
 // Which folder a notes request is about. Bun maps it to the folder in the settings.
 export type NotesKind = "notes" | "docs";
@@ -87,9 +89,17 @@ export type HiveRPC = {
       interrupt: { params: { beeId: string }; response: void };
       openExternal: { params: { url: string }; response: void }; // opens a link in the default browser
       openInEditor: { params: { path: string }; response: void }; // a folder or file, in the user's editor
-      listFiles: { params: { cwd: string }; response: string[] };
-      readFile: { params: { cwd: string; path: string }; response: FileContent };
-      getDiff: { params: { cwd: string; base?: string }; response: FileDiff[] }; // base: compare to this branch
+      readProjectFile: { params: { cwd: string; path: string }; response: string }; // bounded text preview within a project or worktree
+      listTasks: { params: { cwd: string }; response: TaskSourceResult[] }; // Tatr tasks and GitHub issues; cwd must be a project
+      // Source control for the Changes tab. cwd must be a project or a worktree bee's folder.
+      gitStatus: { params: { cwd: string }; response: GitStatus };
+      gitBranchChanges: { params: { cwd: string }; response: GitChange[] }; // a worktree's commits since its base
+      gitFileDiff: { params: { cwd: string; change: GitChange; list: ChangeList }; response: FileDiff };
+      gitStage: { params: { cwd: string; paths: string[] }; response: void };
+      gitUnstage: { params: { cwd: string; paths: string[] }; response: void };
+      gitDiscard: { params: { cwd: string; changes: GitChange[] }; response: void }; // unstaged edits only; deletes untracked files
+      gitCommit: { params: { cwd: string; message: string }; response: void }; // stages everything when nothing is staged
+      gitLog: { params: { cwd: string }; response: GitCommit[] };
       listNotes: { params: { kind: NotesKind }; response: NoteEntry[] };
       readNote: { params: { kind: NotesKind; path: string }; response: string };
       writeNote: { params: { kind: NotesKind; path: string; content: string }; response: void };
@@ -119,6 +129,7 @@ export type HiveRPC = {
       limitsUpdated: PlanLimits;
       projectsUpdated: Project[]; // the Queen added a project
       skillsChanged: {}; // background learning or a user edit changed the library
+      projectChanged: { cwd: string; tasks: boolean }; // files in a project changed; tasks: some under tasks/
       speechModelProgress: { language: DictationLanguage; fraction: number };
       dictationEvent: { id: string; event: DictationEvent };
     };

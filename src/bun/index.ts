@@ -12,8 +12,11 @@ import { BeeStore } from "./beeStore";
 import { exportTranscript } from "./exportTranscript";
 import { setUpMenu } from "./menu";
 import { changeSettings, DB_PATH, HIVE_DIR, loadConfig } from "./home";
-import { getDiff, listFiles, readFile } from "./files";
 import { createFolder, createNote, deleteFolder, deleteNote, listNotes, readNote, writeNote } from "./notes";
+import { listTasks } from "./tasks";
+import { readProjectFile } from "./files";
+import { gitBranchChanges, gitCommit, gitDiscard, gitFileDiff, gitLog, gitStage, gitStatus, gitUnstage } from "./sourceControl";
+import { ProjectWatcher } from "./watch";
 import { listTerminalSessions, readTerminalSession } from "./terminalSessions";
 import { addProject, projectList, removeProject } from "./projects";
 import { Queen } from "./queen";
@@ -52,6 +55,21 @@ async function pickFolder(startIn: string): Promise<string | null> {
     allowsMultipleSelection: false,
   });
   return path || null;
+}
+
+// Returns cwd when it's a project in the sidebar, and throws otherwise.
+function project(cwd: string): string {
+  if (!config.projects.includes(cwd)) throw new Error(`Not a Hive project: ${cwd}`);
+  return cwd;
+}
+
+// Source control runs in a project, or in a worktree bee's folder. A worktree
+// also brings the branch it started from, so its branch diff has a base.
+function gitFolder(cwd: string): { cwd: string; base?: string } {
+  if (config.projects.includes(cwd)) return { cwd };
+  const worktree = bees.list().find((b) => b.worktree?.path === cwd)?.worktree;
+  if (!worktree) throw new Error(`Not a Hive project or worktree: ${cwd}`);
+  return { cwd, base: worktree.base };
 }
 
 // The folder for notes or docs, from the settings.
@@ -101,9 +119,9 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       // the list as it was.
       addProject: async () => {
         const path = await pickFolder(config.projectsDir);
-        return path ? addProject(config, path) : projectList(config);
+        return path ? watched(await addProject(config, path)) : projectList(config);
       },
-      removeProject: ({ path }) => removeProject(config, path),
+      removeProject: async ({ path }) => watched(await removeProject(config, path)),
       listBees: () => bees.list(),
       openQueen: () => queen.open(),
       // Sessions from the terminal, minus the ones Hive itself runs or already opened.
@@ -169,9 +187,23 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
         const editor = Bun.which(config.editor);
         Bun.spawn(editor ? [editor, path] : ["open", path]);
       },
-      listFiles: ({ cwd }) => listFiles(cwd),
-      readFile: ({ cwd, path }) => readFile(cwd, path),
-      getDiff: ({ cwd, base }) => getDiff(cwd, base),
+      // Only for projects in the sidebar, since these run git and gh there.
+      listTasks: ({ cwd }) => listTasks(project(cwd)),
+      readProjectFile: ({ cwd, path }) => readProjectFile(gitFolder(cwd).cwd, path),
+      gitStatus: ({ cwd }) => gitStatus(gitFolder(cwd).cwd),
+      gitBranchChanges: async ({ cwd }) => {
+        const folder = gitFolder(cwd);
+        return folder.base ? gitBranchChanges(folder.cwd, folder.base) : [];
+      },
+      gitFileDiff: ({ cwd, change, list }) => {
+        const folder = gitFolder(cwd);
+        return gitFileDiff(folder.cwd, change, list, folder.base);
+      },
+      gitStage: ({ cwd, paths }) => gitStage(gitFolder(cwd).cwd, paths),
+      gitUnstage: ({ cwd, paths }) => gitUnstage(gitFolder(cwd).cwd, paths),
+      gitDiscard: ({ cwd, changes }) => gitDiscard(gitFolder(cwd).cwd, changes),
+      gitCommit: ({ cwd, message }) => gitCommit(gitFolder(cwd).cwd, message),
+      gitLog: ({ cwd }) => gitLog(gitFolder(cwd).cwd),
       // Notes and docs live in the folders from the settings. The UI only
       // names which one, so it can't point these at other folders.
       listNotes: ({ kind }) => listNotes(notesRoot(kind)),
@@ -195,6 +227,16 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
     messages: {},
   },
 });
+
+// File changes in any project go to the UI, so its lists stay fresh.
+const watcher = new ProjectWatcher((change) => rpc.send.projectChanged(change));
+watcher.sync(config.projects);
+
+// Watches the projects in a new project list and passes the list on.
+function watched<T>(projects: T): T {
+  watcher.sync(config.projects);
+  return projects;
+}
 
 // Bees are saved in ~/.hive/hive.db. Every change is pushed to the UI.
 // The Queen hooks in: its session setup, its free reads, and reports about
@@ -224,7 +266,7 @@ const queen: Queen = new Queen({
     if (!model) throw new Error("No local coding models found. Run ollama pull qwen3.5:4b first.");
     return model.id;
   },
-  onProjects: (projects) => rpc.send.projectsUpdated(projects),
+  onProjects: (projects) => rpc.send.projectsUpdated(watched(projects)),
 });
 
 

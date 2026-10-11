@@ -1,3 +1,4 @@
+import { TASK_DRAG_TYPE, parseTaskAttachment, withTaskAttachments, type TaskAttachment } from "../lib/taskAttachment";
 import { mergeCommands } from "../../shared/commands";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -90,6 +91,7 @@ export function Composer({
   const [text, setText] = useState("");
   const [cursor, setCursor] = useState(0); // the caret, so the slash menu follows it
   const nextCursor = useRef<number | null>(null); // where to put the caret after a text change
+  const [tasks, setTasks] = useState<TaskAttachment[]>([]);
   const [images, setImages] = useState<Pending[]>([]);
   const [dragging, setDragging] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -124,6 +126,7 @@ export function Composer({
   useEffect(() => {
     if (!draft) return;
     setText(draft.text);
+    setTasks([]);
     setImages(draft.images.map((img) => ({ ...img, preview: `data:${img.mediaType};base64,${img.data}` })));
     box.current?.focus();
   }, [draft]);
@@ -212,16 +215,17 @@ export function Composer({
     if (disabled || submitting) return;
     // A live dictation stops first, so its last words go out with the message.
     const message = await dictation.finish();
-    if (!message.trim() && images.length === 0) return;
+    if (!message.trim() && images.length === 0 && tasks.length === 0) return;
     setSubmitting(true);
     setError("");
     try {
       await onSubmit(
-        message,
+        withTaskAttachments(message, tasks),
         images.map(({ preview: _preview, ...upload }) => upload),
       );
       setText((current) => (current === message ? "" : current));
       setImages((current) => current.filter((image) => !images.includes(image)));
+      setTasks((current) => current.filter((task) => !tasks.includes(task)));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -230,7 +234,7 @@ export function Composer({
   }
 
   return (
-    <div className={cn("relative mx-auto w-full max-w-4xl", welcome ? "hive-welcome-composer" : "px-6 pb-4")}>
+    <div className={cn("relative mx-auto w-full max-w-4xl", welcome ? "hive-welcome-composer" : "px-6 pt-3 pb-5")}>
       {commandOpen && (
         <div className={cn("absolute bottom-full z-30 mb-2 overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-lg", welcome ? "inset-x-0" : "right-6 left-6")}>
           <div
@@ -280,16 +284,42 @@ export function Composer({
           dragging && "border-primary/60 bg-primary/5",
         )}
         onDragOver={(e) => {
+          if (disabled || !(e.dataTransfer.types.includes(TASK_DRAG_TYPE) || e.dataTransfer.types.includes("Files"))) return;
           e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
           setDragging(true);
         }}
-        onDragLeave={() => setDragging(false)}
+        onDragLeave={(e) => {
+          if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDragging(false);
+        }}
         onDrop={(e) => {
+          const isTask = e.dataTransfer.types.includes(TASK_DRAG_TYPE);
+          if (!isTask && !e.dataTransfer.types.includes("Files")) return;
           e.preventDefault();
           setDragging(false);
-          addFiles(e.dataTransfer.files);
+          if (disabled) return;
+          if (isTask) {
+            const task = parseTaskAttachment(e.dataTransfer.getData(TASK_DRAG_TYPE));
+            if (!task) { setError("Couldn't attach that task. Try dragging it again."); return; }
+            setTasks((current) => current.some((item) => item.key === task.key) ? current : [...current, task]);
+            setError("");
+            box.current?.focus();
+          } else {
+            void addFiles(e.dataTransfer.files);
+          }
         }}
       >
+        {tasks.length > 0 && (
+          <div aria-label="Attached tasks" className="flex flex-wrap gap-1.5 px-3 pt-3">
+            {tasks.map((task) => (
+              <span key={task.key} className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-primary/20 bg-primary/10 py-1 pr-1 pl-2 text-xs">
+                <FileDiff className="size-3.5 shrink-0 text-primary" />
+                <span className="truncate" title={task.title}>{task.title}</span>
+                <button type="button" aria-label={`Remove task: ${task.title}`} onClick={() => setTasks((current) => current.filter((item) => item.key !== task.key))} className="grid size-5 shrink-0 place-items-center rounded hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring"><X className="size-3" /></button>
+              </span>
+            ))}
+          </div>
+        )}
         {images.length > 0 && (
           <div className="flex flex-wrap gap-2 px-3 pt-3">
             {images.map((img, i) => (
@@ -394,7 +424,7 @@ export function Composer({
           </div>
         )}
         </div>
-        <div className="flex flex-wrap items-center gap-1 px-2.5 pb-2.5">
+        <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
           <Button
             size="icon-sm"
             variant="ghost"
@@ -446,27 +476,16 @@ export function Composer({
               <Mic />
             )}
           </Button>
-          {busy && (
-            <Button
-              size="icon-sm"
-              variant="secondary"
-              className="rounded-md"
-              title="Stop the current turn"
-              aria-label="Stop the current turn"
-              onClick={onStop}
-            >
-              <Square className="fill-current" />
-            </Button>
-          )}
           <Button
             size="icon-sm"
+            variant={busy ? "secondary" : "default"}
             className="rounded-md"
-            title={busy ? "Send now to steer" : "Send"}
-            aria-label={busy ? "Send now to steer" : "Send"}
-            disabled={disabled || submitting || (!text.trim() && images.length === 0)}
-            onClick={send}
+            title={busy ? "Stop the current turn" : "Send"}
+            aria-label={busy ? "Stop the current turn" : "Send"}
+            disabled={!busy && (disabled || submitting || (!text.trim() && images.length === 0 && tasks.length === 0))}
+            onClick={busy ? onStop : send}
           >
-            <ArrowUp />
+            {busy ? <Square className="fill-current" /> : <ArrowUp />}
           </Button>
         </div>
       </div>
