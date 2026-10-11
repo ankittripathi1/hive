@@ -26,6 +26,7 @@ const defaults: Config = {
   defaultAccess: "edits",
   autoCompactTokens: 200_000,
   autoLearnSkills: true,
+  skillStates: {},
   dictationKey: "Alt+Space",
   dictationMode: "hold",
   dictationLanguage: "en",

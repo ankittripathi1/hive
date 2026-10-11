@@ -25,6 +25,7 @@ import { ACCESS_LABELS, type Access, type ProviderInfo } from "../../shared/bee"
 import { rpc } from "../rpc";
 import { DictationSettings } from "./DictationSettings";
 import { SkillsSettings } from "./SkillsSettings";
+import { CatalogSkills } from "./CatalogSkills";
 
 type Props = {
   settings: Config;
@@ -277,8 +278,15 @@ export function SettingsPage({ settings, providers, onSave, onBack, initialSecti
                 </Field>
               </Section>
             </div>
-              <div hidden={section !== "skills"}>
-                <SkillsSettings autoLearn={settings.autoLearnSkills ?? true} onAutoLearn={(enabled) => save({ autoLearnSkills: enabled }, true)} />
+              <div hidden={section !== "skills"} className="space-y-10">
+                <section aria-labelledby="skills-heading" className="space-y-3">
+                  <h2 id="skills-heading" className="text-base font-medium">Skills</h2>
+                  <CatalogSkills />
+                </section>
+                <section aria-labelledby="learned-heading" className="space-y-3">
+                  <h2 id="learned-heading" className="text-base font-medium">Learned</h2>
+                  <SkillsSettings autoLearn={settings.autoLearnSkills ?? true} onAutoLearn={(enabled) => save({ autoLearnSkills: enabled }, true)} />
+                </section>
               </div>
               <div hidden={section !== "dictation"}>
                 <DictationSettings settings={settings} onSave={(change) => save(change, true)} />

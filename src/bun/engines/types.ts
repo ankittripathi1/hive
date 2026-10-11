@@ -47,6 +47,7 @@ export type SessionExtras = {
   instructions?: string; // added to the end of the agent's system prompt
   tools?: HiveTool[]; // Hive's own tools, which run inside Hive's process
   extraDirs?: string[]; // folders the agent may also work in, besides cwd
+  skills?: "all" | string[]; // the skill names the agent may see; unset: the provider's default
 };
 
 // A tool Hive gives to an agent. `input` describes the arguments with zod,

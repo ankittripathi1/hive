@@ -24,6 +24,8 @@ import { DEFAULT_MODELS, DICTATION_LANGUAGES, type DictationLanguage } from "../
 import { downloadSpeechModel, speechModelStatus, startDictation, stopDictation } from "./dictation";
 import { join } from "node:path";
 import { SkillStore } from "./skills";
+import { SkillCatalog } from "./skillCatalog";
+import { homedir } from "node:os";
 
 const DEV_SERVER_PORT = 5173;
 const DEV_SERVER_URL = `http://localhost:${DEV_SERVER_PORT}`;
@@ -45,6 +47,10 @@ async function getMainViewUrl(): Promise<string> {
 
 const config = await loadConfig();
 const skills = new SkillStore(join(HIVE_DIR, "skills"));
+const catalog = new SkillCatalog(
+  [join(homedir(), ".claude", "skills"), join(homedir(), ".agents", "skills")],
+  () => config.skillStates,
+);
 
 // Opens the Mac folder picker and returns the chosen folder, or null.
 async function pickFolder(startIn: string): Promise<string | null> {
@@ -113,6 +119,13 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
         const saved = skills.update(id, edit);
         rpc.send.skillsChanged({});
         return saved;
+      },
+      listCatalogSkills: () => catalog.list(config.projects),
+      // Applies to sessions that start after the change.
+      setSkillState: async ({ name, state }) => {
+        await changeSettings(config, { skillStates: { ...config.skillStates, [name]: state } });
+        rpc.send.skillsChanged({});
+        return catalog.list(config.projects);
       },
       pickFolder: ({ startIn }) => pickFolder(startIn),
       // Opens the folder picker in the projects folder. Cancelling it leaves
@@ -246,7 +259,10 @@ const bees: BeeManager = new BeeManager(engines, new BeeStore(DB_PATH), {
   onBeeDeleted: (beeId) => rpc.send.beeDeleted({ beeId }),
   onLimits: (limits) => rpc.send.limitsUpdated(limits),
   onAttention: (bee, reason) => queen.report(bee, reason),
-  extrasFor: (bee) => (bee.role === "queen" ? queen.extras() : undefined),
+  extrasFor: (bee) => ({
+    ...(bee.role === "queen" ? queen.extras() : {}),
+    skills: catalog.plan(bee.worktree?.path ?? bee.cwd).on,
+  }),
   autoCompactTokens: () => config.autoCompactTokens,
   autoAnswer: (bee, request) => queen.autoAnswer(bee, request),
   autoLearnSkills: () => config.autoLearnSkills,

@@ -17,7 +17,7 @@ import type { Config, DictationEvent, DictationLanguage, SettingsChange, SpeechM
 import type { FileDiff } from "./files";
 import type { ChangeList, GitChange, GitCommit, GitStatus } from "./git";
 import type { NoteEntry } from "./notes";
-import type { HiveSkill, SkillEdit } from "./skills";
+import type { CatalogSkill, HiveSkill, SkillEdit, SkillState } from "./skills";
 import type { TaskSourceResult } from "./tasks";
 
 // Which folder a notes request is about. Bun maps it to the folder in the settings.
@@ -34,6 +34,9 @@ export type HiveRPC = {
       saveSettings: { params: SettingsChange; response: Config };
       listSkills: { params: {}; response: HiveSkill[] };
       saveSkill: { params: { id: string; edit: SkillEdit }; response: HiveSkill };
+      // SKILL.md skills from the user's folders and the sidebar projects.
+      listCatalogSkills: { params: {}; response: CatalogSkill[] };
+      setSkillState: { params: { name: string; state: SkillState }; response: CatalogSkill[] };
       pickFolder: { params: { startIn: string }; response: string | null }; // the Mac folder picker; null if cancelled
       addProject: { params: {}; response: Project[] }; // opens the folder picker
       removeProject: { params: { path: string }; response: Project[] };

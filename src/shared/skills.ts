@@ -24,4 +24,19 @@ export const hiveSkillSchema = skillProposalSchema.omit({ scope: true }).extend(
   }),
 });
 export type HiveSkill = z.infer<typeof hiveSkillSchema>;
+
+// How Hive treats one skill in every session. See CONTEXT.md.
+export type SkillState = "on" | "manual" | "off";
+
+// A SKILL.md folder Hive found, with the state the user gave it.
+// `source` is the skills folder it came from. `error` is set when the
+// SKILL.md can't be read; the skill still has a state.
+export type CatalogSkill = {
+  name: string;
+  description: string;
+  source: string;
+  path: string;
+  state: SkillState;
+  error?: string;
+};
 export type SkillEdit = Pick<HiveSkill, "name" | "description" | "tags" | "content" | "status">;
