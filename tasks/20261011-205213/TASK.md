@@ -1,6 +1,6 @@
 # Skill changes reach open sessions
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 100
 - TAGS: feat,ready-for-agent
 

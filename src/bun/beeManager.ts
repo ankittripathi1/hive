@@ -62,6 +62,8 @@ export class BeeManager {
   private interrupted = new Set<string>();
   private runtimes = new Map<string, Runtime>();
   private runtimeGeneration = new Map<string, number>();
+  // The skill list each live Claude runtime started with, to spot changes.
+  private runtimeSkills = new Map<string, string>();
   private manualCompactions = new Set<string>();
   private deferredReports = new Map<string, string[]>();
   private limits = new Map<ProviderId, PlanLimits>();
@@ -218,7 +220,17 @@ export class BeeManager {
       handoffBrief: undefined,
       blocks: [...bee.blocks, ...(skillContext?.names.length ? [{ kind: "note" as const, text: `Hive skills supplied: ${skillContext.names.join(", ")}` }] : []), block],
     });
+    if (!bee.busy) this.restartForSkills(bee);
     this.runtimeFor(beeId).send(outgoing, images, kind === "user" ? id : undefined);
+  }
+
+  // Claude reads its skill list only when a session starts. If the Skills
+  // page changed it since, start the session again; it resumes the same
+  // conversation. Codex and OpenCode read the list per thread or turn.
+  private restartForSkills(bee: Bee) {
+    if (bee.provider !== "claude" || !this.runtimes.has(bee.id)) return;
+    if (this.runtimeSkills.get(bee.id) === JSON.stringify(this.hooks.extrasFor?.(bee)?.skills)) return;
+    this.dropRuntime(bee.id);
   }
 
   // Cuts the chat back to just before one of the user's messages, in Hive and
@@ -643,6 +655,7 @@ export class BeeManager {
     if (live) return live;
 
     const bee = this.get(beeId);
+    const extras = this.hooks.extrasFor?.(bee);
     const runtime: Runtime = this.engines[bee.provider].start({
       cwd: bee.worktree?.path ?? bee.cwd,
       model: bee.model,
@@ -652,9 +665,10 @@ export class BeeManager {
       autoCompactTokens: this.hooks.autoCompactTokens?.(),
       onEvent: (e) => this.handle(beeId, runtime, e),
       askPermission: (request, signal) => this.askPermission(beeId, request, signal),
-      extras: this.hooks.extrasFor?.(bee),
+      extras,
     });
     this.runtimes.set(beeId, runtime);
+    this.runtimeSkills.set(beeId, JSON.stringify(extras?.skills));
     return runtime;
   }
 
@@ -687,12 +701,19 @@ export class BeeManager {
     this.titles.delete(beeId);
     this.learning.get(beeId)?.abort();
     this.learning.delete(beeId);
+    this.dropRuntime(beeId);
+  }
+
+  // Closes the live session and forgets its state. Background title and
+  // skill jobs keep running, since they don't use the session.
+  private dropRuntime(beeId: string) {
     this.interrupted.delete(beeId);
     this.runtimeGeneration.set(beeId, (this.runtimeGeneration.get(beeId) ?? 0) + 1);
     this.manualCompactions.delete(beeId);
     this.deferredReports.delete(beeId);
     this.runtimes.get(beeId)?.close();
     this.runtimes.delete(beeId);
+    this.runtimeSkills.delete(beeId);
   }
 
   private dropRequest(beeId: string, requestId: string) {
@@ -709,6 +730,7 @@ export class BeeManager {
     if (this.runtimes.get(beeId) !== runtime) return;
     if (e.type === "exited") {
       this.runtimes.delete(beeId);
+      this.runtimeSkills.delete(beeId);
       this.manualCompactions.delete(beeId);
     }
     if (e.type === "limits") {
