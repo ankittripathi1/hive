@@ -4,6 +4,7 @@ import type { Block } from "../../shared/bee";
 import { BlockRow } from "./BlockRow";
 import { ChatMinimap } from "./ChatMinimap";
 import { Thinking } from "./Thinking";
+import { observeTranscriptScroll } from "../lib/transcriptScroll";
 
 type Props = {
   blocks: Block[];
@@ -47,32 +48,28 @@ function toTurns(blocks: Block[], busy: boolean): (Block | Turn)[] {
 export function Transcript({ blocks, busy, empty, onRewind, onEdit }: Props) {
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  const following = useRef(true);
+  const follower = useRef<ReturnType<typeof observeTranscriptScroll> | null>(null);
   const [newActivity, setNewActivity] = useState(false);
 
   function jumpToLatest() {
-    const el = viewport.current;
-    if (!el || !el.clientHeight) return;
-    following.current = true;
-    el.scrollTop = el.scrollHeight;
-    setNewActivity(false);
+    follower.current?.jumpToLatest();
   }
-
-  useLayoutEffect(() => {
-    if (following.current) jumpToLatest();
-    else setNewActivity(true);
-  }, [blocks, busy]);
 
   // Streaming text, images and the composer can change height without a new block.
   useLayoutEffect(() => {
     if (!viewport.current || !content.current) return;
-    const observer = new ResizeObserver(() => {
-      if (following.current) jumpToLatest();
-    });
-    observer.observe(viewport.current);
-    observer.observe(content.current);
-    return () => observer.disconnect();
+    const scroll = observeTranscriptScroll(viewport.current, content.current, () => setNewActivity(false));
+    follower.current = scroll;
+    return () => {
+      scroll.disconnect();
+      follower.current = null;
+    };
   }, [blocks.length === 0]);
+
+  useLayoutEffect(() => {
+    if (follower.current?.following) jumpToLatest();
+    else if (follower.current) setNewActivity(true);
+  }, [blocks, busy]);
 
   const items = toTurns(blocks, busy);
   const userIndex = new Map<Block | Turn, number>();
@@ -92,14 +89,9 @@ export function Transcript({ blocks, busy, empty, onRewind, onEdit }: Props) {
       <div
         ref={viewport}
         className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
-        onScroll={(event) => {
-          const el = event.currentTarget;
-          if (!el.clientHeight) return;
-          following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
-          if (following.current) setNewActivity(false);
-        }}
       >
-        <div ref={content} className="mx-auto w-full max-w-4xl space-y-5 px-6 py-6 text-[0.9375rem] leading-relaxed">
+        {/* Below 62rem there's no free margin beside the column, so it makes room for the minimap. */}
+        <div ref={content} className={`mx-auto w-full max-w-4xl space-y-8 px-6 py-8 text-[0.9375rem] leading-relaxed ${labels.length >= 2 ? "@max-[62rem]:pr-14" : ""}`}>
           {items.map((item, i) =>
             item.kind === "turn" ? (
               <div key={i} className="space-y-2">
