@@ -1,10 +1,10 @@
-import { readdir, realpath } from "node:fs/promises";
+import { readdir, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { DiffHunk, FileContent, FileDiff } from "../shared/files";
 
 // Runs git without a shell and returns its output, error text and exit code.
 // --literal-pathspecs makes git treat file names as plain names, not patterns.
-async function git(cwd: string, args: string[]) {
+export async function git(cwd: string, args: string[]) {
   const process = Bun.spawn(["git", "--literal-pathspecs", ...args], {
     cwd,
     stdin: "ignore",
@@ -20,14 +20,14 @@ async function git(cwd: string, args: string[]) {
 }
 
 // Like git(), but throws with git's own message when it fails.
-async function checkedGit(cwd: string, args: string[]) {
+export async function checkedGit(cwd: string, args: string[]) {
   const result = await git(cwd, args);
   if (result.code !== 0) throw new Error(result.error.trim() || "Git failed");
   return result.output;
 }
 
 // Splits git's NUL-separated (-z) output into paths.
-function paths(output: string) {
+export function paths(output: string) {
   return output.split("\0").filter(Boolean);
 }
 
@@ -63,7 +63,7 @@ function assertInside(cwd: string, path: string) {
 }
 
 // Resolves a project-relative path and makes sure it stays inside the project.
-async function safePath(cwd: string, path: string) {
+export async function safePath(cwd: string, path: string) {
   const root = resolve(cwd);
   const target = resolve(root, path);
   assertInside(root, target);
@@ -82,7 +82,7 @@ export async function readFile(cwd: string, path: string): Promise<FileContent> 
 }
 
 // Hunk headers reset both counters. Added lines advance only the new counter.
-function parseHunks(patch: string): DiffHunk[] {
+export function parseHunks(patch: string): DiffHunk[] {
   const hunks: DiffHunk[] = [];
   let hunk: DiffHunk | undefined;
   let oldNo = 0;
@@ -153,4 +153,34 @@ export async function getDiff(cwd: string, base?: string): Promise<FileDiff[]> {
     });
   }
   return diffs.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+// Read-only previews stay within the selected project, including through symlinks.
+export async function readProjectFile(cwd: string, path: string): Promise<string> {
+  const target = await safePath(cwd, path);
+  if (!(await stat(target)).isFile()) throw new Error("Select a file to preview");
+  const limit = 512 * 1024;
+  const bytes = new Uint8Array(await Bun.file(target).slice(0, limit + 1).arrayBuffer());
+  if (bytes.length > limit) throw new Error("Files larger than 512 KB can be opened in your editor");
+  if (bytes.includes(0)) throw new Error("Binary files cannot be previewed as text");
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
+
+// A file git doesn't track yet, shown as one hunk that adds every line.
+export async function untrackedDiff(cwd: string, path: string): Promise<FileDiff> {
+  const file = Bun.file(await safePath(cwd, path));
+  const binary = new Uint8Array(await file.slice(0, 8192).arrayBuffer()).includes(0);
+  const content = binary ? "" : await file.text();
+  const lines = content === "" ? [] : content.split("\n");
+  if (content.endsWith("\n")) lines.pop();
+  return {
+    path,
+    status: "added",
+    binary,
+    hunks: lines.length === 0 ? [] : [{
+      header: `@@ -0,0 +1,${lines.length} @@`,
+      lines: lines.map((text, index) => ({ kind: "add", text, newNo: index + 1 })),
+    }],
+  };
 }
