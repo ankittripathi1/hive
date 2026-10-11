@@ -1,6 +1,6 @@
 # Manual skills and the composer menu
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 100
 - TAGS: feat,ready-for-agent
 

@@ -1,5 +1,5 @@
 import "./log";
-import { mergeCommands } from "../shared/commands";
+import { applySkillStates, mergeCommands } from "../shared/commands";
 import { BrowserView, BrowserWindow, Updater, Utils } from "electrobun/main";
 import type { HiveRPC, NotesKind } from "../shared/rpc";
 import { claudeEngine } from "./engines/claude";
@@ -188,7 +188,10 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       listCommands: async (params) =>
         "beeId" in params
           ? bees.listCommands(params.beeId)
-          : mergeCommands(params.provider, await engines[params.provider].listCommands?.(params.cwd) ?? []),
+          : mergeCommands(params.provider, applySkillStates(
+            await engines[params.provider].listCommands?.(params.cwd) ?? [],
+            catalog.list([params.cwd]),
+          )),
       refreshContext: ({ beeId }) => bees.refreshContext(beeId),
       interrupt: ({ beeId }) => bees.interrupt(beeId),
       openExternal: ({ url }) => {
@@ -259,6 +262,7 @@ const bees: BeeManager = new BeeManager(engines, new BeeStore(DB_PATH), {
   onBeeDeleted: (beeId) => rpc.send.beeDeleted({ beeId }),
   onLimits: (limits) => rpc.send.limitsUpdated(limits),
   onAttention: (bee, reason) => queen.report(bee, reason),
+  catalogSkills: (cwd) => catalog.list([cwd]),
   extrasFor: (bee) => ({
     ...(bee.role === "queen" ? queen.extras() : {}),
     skills: catalog.plan(bee.worktree?.path ?? bee.cwd).on,

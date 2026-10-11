@@ -14,6 +14,7 @@ export type SlashCommand = {
   argumentHint?: string;
   aliases?: string[];
   kind?: "skill"; // a provider skill, not a built-in command
+  manual?: boolean; // a Manual skill: the agent can't see it, but the user can call it
 };
 
 export type ContextUsage = {

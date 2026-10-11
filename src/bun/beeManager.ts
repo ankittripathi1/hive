@@ -1,4 +1,6 @@
-import { mergeCommands, sessionCommands, codexCommandLimits, type CommandResult } from "../shared/commands";
+import { applySkillStates, mergeCommands, sessionCommands, codexCommandLimits, type CommandResult } from "../shared/commands";
+import type { CatalogSkill } from "../shared/skills";
+import { readFileSync } from "node:fs";
 import {
   ACCESS_LABELS,
   emptyUsage,
@@ -33,6 +35,8 @@ type Hooks = {
   onAttention?: (bee: Bee, reason: "turn_done" | "permission") => void;
   // Extra setup for a bee's session, like the Queen's tools. Asked each time a session starts.
   extrasFor?: (bee: Bee) => SessionExtras | undefined;
+  // The SKILL.md skills a session in `cwd` can call, with their states.
+  catalogSkills?: (cwd: string) => CatalogSkill[];
   // The context size at which sessions compact, from the settings. Asked each time a session starts.
   autoCompactTokens?: () => number;
   // Answers a permission request without asking the user, or returns
@@ -181,7 +185,8 @@ export class BeeManager {
   // shows differently and is marked "[Hive]" for the model.
   // The first message supplies a provisional title until the completed reply
   // provides enough context for a background summary.
-  send(beeId: string, text: string, kind: "user" | "report" = "user", images: ImageRef[] = []) {
+  // `modelText` replaces `text` in what the agent gets; the transcript still shows `text`.
+  send(beeId: string, text: string, kind: "user" | "report" = "user", images: ImageRef[] = [], modelText?: string) {
     const bee = this.get(beeId);
     if (bee.compacting || this.manualCompactions.has(beeId)) {
       // Workers can report while Queen Bee is compacting; deliver those afterwards.
@@ -194,7 +199,7 @@ export class BeeManager {
     const title =
       bee.title === NEW_TITLE && kind === "user" ? titleFrom(text || "Image") : bee.title;
     // After a provider switch, the first message also carries the handoff brief.
-    const message = kind === "report" ? `[Hive] ${text}` : text;
+    const message = kind === "report" ? `[Hive] ${text}` : modelText ?? text;
     const withBrief = bee.handoffBrief ? `${bee.handoffBrief}\n\n---\n\n${message}` : message;
     // Put portable procedures in the message itself: resumed threads and
     // providers without custom-tool support receive the same skill context.
@@ -262,7 +267,11 @@ export class BeeManager {
   async listCommands(beeId: string): Promise<SlashCommand[]> {
     const bee = this.get(beeId);
     const native = (await this.runtimeFor(beeId).listCommands?.()) ?? [];
-    return mergeCommands(bee.provider, native);
+    return mergeCommands(bee.provider, applySkillStates(native, this.catalogFor(bee)));
+  }
+
+  private catalogFor(bee: Bee): CatalogSkill[] {
+    return this.hooks.catalogSkills?.(bee.worktree?.path ?? bee.cwd) ?? [];
   }
 
   // Built-ins operate on session state; only discovered provider commands
@@ -408,6 +417,14 @@ export class BeeManager {
         this.save({ ...forked, providerSessionId: sessionId, contextStart: current.contextStart, transcriptStart: current.transcriptStart, blocks: [...current.blocks] });
         return { action: "open", beeId: forked.id };
       }
+    }
+    // An Off skill can't be called. A Manual skill is hidden from the agent,
+    // so Hive sends its SKILL.md text with the task.
+    const skill = this.catalogFor(bee).find((s) => s.name === name);
+    if (skill?.state === "off") throw new Error(`/${name} is Off. Turn it On in Settings > Skills to use it.`);
+    if (skill?.state === "manual") {
+      const body = readFileSync(skill.path, "utf8").trimEnd();
+      return this.send(beeId, text.trim(), "user", [], args ? `${body}\n\n[Current request]\n\n${args}` : body);
     }
     if (bee.provider === "codex" && codexCommandLimits[name]) throw new Error(codexCommandLimits[name]);
     if (bee.handoffBrief) throw new Error("Send a message to establish the new provider's context before running a command.");

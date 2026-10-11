@@ -263,6 +263,9 @@ export function Composer({
                 >
                   <Icon className="size-4 shrink-0 text-muted-foreground" />
                   <span className="shrink-0 font-medium">/{command.name}</span>
+                  {command.manual && (
+                    <span className="shrink-0 rounded border px-1 text-[11px] leading-4 text-muted-foreground">manual</span>
+                  )}
                   <span className="min-w-0 truncate text-muted-foreground">{command.description}</span>
                 </button>
               );
