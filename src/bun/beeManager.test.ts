@@ -6,8 +6,10 @@ import { SkillStore } from "./skills";
 import { BeeManager } from "./beeManager";
 import { BeeStore } from "./beeStore";
 import type { Engine, Runtime, StartOptions } from "./engines/types";
+import { emptyUsage } from "../shared/bee";
+import type { generateSessionTitle } from "./sessionTitle";
 
-function fixture(provider: "codex" | "claude" | "ollama" = "codex", overrides: Partial<Runtime> = {}, skills?: SkillStore, autoLearn = false) {
+function fixture(provider: "codex" | "claude" | "ollama" = "codex", overrides: Partial<Runtime> = {}, skills?: SkillStore, autoLearn = false, generateTitle: typeof generateSessionTitle = async () => ({ usage: emptyUsage, costUsd: 0 })) {
   const starts: StartOptions[] = [];
   const sent: string[] = [];
   let closes = 0;
@@ -24,7 +26,7 @@ function fixture(provider: "codex" | "claude" | "ollama" = "codex", overrides: P
   };
   const store = new BeeStore(":memory:");
   const manager = new BeeManager({ claude: engine, codex: engine, ollama: engine, opencode: engine }, store, {
-    onBee: () => {}, onBeeDeleted: () => {}, onLimits: () => {}, autoLearnSkills: () => autoLearn,
+    onBee: () => {}, onBeeDeleted: () => {}, onLimits: () => {}, autoLearnSkills: () => autoLearn, generateTitle,
   }, skills);
   const bee = manager.create("/private/tmp", provider, "test-model");
   return { manager, engine, bee, store, starts, sent, get closes() { return closes; } };
@@ -297,4 +299,38 @@ test("disabled learning and interrupted turns do not start background sessions",
     live.onEvent(skillDone);
     expect(f.starts).toHaveLength(1);
   }
+});
+
+test("automatic titles summarize a completed reply once and preserve manual renames", async () => {
+  let calls = 0;
+  const f = fixture("codex", {}, undefined, false, async () => {
+    calls++;
+    return { title: "Sidebar resizing and scroll position", usage: { ...emptyUsage, output: 4 }, costUsd: 0.01 };
+  });
+  f.manager.send(f.bee.id, "Can you make these changes?");
+  const live = f.starts[0];
+  live.onEvent({ type: "text", text: "Improved the sidebar and fixed the chat scroll position." });
+  live.onEvent({ type: "turn_done", usage: emptyUsage, costUsd: 0 });
+  await Bun.sleep(0);
+  expect(f.manager.find(f.bee.id)).toMatchObject({ title: "Sidebar resizing and scroll position", autoTitle: false, costUsd: 0.01 });
+  await f.manager.submit(f.bee.id, "/rename My sidebar work");
+  f.manager.send(f.bee.id, "One more adjustment");
+  live.onEvent({ type: "text", text: "Adjusted." });
+  live.onEvent({ type: "turn_done", usage: emptyUsage, costUsd: 0 });
+  await Bun.sleep(0);
+  expect(calls).toBe(1);
+  expect(f.manager.find(f.bee.id)!.title).toBe("My sidebar work");
+});
+
+test("a late title cannot overwrite a manual rename", async () => {
+  let finish!: (title: string) => void;
+  const pending = new Promise<string>((resolve) => { finish = resolve; });
+  const f = fixture("codex", {}, undefined, false, async () => ({ title: await pending, usage: emptyUsage, costUsd: 0 }));
+  f.manager.send(f.bee.id, "Fix the layout");
+  f.starts[0].onEvent({ type: "text", text: "Adjusted the sidebar." });
+  f.starts[0].onEvent({ type: "turn_done", usage: emptyUsage, costUsd: 0 });
+  await f.manager.submit(f.bee.id, "/rename Keep this name");
+  finish("Generated sidebar title");
+  await Bun.sleep(0);
+  expect(f.manager.find(f.bee.id)!.title).toBe("Keep this name");
 });

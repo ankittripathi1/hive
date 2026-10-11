@@ -109,6 +109,7 @@ export type Bee = {
   role: "queen" | "worker"; // there is one Queen; every other session is a worker
   startedBy: "user" | "queen"; // the Queen gets reports about the bees it started
   title: string;
+  autoTitle?: boolean; // provisional title awaiting a summary; false for manual/generated titles
   cwd: string;
   provider: ProviderId;
   model: string;

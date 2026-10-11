@@ -20,8 +20,10 @@ import { createWorktree, mergeWorktree, removeWorktree } from "./git";
 import { handoffBrief } from "./handoff";
 import type { SkillStore } from "./skills";
 import { learnSkill, learningTurn } from "./skillLearning";
+import { generateSessionTitle } from "./sessionTitle";
 
 type Hooks = {
+  generateTitle?: typeof generateSessionTitle;
   autoLearnSkills?: () => boolean;
   onSkillsChanged?: () => void;
   onBee: (bee: Bee) => void; // a bee changed
@@ -52,6 +54,7 @@ type CreateOptions = {
 export class BeeManager {
   private bees = new Map<string, Bee>();
   private learning = new Map<string, AbortController>();
+  private titles = new Map<string, AbortController>();
   private interrupted = new Set<string>();
   private runtimes = new Map<string, Runtime>();
   private runtimeGeneration = new Map<string, number>();
@@ -75,6 +78,7 @@ export class BeeManager {
       // Bees saved before roles existed are workers started by the user.
       const bee: Bee = {
         ...saved,
+        autoTitle: saved.autoTitle ?? (saved.role !== "queen" && (saved.title === NEW_TITLE || saved.title === titleFrom(saved.blocks.find((block) => block.kind === "user")?.text ?? ""))),
         role: saved.role ?? "worker",
         startedBy: saved.startedBy ?? "user",
         archived: saved.archived ?? false,
@@ -123,6 +127,7 @@ export class BeeManager {
       role: opts.role ?? "worker",
       startedBy: opts.startedBy ?? "user",
       title: opts.title ?? NEW_TITLE,
+      autoTitle: !opts.title && opts.role !== "queen",
       cwd,
       provider,
       model: model || DEFAULT_MODELS[provider],
@@ -174,8 +179,8 @@ export class BeeManager {
   // bee, since Claude Code reads it right away. A "report" is Hive itself
   // writing to an agent (a report to the Queen, or a request to a bee); it
   // shows differently and is marked "[Hive]" for the model.
-  // The first user message also becomes the title, so the sidebar shows what
-  // each bee is for.
+  // The first message supplies a provisional title until the completed reply
+  // provides enough context for a background summary.
   send(beeId: string, text: string, kind: "user" | "report" = "user", images: ImageRef[] = []) {
     const bee = this.get(beeId);
     if (bee.compacting || this.manualCompactions.has(beeId)) {
@@ -293,6 +298,7 @@ export class BeeManager {
           ...current, providerSessionId: undefined, handoffBrief: undefined,
           context: undefined, compacting: false, permissionRequests: [],
           title: args || current.title,
+          autoTitle: args ? false : current.autoTitle,
           contextStart: current.blocks.length,
           transcriptStart: builtin.name === "clear" ? current.blocks.length : current.transcriptStart,
           blocks: [...current.blocks, { kind: "note", text: "Started fresh agent context. Earlier messages remain saved in Hive." }],
@@ -330,7 +336,7 @@ export class BeeManager {
           await this.runtimeFor(beeId).rename!(args);
           ready();
         }
-        this.save({ ...this.get(beeId), title: args }); return;
+        this.save({ ...this.get(beeId), title: args, autoTitle: false }); return;
       case "status":
         noArgs();
         note(`Provider: ${this.engines[bee.provider].name}\nModel: ${bee.model}\nReasoning: ${bee.effort ?? DEFAULT_EFFORT}\nPermissions: ${ACCESS_LABELS[bee.access]}\nWorkspace: ${bee.worktree?.path ?? bee.cwd}\nSession: ${bee.providerSessionId ?? "not started"}\nContext: ${bee.context ? `${bee.context.used.toLocaleString()} / ${bee.context.window.toLocaleString()} tokens${bee.context.estimated ? " (estimated)" : ""}` : "not measured"}\nLifetime tokens: ${bee.usage.input} input, ${bee.usage.output} output, ${bee.usage.cacheRead} cache read, ${bee.usage.cacheWrite} cache write`);
@@ -660,6 +666,8 @@ export class BeeManager {
 
   // Ends the bee's live session, if it has one.
   private closeRuntime(beeId: string) {
+    this.titles.get(beeId)?.abort();
+    this.titles.delete(beeId);
     this.learning.get(beeId)?.abort();
     this.learning.delete(beeId);
     this.interrupted.delete(beeId);
@@ -700,7 +708,10 @@ export class BeeManager {
     const bee = applyEvent(this.get(beeId), e);
     if (e.type === "turn_done") {
       const stopped = this.interrupted.delete(beeId);
-      if (!stopped && !this.manualCompactions.has(beeId)) this.learnInBackground(bee);
+      if (!stopped && !this.manualCompactions.has(beeId)) {
+        this.learnInBackground(bee);
+        this.titleInBackground(bee);
+      }
     }
     this.save(bee);
     // Manual compaction is maintenance, not completed worker work to report.
@@ -724,6 +735,27 @@ export class BeeManager {
       if (!controller.signal.aborted) console.error("Background skill learning:", err);
     }).finally(() => {
       if (this.learning.get(bee.id) === controller) this.learning.delete(bee.id);
+    });
+  }
+
+  private titleInBackground(bee: Bee) {
+    if (!bee.autoTitle || bee.role !== "worker" || this.titles.has(bee.id) || !bee.blocks.slice(bee.contextStart ?? 0).some((block) => block.kind === "text")) return;
+    const controller = new AbortController();
+    this.titles.set(bee.id, controller);
+    const generate = this.hooks.generateTitle ?? generateSessionTitle;
+    void generate(this.engines[bee.provider], bee, controller.signal).then((result) => {
+      const current = this.bees.get(bee.id);
+      if (!current || controller.signal.aborted) return;
+      const usage = { ...current.usage };
+      for (const key of ["input", "output", "cacheRead", "cacheWrite"] as const) usage[key] += result.usage[key];
+      const canRename = result.title && current.autoTitle && current.contextStart === bee.contextStart;
+      this.save({ ...current, usage, costUsd: current.costUsd + result.costUsd,
+        ...(canRename ? { title: result.title!, autoTitle: false } : {}),
+      });
+    }).catch((err) => {
+      if (!controller.signal.aborted) console.error("Background session title:", err);
+    }).finally(() => {
+      if (this.titles.get(bee.id) === controller) this.titles.delete(bee.id);
     });
   }
 
