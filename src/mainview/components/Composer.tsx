@@ -1,4 +1,4 @@
-import { TASK_DRAG_TYPE, parseTaskAttachment, withTaskAttachments, type TaskAttachment } from "../lib/taskAttachment";
+import { TASK_DRAG_TYPE, expandTaskRefs, insertTaskTitle, parseTaskAttachment, taskRanges, type TaskAttachment } from "../lib/taskAttachment";
 import { mergeCommands } from "../../shared/commands";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -67,6 +67,8 @@ type Pending = ImageUpload & { preview: string };
 // The message box at the bottom of a chat. Enter sends, Shift+Enter adds a
 // line. It grows with the text up to a limit. Images can be pasted, dropped
 // on it, or picked with the paperclip; they show as thumbnails until sent.
+// A task dragged from the task list goes in at the caret as its highlighted
+// title. On send, the title is swapped for the task's file path or issue URL.
 // The footer holds attach and pickers on the left, and the trailing picker
 // plus Send (or Stop) on the right. Typing "/" at the start of a word opens
 // the command menu above, for the word under the caret. The mic button and
@@ -105,7 +107,7 @@ export function Composer({
   const [skillsOnly, setSkillsOnly] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const listId = useId();
-  const mirror = useRef<HTMLDivElement>(null);
+  const mirror = useRef<HTMLDivElement | null>(null);
   const dictation = useComposerDictation({
     active,
     text,
@@ -114,6 +116,19 @@ export function Composer({
     placeCaret: (at) => (nextCursor.current = at),
   });
   const dictating = dictation.phase !== "idle";
+  const taskTitles = taskRanges(text, tasks);
+  // Spans the overlay styles: task titles, then dictated words that don't overlap one.
+  const volatile = dictation.volatile;
+  const marks = [
+    ...taskTitles.map((r) => ({ from: r.from, to: r.to, className: "rounded-sm bg-primary/15 text-primary" })),
+    ...(volatile && !taskTitles.some((r) => volatile.from < r.to && volatile.to > r.from)
+      ? [{ from: volatile.from, to: volatile.to, className: "text-muted-foreground" }]
+      : []),
+  ].sort((a, b) => a.from - b.from);
+  // Forget tasks whose title was edited out of the text.
+  useEffect(() => {
+    if (taskTitles.length !== tasks.length) setTasks(taskTitles.map((r) => r.task));
+  }, [text]);
   const token = slashTokenAt(text, cursor);
   const query = token?.query;
   const commandOpen = !!token && !dismissed;
@@ -215,12 +230,12 @@ export function Composer({
     if (disabled || submitting) return;
     // A live dictation stops first, so its last words go out with the message.
     const message = await dictation.finish();
-    if (!message.trim() && images.length === 0 && tasks.length === 0) return;
+    if (!message.trim() && images.length === 0) return;
     setSubmitting(true);
     setError("");
     try {
       await onSubmit(
-        withTaskAttachments(message, tasks),
+        expandTaskRefs(message, tasks),
         images.map(({ preview: _preview, ...upload }) => upload),
       );
       setText((current) => (current === message ? "" : current));
@@ -301,25 +316,19 @@ export function Composer({
           if (isTask) {
             const task = parseTaskAttachment(e.dataTransfer.getData(TASK_DRAG_TYPE));
             if (!task) { setError("Couldn't attach that task. Try dragging it again."); return; }
-            setTasks((current) => current.some((item) => item.key === task.key) ? current : [...current, task]);
             setError("");
+            // Already in the text: don't add it twice.
+            if (taskTitles.some((r) => r.task.key === task.key)) { box.current?.focus(); return; }
+            const next = insertTaskTitle(text, box.current?.selectionStart ?? text.length, task.title);
+            nextCursor.current = next.cursor;
+            setText(next.text);
+            setTasks((current) => [...current.filter((item) => item.key !== task.key), task]);
             box.current?.focus();
           } else {
             void addFiles(e.dataTransfer.files);
           }
         }}
       >
-        {tasks.length > 0 && (
-          <div aria-label="Attached tasks" className="flex flex-wrap gap-1.5 px-3 pt-3">
-            {tasks.map((task) => (
-              <span key={task.key} className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-primary/20 bg-primary/10 py-1 pr-1 pl-2 text-xs">
-                <FileDiff className="size-3.5 shrink-0 text-primary" />
-                <span className="truncate" title={task.title}>{task.title}</span>
-                <button type="button" aria-label={`Remove task: ${task.title}`} onClick={() => setTasks((current) => current.filter((item) => item.key !== task.key))} className="grid size-5 shrink-0 place-items-center rounded hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring"><X className="size-3" /></button>
-              </span>
-            ))}
-          </div>
-        )}
         {images.length > 0 && (
           <div className="flex flex-wrap gap-2 px-3 pt-3">
             {images.map((img, i) => (
@@ -375,6 +384,17 @@ export function Composer({
           }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
+            // Backspace or Delete next to a task title removes the whole title.
+            const at = e.currentTarget.selectionStart;
+            if ((e.key === "Backspace" || e.key === "Delete") && at === e.currentTarget.selectionEnd) {
+              const hit = taskTitles.find((r) => e.key === "Backspace" ? r.from < at && at <= r.to : r.from <= at && at < r.to);
+              if (hit) {
+                e.preventDefault();
+                nextCursor.current = hit.from;
+                setText(text.slice(0, hit.from) + text.slice(hit.to));
+                return;
+              }
+            }
             if (commandOpen) {
               if ((e.key === "ArrowDown" || e.key === "ArrowUp") && suggestions.length) {
                 e.preventDefault();
@@ -408,19 +428,27 @@ export function Composer({
           // min-h: a hidden tab measures scrollHeight as 0; never collapse the box.
           className={cn(
             "block min-h-[2.625rem] w-full resize-none bg-transparent px-4 pt-3.5 pb-2 text-sm outline-none placeholder:text-muted-foreground",
-            dictation.volatile && "text-transparent caret-foreground",
+            marks.length > 0 && "text-transparent caret-foreground",
           )}
         />
-        {/* While words may still change, this copy of the text draws them grey over the box. */}
-        {dictation.volatile && (
+        {/* A copy of the text drawn over the box. It highlights task titles, and
+            draws dictated words that may still change in grey. */}
+        {marks.length > 0 && (
           <div
-            ref={mirror}
+            ref={(el) => {
+              mirror.current = el;
+              if (el && box.current) el.scrollTop = box.current.scrollTop;
+            }}
             aria-hidden
-            className="pointer-events-none absolute inset-0 overflow-hidden px-4 pt-3.5 pb-2 text-sm break-words whitespace-pre-wrap"
+            className="hive-composer-mirror pointer-events-none absolute inset-0 overflow-hidden px-4 pt-3.5 pb-2 text-sm break-words whitespace-pre-wrap"
           >
-            {text.slice(0, dictation.volatile.from)}
-            <span className="text-muted-foreground">{text.slice(dictation.volatile.from, dictation.volatile.to)}</span>
-            {text.slice(dictation.volatile.to)}
+            {marks.map((mark, i) => (
+              <span key={i}>
+                {text.slice(i ? marks[i - 1].to : 0, mark.from)}
+                <span className={mark.className}>{text.slice(mark.from, mark.to)}</span>
+              </span>
+            ))}
+            {text.slice(marks[marks.length - 1].to)}
           </div>
         )}
         </div>
@@ -482,7 +510,7 @@ export function Composer({
             className="rounded-md"
             title={busy ? "Stop the current turn" : "Send"}
             aria-label={busy ? "Stop the current turn" : "Send"}
-            disabled={!busy && (disabled || submitting || (!text.trim() && images.length === 0 && tasks.length === 0))}
+            disabled={!busy && (disabled || submitting || (!text.trim() && images.length === 0))}
             onClick={busy ? onStop : send}
           >
             {busy ? <Square className="fill-current" /> : <ArrowUp />}

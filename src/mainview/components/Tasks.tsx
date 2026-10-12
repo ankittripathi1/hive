@@ -134,7 +134,7 @@ function SourceList({ cwd, source, show, showHeading, selected, onSelect }: Sour
                   const attachment = taskAttachment(cwd, task);
                   event.dataTransfer.effectAllowed = "copy";
                   event.dataTransfer.setData(TASK_DRAG_TYPE, JSON.stringify(attachment));
-                  event.dataTransfer.setData("text/plain", attachment.prompt);
+                  event.dataTransfer.setData("text/plain", attachment.ref);
                 }}
                 onClick={() => onSelect(task)}
                 className={cn(
