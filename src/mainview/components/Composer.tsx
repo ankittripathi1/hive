@@ -249,9 +249,9 @@ export function Composer({
   }
 
   return (
-    <div className={cn("relative mx-auto w-full max-w-4xl", welcome ? "hive-welcome-composer" : "px-6 pt-3 pb-5")}>
+    <div className={cn("relative", welcome ? "hive-welcome-composer mx-auto w-full" : "hive-chat-column pt-2 pb-3")}>
       {commandOpen && (
-        <div className={cn("absolute bottom-full z-30 mb-2 overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-lg", welcome ? "inset-x-0" : "right-6 left-6")}>
+        <div className="absolute inset-x-0 bottom-full z-30 mb-2 overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg">
           <div
             id={listId}
             role="listbox"
@@ -295,7 +295,7 @@ export function Composer({
       )}
       <div
         className={cn(
-          "hive-composer rounded-xl border border-border/70 bg-card focus-within:border-foreground/30",
+          "hive-composer rounded-lg border border-border/70 bg-card focus-within:border-foreground/30",
           dragging && "border-primary/60 bg-primary/5",
         )}
         onDragOver={(e) => {

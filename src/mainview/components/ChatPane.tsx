@@ -2,7 +2,7 @@ import { Dialog } from "radix-ui";
 import type { CommandResult } from "../../shared/commands";
 import { useCallback, useEffect, useState } from "react";
 import { DEFAULT_EFFORT, DEFAULT_MODELS } from "../../shared/config";
-import { Crown, Folder, GitBranch, GitMerge, Compass, ListTodo, Bug } from "lucide-react";
+import { Folder, GitMerge, Compass, ListTodo, Bug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -21,7 +21,7 @@ import {
   type ProviderId,
   type ProviderInfo,
 } from "../../shared/bee";
-import { beeStatus, timeAgo } from "../lib/format";
+import { timeAgo } from "../lib/format";
 import { rpc } from "../rpc";
 import { ModelPicker } from "./ModelPicker";
 import { Honeycomb } from "./Honeycomb";
@@ -248,13 +248,17 @@ export function ChatPane({
           />
         )}
         {bee && <ContextControl key={`${bee.id}:${bee.provider}`} bee={bee} active={active} />}
+        {bee?.worktree && !bee.busy && (
+          <Button size="sm" variant="ghost" disabled={!active} onClick={() => rpc.request.mergeBee({ beeId: bee.id })}>
+            <GitMerge />
+            Merge
+          </Button>
+        )}
       </Composer>
   );
 
   return (
     <main className="flex min-w-0 flex-1 flex-col">
-      <ChatHeader bee={bee} cwd={cwd} />
-
       {!!bee?.transcriptStart && (
         <button type="button" onClick={() => setShowHistory((v) => !v)} className="mx-auto mt-2 rounded-md px-3 py-1 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
           {showHistory ? "Hide earlier messages" : "Show saved messages from before /clear"}
@@ -273,7 +277,7 @@ export function ChatPane({
 
       {/* Oldest request first. The next one shows after this one is answered. */}
       {bee?.permissionRequests[0] && (
-        <div className="mx-auto w-full max-w-4xl px-6">
+        <div className="hive-chat-column">
           <PermissionPrompt
             key={bee.permissionRequests[0].id}
             request={bee.permissionRequests[0]}
@@ -321,78 +325,6 @@ export function ChatPane({
   );
 }
 
-type HeaderProps = { bee?: Bee; cwd: string };
-
-// The chat's top bar: its project and workspace, status and the Merge
-// button. It doubles as the window's drag area, so the button opts out
-// of dragging.
-function ChatHeader({ bee, cwd }: HeaderProps) {
-  const isQueen = bee?.role === "queen";
-  const project = cwd.split("/").pop();
-
-  return (
-    <header className="hive-toolbar electrobun-webkit-app-region-drag flex min-h-12 shrink-0 items-center gap-3 px-4 py-2">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        {isQueen ? <Crown className="size-4 shrink-0 text-primary" /> : <Folder aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
-        <span title={cwd} className="truncate text-sm font-semibold tracking-tight">
-          {isQueen ? "Queen Bee" : project}
-        </span>
-        {!isQueen && (
-          <span title={bee?.worktree?.branch ?? "Main folder"} className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-            {bee?.worktree ? (
-              <>
-                <GitBranch className="ml-1 size-3 shrink-0" />
-                <span className="truncate">{bee.worktree.branch}</span>
-              </>
-            ) : "Main folder"}
-          </span>
-        )}
-        {bee?.startedBy === "queen" && (
-          <span title="Started by Queen Bee" className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-            <Crown aria-hidden className="size-3 text-primary" />
-            Queen worker
-          </span>
-        )}
-      </div>
-      {bee && <StatusPill bee={bee} />}
-      <div className="electrobun-webkit-app-region-no-drag flex items-center gap-1">
-        {bee?.worktree && !bee.busy && (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => rpc.request.mergeBee({ beeId: bee.id })}
-          >
-            <GitMerge />
-            Merge
-          </Button>
-        )}
-      </div>
-    </header>
-  );
-}
-
-// The bee's state as a small colored label.
-function StatusPill({ bee }: { bee: Bee }) {
-  const status = beeStatus(bee);
-  return (
-    <span
-      role="status"
-      className={cn(
-        "shrink-0 rounded-full px-2 py-0.5 text-xs",
-        status === "needs you" && "bg-ask/10 text-ask",
-        status === "working" && "bg-primary/10 text-primary",
-        status === "waiting" && "bg-muted text-muted-foreground",
-      )}
-    >
-      {bee.compacting
-        ? "Compacting context"
-        : status === "needs you"
-          ? "Needs approval"
-          : status === "working" ? "Working" : "Ready"}
-    </span>
-  );
-}
-
 type EmptyProps = { isQueen: boolean; cwd: string; onPrompt: (text: string) => void; children?: React.ReactNode };
 
 const SESSION_STARTERS = [
@@ -417,21 +349,21 @@ function EmptyChat({ isQueen, cwd, onPrompt, children }: EmptyProps) {
   }
   return (
     <section aria-label="Start a session" className="hive-session-start w-full max-w-[46rem]">
-      <div className="mb-7 flex flex-col items-center text-center">
-        <div aria-hidden="true" className="hive-session-mark mb-5 flex size-11 items-center justify-center rounded-[14px]">
+      <div className="mb-4 flex flex-col items-center text-center">
+        <div aria-hidden="true" className="hive-session-mark mb-3 flex size-9 items-center justify-center rounded-lg">
           <span className="hex flex size-6 items-center justify-center bg-primary"><span className="hex size-2.5 bg-background" /></span>
         </div>
-        <h1 className="text-[clamp(1.75rem,3vw,2.125rem)] leading-tight font-semibold tracking-[-0.035em]">Start something new</h1>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">A question, an idea, a fix. Start here.</p>
-        <span title={cwd} className="mt-4 inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground">
+        <h1 className="text-2xl leading-tight font-medium tracking-tight">Start something new</h1>
+        <p className="mt-1 text-[0.8125rem] leading-relaxed text-muted-foreground">A question, an idea, a fix. Start here.</p>
+        <span title={cwd} className="mt-2 inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground">
           <Folder aria-hidden className="size-3.5 shrink-0" />
           <span className="truncate">{cwd.replace(/^\/Users\/[^/]+/, "~")}</span>
         </span>
       </div>
       {children}
-      <div className="hive-session-starters mt-4 flex flex-wrap items-center justify-center gap-2">
+      <div className="hive-session-starters mt-3 flex flex-wrap items-center justify-center gap-1.5">
         {SESSION_STARTERS.map(({ icon: Icon, title, prompt }) => (
-          <button key={title} type="button" onClick={() => onPrompt(prompt)} className="hive-session-starter inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <button key={title} type="button" onClick={() => onPrompt(prompt)} className="hive-session-starter inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             <Icon aria-hidden className="size-3.5" />
             {title}
           </button>

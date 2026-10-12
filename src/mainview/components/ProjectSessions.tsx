@@ -120,7 +120,7 @@ function SessionList({ bees, activeId, providers, branch, onOpen }: ListProps) {
   const hiddenCount = bees.length - shown.length;
   return (
     <>
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-0.5">
         {shown.map((bee) => (
           <SessionCard
             key={bee.id}
@@ -228,8 +228,7 @@ type CardProps = {
   onClick: () => void;
 };
 
-// One session as a card: the model it runs on and its age (or a status mark
-// while it works or needs you), then its title, then the branch it works on.
+// Two lines per session: title and age/status, then model and branch.
 // On hover the age makes way for a "..." menu with Export, Archive and Delete.
 function SessionCard({ bee, active, model, branch, onClick }: CardProps) {
   const [armed, setArmed] = useState(false); // Delete was clicked once
@@ -239,8 +238,8 @@ function SessionCard({ bee, active, model, branch, onClick }: CardProps) {
   return (
     <div
       className={cn(
-        "group/row relative rounded-lg px-3 py-3 transition-colors",
-        active ? "bg-sidebar-accent ring-1 ring-inset ring-primary/25" : "hover:bg-sidebar-accent/50",
+        "group/row relative rounded-md px-2 py-1.5 transition-colors",
+        active ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/50",
         bee.archived && "opacity-60",
       )}
     >
@@ -250,24 +249,22 @@ function SessionCard({ bee, active, model, branch, onClick }: CardProps) {
         aria-label={bee.title}
         aria-current={active ? "page" : undefined}
         onClick={onClick}
-        className="absolute inset-0 rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
+        className="absolute inset-0 rounded-md focus-visible:outline-2 focus-visible:outline-ring"
       />
-      <div className="pointer-events-none relative flex h-5 items-center gap-1.5 text-xs text-muted-foreground">
-        <ProviderIcon provider={bee.provider} className="size-3.5 shrink-0" />
-        <span className="min-w-0 truncate">{model}</span>
-        <span className="ml-auto shrink-0 group-hover/row:hidden group-focus-within/row:hidden group-has-[[data-state=open]]/row:hidden">
+      <div className="pointer-events-none relative flex h-5 items-center gap-2 text-xs text-muted-foreground">
+        <span className={cn("min-w-0 flex-1 truncate text-[0.8125rem]", active ? "text-foreground" : "text-foreground/85")}>{bee.title}</span>
+        <span className="ml-auto min-w-6 shrink-0 text-right group-hover/row:invisible group-focus-within/row:invisible group-has-[[data-state=open]]/row:invisible">
           {attention ? <StatusDot bee={bee} /> : <span className="tabular-nums">{timeAgo(bee.updatedAt)}</span>}
         </span>
       </div>
-      <div className={cn("pointer-events-none relative mt-0.5 truncate text-sm font-medium", active ? "text-foreground" : "text-foreground/85")}>
-        {bee.title}
+      <div className="pointer-events-none relative flex h-4 min-w-0 items-center gap-1 text-[0.6875rem] text-muted-foreground">
+        <ProviderIcon provider={bee.provider} className="size-3 shrink-0" />
+        <span className="min-w-0 truncate" title={model}>{model}</span>
+        {where && <>
+          <GitBranch className="ml-1 size-3 shrink-0" />
+          <span className="min-w-0 truncate" title={where}>{where}</span>
+        </>}
       </div>
-      {where && (
-        <div className="pointer-events-none relative mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-          <GitBranch className="size-3 shrink-0" />
-          <span className="truncate">{where}</span>
-        </div>
-      )}
       <span className="absolute top-1.5 right-1.5 hidden group-hover/row:flex group-focus-within/row:flex has-[[data-state=open]]:flex">
         <DropdownMenu onOpenChange={(o) => !o && setArmed(false)}>
           <DropdownMenuTrigger asChild>

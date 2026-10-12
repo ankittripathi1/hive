@@ -86,7 +86,7 @@ export function Transcript({ blocks, busy, empty, providers = [], sessionModel, 
   }
 
   if (blocks.length === 0) {
-    return <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-8"><div className="mx-auto my-auto flex w-full shrink-0 justify-center">{empty}</div></div>;
+    return <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-5"><div className="mx-auto my-auto flex w-full shrink-0 justify-center">{empty}</div></div>;
   }
 
   return (
@@ -95,8 +95,7 @@ export function Transcript({ blocks, busy, empty, providers = [], sessionModel, 
         ref={viewport}
         className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
       >
-        {/* Below 62rem there's no free margin beside the column, so it makes room for the minimap. */}
-        <div ref={content} className={`mx-auto w-full max-w-4xl space-y-8 px-6 py-8 text-[0.9375rem] leading-relaxed ${labels.length >= 2 ? "@max-[62rem]:pr-14" : ""}`}>
+        <div ref={content} className="hive-chat-column space-y-5 py-5 text-sm leading-relaxed">
           {items.map((item, i) =>
             item.kind === "turn" ? (
               <div key={i} className="space-y-2">

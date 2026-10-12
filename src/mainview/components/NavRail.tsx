@@ -62,7 +62,7 @@ export function NavRail({ collapsed, onToggle, view, onView, queen, queenOpen, o
         {collapsed ? (
           <div className="mx-auto my-3 h-px w-5 shrink-0 bg-sidebar-border" />
         ) : (
-          <div className="mx-2 mt-4 mb-1 flex h-7 shrink-0 items-center justify-between pl-2.5">
+          <div className="mx-2 mt-2 mb-0.5 flex h-6 shrink-0 items-center justify-between pl-2">
             <span className="text-[0.6875rem] font-medium tracking-wide text-muted-foreground">Projects</span>
             <button type="button" aria-label="Add project" title="Add project" onClick={onAddProject} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
               <Plus className="size-4" />
@@ -123,9 +123,9 @@ function NavItem({ active, collapsed, label, tooltip = label, onClick, children,
         aria-current={active ? "page" : undefined}
         onClick={onClick}
         className={cn(
-          "relative flex shrink-0 items-center rounded-md text-left text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring [&>svg]:shrink-0",
-          collapsed ? "mx-auto size-9 justify-center [&>svg]:size-[1.125rem]" : "h-9 w-full gap-2.5 px-2.5 [&>svg]:size-4",
-          active ? "bg-sidebar-accent font-medium text-sidebar-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+          "relative flex shrink-0 items-center rounded-md text-left text-[0.8125rem] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring [&>svg]:shrink-0",
+          collapsed ? "mx-auto size-9 justify-center [&>svg]:size-[1.125rem]" : "h-8 w-full gap-2 px-2 [&>svg]:size-4",
+          active ? "bg-sidebar-accent text-sidebar-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
         )}
       >
         {active && <span aria-hidden="true" className="absolute top-2.5 bottom-2.5 left-0 w-0.5 rounded-full bg-primary" />}

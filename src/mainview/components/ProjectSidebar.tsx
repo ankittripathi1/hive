@@ -90,9 +90,9 @@ export function ProjectSidebar({
 
   return (
     <aside aria-label={`${project.name} sidebar`} className="flex h-full min-w-0 flex-col bg-sidebar">
-      <div className="electrobun-webkit-app-region-drag flex h-12 shrink-0 items-center gap-2 border-b border-sidebar-border/60 pr-2 pl-4">
+      <div className="electrobun-webkit-app-region-drag flex h-9 shrink-0 items-center gap-2 border-b border-sidebar-border/60 pr-2 pl-3">
         <ProjectBadge name={project.name} path={project.path} />
-        <span title={project.path} className="min-w-0 flex-1 truncate text-sm font-medium">
+        <span title={project.path} className="min-w-0 flex-1 truncate text-[0.8125rem]">
           {project.name}
         </span>
         <span className="electrobun-webkit-app-region-no-drag flex items-center gap-0.5">
@@ -114,7 +114,7 @@ export function ProjectSidebar({
       <Tabs.Root value={tab} onValueChange={(value) => {
         if (value === "sessions" || value === "tasks" || value === "changes") onTab(value);
       }} className="flex min-h-0 flex-1 flex-col">
-        <Tabs.List aria-label="Sidebar" className="grid h-12 shrink-0 grid-cols-[1fr_auto_auto] items-center gap-1 border-b border-border/60 px-3">
+        <Tabs.List aria-label="Sidebar" className="grid h-9 shrink-0 grid-cols-[1fr_auto_auto] items-center gap-1 border-b border-border/60 px-2">
           <TabButton value="sessions" label="Sessions" />
           <TabButton
             value="tasks"
@@ -130,7 +130,7 @@ export function ProjectSidebar({
           />
         </Tabs.List>
 
-        <Tabs.Content value="sessions" className="min-h-0 flex-1 overflow-y-auto px-3 py-3 outline-none">
+        <Tabs.Content value="sessions" className="min-h-0 flex-1 overflow-y-auto px-2 py-1.5 outline-none">
           <ProjectSessions
             path={project.path}
             bees={bees}
@@ -178,7 +178,7 @@ function TabButton({ value, label, count, countClassName }: TabProps) {
       value={value}
       aria-label={description}
       title={description}
-      className="flex h-8 min-w-0 items-center justify-center gap-1 rounded-md px-2 text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:bg-sidebar-accent/50 hover:text-foreground data-[state=active]:bg-sidebar-accent data-[state=active]:text-foreground focus-visible:bg-muted focus-visible:text-foreground"
+      className="flex h-7 min-w-0 items-center justify-center gap-1 rounded-md px-2 text-xs whitespace-nowrap text-muted-foreground transition-colors outline-none hover:bg-sidebar-accent/50 hover:text-foreground data-[state=active]:bg-sidebar-accent data-[state=active]:text-foreground focus-visible:bg-muted focus-visible:text-foreground"
     >
       {label}
       {!!count && <span aria-hidden="true" className={cn("shrink-0 text-[0.6875rem] tabular-nums", countClassName)}>{count > 99 ? "99+" : count}</span>}

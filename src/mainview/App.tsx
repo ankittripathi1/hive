@@ -116,7 +116,7 @@ export default function App() {
 
   return (
     <div className="flex h-full bg-background text-foreground">
-      <SidebarLayout storageKey="hive.navWidth" label="main sidebar" defaultWidth={208} minWidth={176} maxWidth={288} collapsed={sidebarCollapsed} sidebar={
+      <SidebarLayout storageKey="hive.navWidth" label="main sidebar" defaultWidth={192} minWidth={176} maxWidth={288} collapsed={sidebarCollapsed} sidebar={
           <NavRail
             collapsed={sidebarCollapsed}
             onToggle={toggleSidebar}
@@ -395,7 +395,7 @@ function ProjectView({
   return (
     <OpenFileContext.Provider value={showFile}>
     <div ref={container} className="flex h-full min-h-0 min-w-0 flex-1">
-    <SidebarLayout collapsed={sidebarCollapsed} storageKey={`hive.projectSidebarWidth:${path}`} label="project sidebar" defaultWidth={256} minWidth={256} maxWidth={400} sidebar={
+    <SidebarLayout collapsed={sidebarCollapsed} storageKey={`hive.projectSidebarWidth:${path}`} label="project sidebar" defaultWidth={240} minWidth={240} maxWidth={400} sidebar={
         <ProjectSidebar
           collapsed={sidebarCollapsed}
           onToggle={() => {

@@ -4,6 +4,7 @@ import { Crown, Plus, X } from "lucide-react";
 import type { Bee } from "../../shared/bee";
 import type { Selection } from "../view";
 import { StatusDot } from "./StatusDot";
+import { ProviderIcon } from "./ProviderIcon";
 // A tab's id, unique within a project's tab bar.
 export function sessionKey(selection: Selection) {
   if (selection.kind === "queen") return "queen";
@@ -29,12 +30,12 @@ export function SessionTabs({
 }) {
   const [dragging, setDragging] = useState<string | null>(null);
   return (
-    <div className="flex h-12 shrink-0 items-center border-b border-border/60 bg-sidebar/40 px-3">
+    <div className="flex h-9 shrink-0 items-center border-b border-border/60 bg-sidebar/40 px-2">
       <div className="min-w-0 flex-1">
         <Tabs.List
           aria-label="Project sessions"
           title="Switch tabs: Ctrl+Tab / Ctrl+Shift+Tab · ⌘ or Ctrl+1–9"
-          className="flex gap-1 overflow-x-auto py-1"
+          className="flex gap-0.5 overflow-x-auto py-1"
         >
           {selections.map((s) => {
             const bee = s.kind === "queen" ? queen : s.kind === "bee" ? workers.find((b) => b.id === s.beeId) : undefined;
@@ -56,16 +57,17 @@ export function SessionTabs({
                   setDragging(null);
                 }}
                 onDragEnd={() => setDragging(null)}
-                className={`flex shrink-0 items-center rounded-md pr-1 ${dragging === sessionKey(s) ? "opacity-40" : ""} has-[[data-state=active]]:bg-card has-[[data-state=active]]:ring-1 has-[[data-state=active]]:ring-border has-[[data-state=active]]:shadow-sm`}
+                className={`flex shrink-0 items-center rounded-md pr-1 ${dragging === sessionKey(s) ? "opacity-40" : ""} hover:bg-muted/40 has-[[data-state=active]]:bg-sidebar-accent`}
               >
                 <Tabs.Trigger
                   value={sessionKey(s)}
                   title={title}
-                  className="flex max-w-52 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:font-medium data-[state=active]:text-foreground"
+                  className="flex h-7 max-w-40 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:text-foreground"
                 >
                   {s.kind === "queen" && <Crown aria-hidden className="size-3.5 shrink-0 text-primary" />}
+                  {s.kind !== "queen" && bee && <ProviderIcon provider={bee.provider} className="size-3.5" />}
                   <span className="truncate">{title}</span>
-                  {bee && <StatusDot bee={bee} />}
+                  {bee && (bee.busy || bee.compacting || bee.permissionRequests.length > 0) && <StatusDot bee={bee} />}
                   {!!bee?.permissionRequests.length && (
                     <span className="shrink-0 text-ask">Needs you</span>
                   )}
@@ -88,7 +90,7 @@ export function SessionTabs({
         aria-label="New session tab"
         title="New session"
         onClick={onNew}
-        className="ml-1 rounded-md p-2 text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+        className="ml-1 rounded-md p-1.5 text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Plus className="size-4" />
       </button>

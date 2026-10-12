@@ -73,7 +73,7 @@ export function ChatMinimap({ viewport, labels }: Props) {
   return (
     <nav
       aria-label="Your messages"
-      className="absolute top-1/2 right-3 hidden w-8 -translate-y-1/2 flex-col @min-[36rem]:flex"
+      className="absolute top-1/2 right-1 hidden w-6 -translate-y-1/2 flex-col @min-[36rem]:flex"
       style={{ height: `min(${labels.length * 12}px, 60%)` }}
       onPointerMove={(e) => track(e.clientY)}
       onPointerLeave={() => {
