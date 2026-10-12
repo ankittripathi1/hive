@@ -29,7 +29,7 @@ export function FilePreview({ cwd, file, reloadKey, onClose }: {
   useEffect(() => { selectedLine.current?.scrollIntoView({ block: "center" }); }, [lines, file.line]);
   const path = file.path.startsWith("/") ? file.path : `${cwd}/${file.path}`;
   return (
-    <aside aria-label={`File preview: ${file.path}`} className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background">
+    <aside aria-label={`File preview: ${file.path}`} className="hive-surface flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border/60 px-3">
         <div className="flex min-w-0 items-center gap-2 rounded-md bg-muted/50 px-3 py-2" title={path}>
           <FileIcon path={file.path} />

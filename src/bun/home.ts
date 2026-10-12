@@ -13,8 +13,11 @@ const CONFIG_PATH = join(HIVE_DIR, "config.json");
 
 const defaults: Config = {
   theme: "light",
-  lightTheme: "beeswax",
-  darkTheme: "night-hive",
+  lightTheme: "porcelain",
+  darkTheme: "graphite",
+  windowOpacity: 100,
+  windowBlur: true,
+  windowBlurAmount: 100,
   uiFont: "system",
   uiSize: 100,
   projectsDir: join(homedir(), "Developer"),
@@ -41,6 +44,10 @@ export async function loadConfig(): Promise<Config> {
   const file = Bun.file(CONFIG_PATH);
   const saved: Partial<Config> = (await file.exists()) ? await file.json() : {};
   const config = { ...defaults, ...saved };
+  if (!Number.isFinite(config.windowOpacity) || config.windowOpacity < 0 || config.windowOpacity > 100)
+    config.windowOpacity = defaults.windowOpacity;
+  if (!Number.isFinite(config.windowBlurAmount) || config.windowBlurAmount < 0 || config.windowBlurAmount > 100)
+    config.windowBlurAmount = defaults.windowBlurAmount;
   mkdirSync(config.notesDir, { recursive: true });
   mkdirSync(config.docsDir, { recursive: true });
   await saveConfig(config); // writes the defaults on first start, so the file is easy to find and edit
@@ -55,6 +62,12 @@ export async function saveConfig(config: Config) {
 // The config object is changed in place, because the rest of Hive holds on
 // to it and reads the new values from there. New folders are created.
 export async function changeSettings(config: Config, change: SettingsChange): Promise<Config> {
+  if (change.windowOpacity !== undefined &&
+      (!Number.isFinite(change.windowOpacity) || change.windowOpacity < 0 || change.windowOpacity > 100))
+    throw new Error("Background opacity must be between 0% and 100%.");
+  if (change.windowBlurAmount !== undefined &&
+      (!Number.isFinite(change.windowBlurAmount) || change.windowBlurAmount < 0 || change.windowBlurAmount > 100))
+    throw new Error("Blur amount must be between 0% and 100%.");
   Object.assign(config, change);
   mkdirSync(config.notesDir, { recursive: true });
   mkdirSync(config.docsDir, { recursive: true });

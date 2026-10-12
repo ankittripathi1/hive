@@ -7,8 +7,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    /* Native UI typography; Fraunces keeps Hive's wordmark and empty states. */
-    --font-heading: 'Fraunces Variable', Georgia, serif;
+    /* Headings and controls follow the same font choice. */
+    --font-heading: var(--font-sans);
     --font-sans: -apple-system, BlinkMacSystemFont, 'Geist Variable', system-ui, sans-serif;
     /* Hive's own colors, beyond shadcn's set. */
     --color-ask: var(--ask); /* a bee waiting for the user's permission */
@@ -56,6 +56,7 @@
 }
 
 :root {
+    --window-opacity: 100%;
     /* Beeswax: cream paper, honey and dark brown. Hive's default theme. */
     --composer-shadow: 0 12px 30px -14px rgb(120 80 20 / 20%);
     --background: #fbf6ec;
@@ -135,7 +136,8 @@
     @apply border-border outline-ring/50;
     }
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
+    background: transparent;
     }
   /* The app fills the page by height: 100%. WebKit can keep a stale 100vh
      after the window enters full screen, which left a gap at the bottom.
@@ -405,7 +407,14 @@ button:active:not(:disabled) {
 .hive-separator[data-axis="vertical"]:focus-visible::before { height: 1px; width: 24px; left: calc(50% - 12px); }
 
 /* Window controls stay above every pane, including the compact navigation rail. */
+.hive-app { background: transparent; }
+.hive-surface, .hive-chat-pane { background: color-mix(in srgb, var(--background) var(--window-opacity), transparent); }
+.hive-app .bg-sidebar { background-color: color-mix(in srgb, var(--sidebar) var(--window-opacity), transparent); }
 .hive-window-toolbar { box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 35%, transparent); }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .hive-surface, .hive-chat-pane { background: var(--background); }
+  .hive-app .bg-sidebar { background-color: var(--sidebar); }
+}
 .hive-window-button {
   display: grid;
   place-items: center;

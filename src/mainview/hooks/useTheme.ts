@@ -8,10 +8,11 @@ const PALETTE_VARS = [...new Set(PALETTES.flatMap((p) => Object.keys(p.colors)))
 // Applies the light/dark mode and that mode's palette. System mode follows OS
 // changes while Hive is open. Config stays the source of truth; a small local
 // cache lets index.html paint the right colors before the desktop RPC responds.
-export function useTheme(settings: Pick<Config, "theme" | "lightTheme" | "darkTheme"> | undefined) {
+export function useTheme(settings: Pick<Config, "theme" | "lightTheme" | "darkTheme" | "windowOpacity"> | undefined) {
   const mode = settings?.theme;
   const light = settings?.lightTheme;
   const dark = settings?.darkTheme;
+  const opacity = settings?.windowOpacity ?? 100;
 
   useEffect(() => {
     if (!mode) return;
@@ -19,13 +20,15 @@ export function useTheme(settings: Pick<Config, "theme" | "lightTheme" | "darkTh
     const apply = () => {
       const isDark = mode === "dark" || (mode === "system" && system.matches);
       const root = document.documentElement;
+      const surfaceOpacity = `${Math.min(100, Math.max(0, opacity))}%`;
+      root.style.setProperty("--window-opacity", surfaceOpacity);
       root.classList.toggle("dark", isDark);
       root.style.colorScheme = isDark ? "dark" : "light";
       for (const name of PALETTE_VARS) root.style.removeProperty(name);
       const colors = paletteFor(isDark ? "dark" : "light", isDark ? dark : light).colors;
       for (const [name, value] of Object.entries(colors)) root.style.setProperty(name, value);
       try {
-        localStorage.setItem("hive-theme", JSON.stringify({ dark: isDark, colors }));
+        localStorage.setItem("hive-theme", JSON.stringify({ dark: isDark, colors, opacity: surfaceOpacity }));
       } catch {
         /* Theme still works without storage. */
       }
@@ -33,7 +36,7 @@ export function useTheme(settings: Pick<Config, "theme" | "lightTheme" | "darkTh
     apply();
     system.addEventListener("change", apply);
     return () => system.removeEventListener("change", apply);
-  }, [mode, light, dark]);
+  }, [mode, light, dark, opacity]);
 }
 
 // Applies the font and text size to the whole window. Sizes are in rem, so
@@ -47,6 +50,7 @@ export function useTypography(settings: Pick<Config, "uiFont" | "uiSize"> | unde
     if (!font || !size) return;
     const type = { fontFamily: (UI_FONTS[font] ?? UI_FONTS.system).stack, fontSize: `${size}%` };
     Object.assign(document.documentElement.style, type);
+    document.documentElement.style.setProperty("--font-sans", type.fontFamily);
     try {
       localStorage.setItem("hive-type", JSON.stringify(type));
     } catch {

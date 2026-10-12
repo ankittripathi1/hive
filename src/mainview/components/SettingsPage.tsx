@@ -112,7 +112,7 @@ export function SettingsPage({ settings, providers, onSave, onBack, toolbar, col
             <ArrowLeft /><span className={collapsed ? "sm:hidden" : undefined}>Back to workspace</span>
           </Button>
         </nav>
-        <div className="min-w-0 flex-1 overflow-y-auto">
+        <div className="hive-surface min-w-0 flex-1 overflow-y-auto">
           <div className="hive-settings mx-auto w-full max-w-5xl px-4 py-6 lg:px-8">
             <h1 className="font-heading text-2xl font-medium capitalize">{section}</h1>
             <p className="mt-2 mb-9 text-sm text-muted-foreground">{{ appearance: "Theme, palettes, and text size. Make Hive feel like yours.", sessions: "Models, permissions, and context for new sessions.", workspace: "Project folders, notes, docs, and your editor.", skills: "Manage the skills available to your coding agents.", dictation: "Speech models, shortcuts, and your dictionary." }[section]}</p>
@@ -137,6 +137,19 @@ export function SettingsPage({ settings, providers, onSave, onBack, toolbar, col
                   ))}
                 </>
               </Section>
+              <div className="mt-8">
+                <Section title="Surfaces" hint="Neutral colors and optional desktop translucency. Text and controls stay opaque.">
+                  <Field label="Black dark appearance" hint="Graphite uses near-black surfaces with neutral text and borders.">
+                    {(id, hint) => <Button id={id} aria-describedby={hint} variant="outline" onClick={() => save({ theme: "dark", darkTheme: "graphite" }, true)}>Use black theme</Button>}
+                  </Field>
+                  <Field label="Background opacity" hint="100% is solid. Lower values reveal the desktop on macOS.">
+                    {(id, hint) => <OpacityControl id={id} hint={hint} value={settings.windowOpacity ?? 100} onSave={(windowOpacity) => save({ windowOpacity }, true)} />}
+                  </Field>
+                  <Field label="Desktop blur blend" hint="0% is clear; 100% uses the full macOS frosted material. Lower background opacity to see it. This adjusts the blend, not the blur radius.">
+                    {(id, hint) => <OpacityControl id={id} hint={hint} value={settings.windowBlur === false ? 0 : settings.windowBlurAmount ?? 100} onSave={(windowBlurAmount) => save({ windowBlurAmount, windowBlur: windowBlurAmount > 0 }, true)} />}
+                  </Field>
+                </Section>
+              </div>
               <div className="mt-8">
                 <Section title="Text" hint="The font and size of all text in Hive. Code keeps its monospace font.">
                   <>
@@ -377,6 +390,21 @@ function Field({
     </div>
   );
 }
+function OpacityControl({ id, hint, value, onSave }: { id: string; hint: string; value: number; onSave: (value: number) => Promise<void> }) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  function commit() { if (draft !== value) void onSave(draft); }
+  return <div className="flex items-center gap-4">
+    <input id={id} aria-describedby={hint} type="range" min={0} max={100} step={1} value={draft}
+      onChange={(e) => setDraft(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit}
+      className="min-w-0 flex-1 accent-primary" />
+    <div className="flex shrink-0 items-center gap-1 text-sm">
+      <input aria-labelledby={`${id}-label`} aria-describedby={hint} type="number" min={0} max={100} step={1} value={draft}
+        onChange={(e) => setDraft(Math.min(100, Math.max(0, Number(e.target.value))))} onBlur={commit} onKeyUp={(e) => { if (e.key === "Enter") commit(); }} className="w-16 rounded-md border bg-background px-2 py-1 tabular-nums" />%
+    </div>
+  </div>;
+}
+
 function FolderField({
   label,
   hint,

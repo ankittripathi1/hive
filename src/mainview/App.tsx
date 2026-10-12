@@ -150,7 +150,7 @@ export default function App() {
   }, [view, projects.projects]);
 
   return (
-    <div className="hive-app flex h-full flex-col bg-background text-foreground">
+    <div className="hive-app flex h-full flex-col text-foreground">
       <header aria-label="Window toolbar" className="hive-window-toolbar electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-2 border-b border-sidebar-border bg-sidebar pr-3 pl-20">
         <div className="electrobun-webkit-app-region-no-drag flex shrink-0 items-center gap-0.5">
           <button aria-label="Go back" title="Go back" disabled={backHistory === history} onClick={() => go(-1)} className="hive-window-button"><ChevronLeft className="size-4" /></button>

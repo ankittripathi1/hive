@@ -47,6 +47,22 @@ function palette(
 }
 
 export const PALETTES: Palette[] = [
+  palette("porcelain", "Porcelain", "light", {
+    background: "#fafafa", foreground: "#242424", card: "#ffffff", popover: "#ffffff",
+    primary: "#353535", primaryForeground: "#ffffff", secondary: "#e8e8e8",
+    muted: "#efefef", mutedForeground: "#666666", accent: "#e8e8e8",
+    destructive: "#b42318", border: "#d8d8d8", input: "#b8b8b8",
+    sidebar: "#f0f0f0", sidebarForeground: "#393939", sidebarAccent: "#dedede",
+    ask: "#0969da", bubble: "#e8e8e8", added: "#26723d", removed: "#b42318",
+  }),
+  palette("graphite", "Graphite", "dark", {
+    background: "#090909", foreground: "#ededed", card: "#141414", popover: "#191919",
+    primary: "#e0e0e0", primaryForeground: "#151515", secondary: "#222222",
+    muted: "#171717", mutedForeground: "#a5a5a5", accent: "#242424",
+    destructive: "#ff9292", border: "#2b2b2b", input: "#454545",
+    sidebar: "#050505", sidebarForeground: "#d0d0d0", sidebarAccent: "#242424",
+    ask: "#6cb6ff", bubble: "#222222", added: "#7dcc96", removed: "#ff9292",
+  }),
   {
     id: "beeswax",
     name: "Beeswax",

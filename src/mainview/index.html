@@ -7,15 +7,18 @@
     <script>
       try {
         // Set by useTheme: the last mode and palette colors Hive showed.
-        const { dark, colors } = JSON.parse(localStorage.getItem("hive-theme"));
+        const { dark, colors, opacity } = JSON.parse(localStorage.getItem("hive-theme"));
         const root = document.documentElement;
         root.classList.toggle("dark", dark);
         root.style.colorScheme = dark ? "dark" : "light";
+        if (opacity) root.style.setProperty("--window-opacity", opacity);
         for (const name in colors) root.style.setProperty(name, colors[name]);
       } catch { /* Config applies the theme once Hive loads. */ }
       try {
         // Set by useTypography: the last font and text size.
-        Object.assign(document.documentElement.style, JSON.parse(localStorage.getItem("hive-type")));
+        const type = JSON.parse(localStorage.getItem("hive-type"));
+        Object.assign(document.documentElement.style, type);
+        if (type?.fontFamily) document.documentElement.style.setProperty("--font-sans", type.fontFamily);
       } catch { /* Config applies them once Hive loads. */ }
     </script>
   </head>
