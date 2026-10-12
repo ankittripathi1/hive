@@ -132,4 +132,4 @@ The skill files stay where they are. Hive only filters what it passes to each se
 
 ## Why closed
 
-Dropped on 2026-10-12. Three tickets shipped: Claude sessions get only On skills, Manual skills with the composer menu, and skill changes reach open sessions. The rest wasn't worth it. Claude now has its own skill settings (`skillOverrides`, `disableBundledSkills`), and harnesses like T3 Code leave skill on/off to each provider.
+Dropped on 2026-10-12. Three tickets were built (Claude sessions get only On skills, Manual skills with the composer menu, skill changes reach open sessions), then reverted. The idea wasn't worth it. Claude now has its own skill settings (`skillOverrides`, `disableBundledSkills`), and harnesses like T3 Code leave skill on/off to each provider.

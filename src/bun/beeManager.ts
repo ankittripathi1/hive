@@ -1,6 +1,4 @@
-import { applySkillStates, mergeCommands, sessionCommands, codexCommandLimits, type CommandResult } from "../shared/commands";
-import type { CatalogSkill } from "../shared/skills";
-import { readFileSync } from "node:fs";
+import { mergeCommands, sessionCommands, codexCommandLimits, type CommandResult } from "../shared/commands";
 import {
   ACCESS_LABELS,
   emptyUsage,
@@ -35,8 +33,6 @@ type Hooks = {
   onAttention?: (bee: Bee, reason: "turn_done" | "permission") => void;
   // Extra setup for a bee's session, like the Queen's tools. Asked each time a session starts.
   extrasFor?: (bee: Bee) => SessionExtras | undefined;
-  // The SKILL.md skills a session in `cwd` can call, with their states.
-  catalogSkills?: (cwd: string) => CatalogSkill[];
   // The context size at which sessions compact, from the settings. Asked each time a session starts.
   autoCompactTokens?: () => number;
   // Answers a permission request without asking the user, or returns
@@ -62,8 +58,6 @@ export class BeeManager {
   private interrupted = new Set<string>();
   private runtimes = new Map<string, Runtime>();
   private runtimeGeneration = new Map<string, number>();
-  // The skill list each live Claude runtime started with, to spot changes.
-  private runtimeSkills = new Map<string, string>();
   private manualCompactions = new Set<string>();
   private deferredReports = new Map<string, string[]>();
   private limits = new Map<ProviderId, PlanLimits>();
@@ -187,8 +181,7 @@ export class BeeManager {
   // shows differently and is marked "[Hive]" for the model.
   // The first message supplies a provisional title until the completed reply
   // provides enough context for a background summary.
-  // `modelText` replaces `text` in what the agent gets; the transcript still shows `text`.
-  send(beeId: string, text: string, kind: "user" | "report" = "user", images: ImageRef[] = [], modelText?: string) {
+  send(beeId: string, text: string, kind: "user" | "report" = "user", images: ImageRef[] = []) {
     const bee = this.get(beeId);
     if (bee.compacting || this.manualCompactions.has(beeId)) {
       // Workers can report while Queen Bee is compacting; deliver those afterwards.
@@ -201,7 +194,7 @@ export class BeeManager {
     const title =
       bee.title === NEW_TITLE && kind === "user" ? titleFrom(text || "Image") : bee.title;
     // After a provider switch, the first message also carries the handoff brief.
-    const message = kind === "report" ? `[Hive] ${text}` : modelText ?? text;
+    const message = kind === "report" ? `[Hive] ${text}` : text;
     const withBrief = bee.handoffBrief ? `${bee.handoffBrief}\n\n---\n\n${message}` : message;
     // Put portable procedures in the message itself: resumed threads and
     // providers without custom-tool support receive the same skill context.
@@ -220,17 +213,7 @@ export class BeeManager {
       handoffBrief: undefined,
       blocks: [...bee.blocks, ...(skillContext?.names.length ? [{ kind: "note" as const, text: `Hive skills supplied: ${skillContext.names.join(", ")}` }] : []), block],
     });
-    if (!bee.busy) this.restartForSkills(bee);
     this.runtimeFor(beeId).send(outgoing, images, kind === "user" ? id : undefined);
-  }
-
-  // Claude reads its skill list only when a session starts. If the Skills
-  // page changed it since, start the session again; it resumes the same
-  // conversation. Codex and OpenCode read the list per thread or turn.
-  private restartForSkills(bee: Bee) {
-    if (bee.provider !== "claude" || !this.runtimes.has(bee.id)) return;
-    if (this.runtimeSkills.get(bee.id) === JSON.stringify(this.hooks.extrasFor?.(bee)?.skills)) return;
-    this.dropRuntime(bee.id);
   }
 
   // Cuts the chat back to just before one of the user's messages, in Hive and
@@ -279,11 +262,7 @@ export class BeeManager {
   async listCommands(beeId: string): Promise<SlashCommand[]> {
     const bee = this.get(beeId);
     const native = (await this.runtimeFor(beeId).listCommands?.()) ?? [];
-    return mergeCommands(bee.provider, applySkillStates(native, this.catalogFor(bee)));
-  }
-
-  private catalogFor(bee: Bee): CatalogSkill[] {
-    return this.hooks.catalogSkills?.(bee.worktree?.path ?? bee.cwd) ?? [];
+    return mergeCommands(bee.provider, native);
   }
 
   // Built-ins operate on session state; only discovered provider commands
@@ -429,14 +408,6 @@ export class BeeManager {
         this.save({ ...forked, providerSessionId: sessionId, contextStart: current.contextStart, transcriptStart: current.transcriptStart, blocks: [...current.blocks] });
         return { action: "open", beeId: forked.id };
       }
-    }
-    // An Off skill can't be called. A Manual skill is hidden from the agent,
-    // so Hive sends its SKILL.md text with the task.
-    const skill = this.catalogFor(bee).find((s) => s.name === name);
-    if (skill?.state === "off") throw new Error(`/${name} is Off. Turn it On in Settings > Skills to use it.`);
-    if (skill?.state === "manual") {
-      const body = readFileSync(skill.path, "utf8").trimEnd();
-      return this.send(beeId, text.trim(), "user", [], args ? `${body}\n\n[Current request]\n\n${args}` : body);
     }
     if (bee.provider === "codex" && codexCommandLimits[name]) throw new Error(codexCommandLimits[name]);
     if (bee.handoffBrief) throw new Error("Send a message to establish the new provider's context before running a command.");
@@ -655,7 +626,6 @@ export class BeeManager {
     if (live) return live;
 
     const bee = this.get(beeId);
-    const extras = this.hooks.extrasFor?.(bee);
     const runtime: Runtime = this.engines[bee.provider].start({
       cwd: bee.worktree?.path ?? bee.cwd,
       model: bee.model,
@@ -665,10 +635,9 @@ export class BeeManager {
       autoCompactTokens: this.hooks.autoCompactTokens?.(),
       onEvent: (e) => this.handle(beeId, runtime, e),
       askPermission: (request, signal) => this.askPermission(beeId, request, signal),
-      extras,
+      extras: this.hooks.extrasFor?.(bee),
     });
     this.runtimes.set(beeId, runtime);
-    this.runtimeSkills.set(beeId, JSON.stringify(extras?.skills));
     return runtime;
   }
 
@@ -701,19 +670,12 @@ export class BeeManager {
     this.titles.delete(beeId);
     this.learning.get(beeId)?.abort();
     this.learning.delete(beeId);
-    this.dropRuntime(beeId);
-  }
-
-  // Closes the live session and forgets its state. Background title and
-  // skill jobs keep running, since they don't use the session.
-  private dropRuntime(beeId: string) {
     this.interrupted.delete(beeId);
     this.runtimeGeneration.set(beeId, (this.runtimeGeneration.get(beeId) ?? 0) + 1);
     this.manualCompactions.delete(beeId);
     this.deferredReports.delete(beeId);
     this.runtimes.get(beeId)?.close();
     this.runtimes.delete(beeId);
-    this.runtimeSkills.delete(beeId);
   }
 
   private dropRequest(beeId: string, requestId: string) {
@@ -730,7 +692,6 @@ export class BeeManager {
     if (this.runtimes.get(beeId) !== runtime) return;
     if (e.type === "exited") {
       this.runtimes.delete(beeId);
-      this.runtimeSkills.delete(beeId);
       this.manualCompactions.delete(beeId);
     }
     if (e.type === "limits") {

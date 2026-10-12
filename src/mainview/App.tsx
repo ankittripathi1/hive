@@ -48,17 +48,14 @@ export default function App() {
     }
     setView(next);
   }
-  // Opens one settings section, like Dictation when the speech model is
-  // missing, or Skills from the /skills command.
-  const openSettings = useCallback((section: string) => {
+  // Dictation asks for its settings when the speech model is missing.
+  const openDictationSettings = useCallback(() => {
     setView((current) => {
       if (current.kind !== "settings") setReturnView(current);
       return { kind: "settings" };
     });
-    setSettingsSection(section);
+    setSettingsSection("dictation");
   }, []);
-  const openDictationSettings = useCallback(() => openSettings("dictation"), [openSettings]);
-  const openSkillsSettings = useCallback(() => openSettings("skills"), [openSettings]);
   useDictationKey(settings, openDictationSettings);
   // The open chat per project, so coming back to a project shows the same session.
   const [openChat, setOpenChat] = useState<Record<string, Selection>>({});
@@ -144,7 +141,6 @@ export default function App() {
               providers={providers}
               canWorktree={false}
               onCreated={() => {}}
-              onShowSkills={openSkillsSettings}
             />
           </div>
         )}
@@ -171,7 +167,6 @@ export default function App() {
                 onSelect={(s) => open(project.path, s)}
                 defaultModel={settings?.defaultModel ?? DEFAULT_MODELS.claude}
                 defaultAccess={settings?.defaultAccess ?? "edits"}
-                onShowSkills={openSkillsSettings}
               />
             </div>
           ))}
@@ -219,7 +214,6 @@ type ProjectViewProps = {
   onSelect: (selection: Selection) => void;
   defaultModel: string; // for new sessions
   defaultAccess: Access; // for new sessions
-  onShowSkills: () => void; // /skills opens the Skills settings
 };
 
 type SessionPreview = { cwd: string } & (
@@ -241,7 +235,6 @@ function ProjectView({
   onSelect,
   defaultModel,
   defaultAccess,
-  onShowSkills,
 }: ProjectViewProps) {
   const path = project.path;
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>(
@@ -514,7 +507,6 @@ function ProjectView({
                     }}
                     onClose={() => close(tab)}
                     onShowChanges={() => pickSidebarTab("changes")}
-                    onShowSkills={onShowSkills}
                     defaultModel={defaultModel}
                     defaultAccess={defaultAccess}
                     initialPrompt={tab.kind === "new" ? tab.prompt : undefined}

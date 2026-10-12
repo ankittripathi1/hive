@@ -1,5 +1,4 @@
 import type { Access, ProviderId } from "./bee";
-import type { SkillState } from "./skills";
 
 export const DEFAULT_MODELS: Record<ProviderId, string> = {
   claude: "opus",
@@ -54,9 +53,6 @@ export type Config = {
   // Claude accepts 100k to 1M. Applies to sessions started after a change.
   autoCompactTokens: number;
   autoLearnSkills: boolean; // background reflection after substantive worker turns
-  // The user's skill state choices, by skill name. A skill that isn't here
-  // has its default state. See shared/skills.ts.
-  skillStates: Record<string, SkillState>;
   dictationKey: string; // the dictation key, like "Alt+Space"; see lib/shortcut.ts
   dictationMode: DictationMode;
   dictationLanguage: DictationLanguage;

@@ -1,5 +1,4 @@
 import type { ProviderId, SlashCommand } from "./bee";
-import type { CatalogSkill } from "./skills";
 
 // Commands handled by Hive never become model prompts. Provider discovery adds
 // native SDK commands and skills to this list, without duplicate built-ins.
@@ -14,7 +13,7 @@ export function sessionCommands(provider: ProviderId): SlashCommand[] {
     { name: "status", description: "Show model, permissions, context and token usage" },
     { name: "rename", description: "Rename this conversation", argumentHint: "<title>" },
     { name: "diff", description: "Show the Changes tab" },
-    { name: "skills", description: "Open the Skills settings" },
+    { name: "skills", description: "Browse the provider's skills" },
     { name: "copy", description: "Copy the latest completed answer" },
     { name: "fork", description: "Fork the native provider session into a new conversation" },
     { name: "resume", description: "Resume a conversation saved in Hive", argumentHint: "[Hive session id]" },
@@ -37,18 +36,6 @@ export function mergeCommands(provider: ProviderId, native: SlashCommand[]): Sla
   const builtins = sessionCommands(provider);
   const names = new Set(builtins.flatMap((c) => [c.name, ...(c.aliases ?? [])]));
   return [...builtins, ...native.filter((c) => !names.has(c.name))];
-}
-
-// Makes a provider's command list match the Skills page: Off skills are
-// dropped, and Manual skills are tagged, or added when the provider hides them.
-export function applySkillStates(native: SlashCommand[], skills: CatalogSkill[]): SlashCommand[] {
-  const byName = new Map(skills.map((s) => [s.name, s]));
-  const listed = native.filter((c) => byName.get(c.name)?.state !== "off");
-  const names = new Set(listed.map((c) => c.name));
-  const missing = skills
-    .filter((s) => s.state === "manual" && !names.has(s.name))
-    .map((s): SlashCommand => ({ name: s.name, description: s.description, kind: "skill" }));
-  return [...listed, ...missing].map((c) => (byName.get(c.name)?.state === "manual" ? { ...c, manual: true } : c));
 }
 
 export type CommandResult =

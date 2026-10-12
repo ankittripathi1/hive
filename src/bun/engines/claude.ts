@@ -262,12 +262,9 @@ function leanOptions(autoCompactTokens?: number): Partial<Options> {
 // Hive's tools become an in-process MCP server named "hive", so Claude sees
 // them as mcp__hive__<name>.
 // askUser() lets them run without a prompt, since they are Hive's own code.
-// `skills` hides every skill not in the list from the model, including
-// built-in and plugin skills. An empty list means no skills.
-export function extraOptions(extras: SessionExtras | undefined): Partial<Options> {
+function extraOptions(extras: SessionExtras | undefined): Partial<Options> {
   const tools = extras?.tools ?? [];
   return {
-    ...(extras?.skills ? { skills: extras.skills } : {}),
     systemPrompt: {
       type: "preset",
       preset: "claude_code",

@@ -39,7 +39,6 @@ type Props = {
   onCreated: (bee: Bee) => void; // a new session got its first message
   onClose?: () => void;
   onShowChanges?: () => void; // /diff shows the project's Changes tab
-  onShowSkills: () => void; // /skills opens the Skills settings
   defaultModel?: string; // the Claude model a new session starts with
   defaultAccess?: Access; // what a new session may do without asking
   initialPrompt?: string; // fills the composer of a new session once, like a task to work on
@@ -56,7 +55,6 @@ export function ChatPane({
   canWorktree,
   onCreated,
   onShowChanges,
-  onShowSkills,
   defaultModel,
   defaultAccess,
   onClose,
@@ -76,6 +74,7 @@ export function ChatPane({
   const currentEffort = (bee ? bee.effort : effort) ?? DEFAULT_EFFORT;
   const [modelRequest, setModelRequest] = useState(0);
   const [permissionsRequest, setPermissionsRequest] = useState(0);
+  const [commandMenuRequest, setCommandMenuRequest] = useState(0);
   const [savedSessions, setSavedSessions] = useState<Bee[] | null>(null);
   const [resumeError, setResumeError] = useState("");
   const [showHistory, setShowHistory] = useState(false);
@@ -99,7 +98,7 @@ export function ChatPane({
         if (!onShowChanges) throw new Error("Open a project conversation to see its changes.");
         onShowChanges();
         break;
-      case "skills": onShowSkills(); break;
+      case "skills": setCommandMenuRequest((n) => n + 1); break;
       case "close":
         if (!onClose) throw new Error("This dedicated conversation cannot be closed with /exit.");
         onClose(); break;
@@ -203,6 +202,7 @@ export function ChatPane({
         suggestion={suggestion}
         onStop={() => bee && rpc.request.interrupt({ beeId: bee.id })}
         commandProvider={currentProvider}
+        commandMenuRequest={commandMenuRequest}
         loadCommands={loadCommands}
         trailing={
           <ModelPicker

@@ -2,7 +2,7 @@
 
 - STATUS: CLOSED
 - PRIORITY: 100
-- TAGS: feat,ready-for-agent
+- TAGS: feat,not-planned
 
 ## Parent
 
