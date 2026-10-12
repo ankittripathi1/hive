@@ -1,8 +1,8 @@
 # Remove all the skills from the harness add the skills in the hive harness itself
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 100
-- TAGS: feat,ready-for-agent
+- TAGS: feat,wontfix
 
 We can remove the skills which are specifically added to the claude and codex and add those skills in the hive harness and then create an UI for the skills where we can enable only the required skills and keep other disabled.
 
@@ -129,3 +129,7 @@ The skill files stay where they are. Hive only filters what it passes to each se
 - Check during the build: the Codex thread config override takes a `skills.config` list with `name` selectors. The app-server's skill config write call takes `name` or `path`, but that call writes the global config file, so Hive must not use it. If the per-thread override can't take a list, fall back to a path selector for each skill.
 - Check during the build: OpenCode hides denied skills from the model's skill list, and doesn't only block them when called.
 - Codex plugin skills may use a different name form than `plugin:skill`. Map them to the same name when the plugin and skill names match.
+
+## Why closed
+
+Dropped on 2026-10-12. Three tickets shipped: Claude sessions get only On skills, Manual skills with the composer menu, and skill changes reach open sessions. The rest wasn't worth it. Claude now has its own skill settings (`skillOverrides`, `disableBundledSkills`), and harnesses like T3 Code leave skill on/off to each provider.

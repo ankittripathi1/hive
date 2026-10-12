@@ -1,8 +1,8 @@
 # New skill marks and first-start migration
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 100
-- TAGS: feat,ready-for-agent
+- TAGS: feat,wontfix
 
 ## Parent
 

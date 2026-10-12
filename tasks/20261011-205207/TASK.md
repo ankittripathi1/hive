@@ -1,8 +1,8 @@
 # Plugin and built-in skills
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 100
-- TAGS: feat,ready-for-agent
+- TAGS: feat,wontfix
 
 ## Parent
 

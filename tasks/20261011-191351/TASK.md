@@ -1,8 +1,8 @@
 # Edit and delete skill files from the Skills page
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 100
-- TAGS: feat
+- TAGS: feat,wontfix
 
 On the Skills page, let the user open a skill's SKILL.md, edit it, and delete it.
 
