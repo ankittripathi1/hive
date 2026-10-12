@@ -2,7 +2,7 @@
 
 - STATUS: CLOSED
 - PRIORITY: 100
-- TAGS: feat,wontfix
+- TAGS: feat,not-planned
 
 On the Skills page, let the user open a skill's SKILL.md, edit it, and delete it.
 

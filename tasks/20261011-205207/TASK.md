@@ -2,7 +2,7 @@
 
 - STATUS: CLOSED
 - PRIORITY: 100
-- TAGS: feat,wontfix
+- TAGS: feat,not-planned
 
 ## Parent
 

@@ -2,7 +2,7 @@
 
 - STATUS: CLOSED
 - PRIORITY: 100
-- TAGS: feat,wontfix
+- TAGS: feat,not-planned
 
 We can remove the skills which are specifically added to the claude and codex and add those skills in the hive harness and then create an UI for the skills where we can enable only the required skills and keep other disabled.
 
