@@ -54,3 +54,14 @@ test("listTasks puts open tasks first, then by priority", async () => {
   expect(others).toEqual([]); // no git remote, so no GitHub source
   expect(tatr.tasks.map((t) => t.title)).toEqual(["high", "low", "closed"]);
 });
+
+test("listTasks puts ready-for-agent, then needs-triage, before other open tasks", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "hive-tasks-"));
+  await Bun.write(join(dir, "tasks", "1", "TASK.md"), "# other\n- STATUS: OPEN\n- PRIORITY: 900\n- TAGS: feat\n");
+  await Bun.write(join(dir, "tasks", "2", "TASK.md"), "# triage\n- STATUS: OPEN\n- PRIORITY: 500\n- TAGS: needs-triage\n");
+  await Bun.write(join(dir, "tasks", "3", "TASK.md"), "# ready low\n- STATUS: OPEN\n- PRIORITY: 100\n- TAGS: feat, ready-for-agent\n");
+  await Bun.write(join(dir, "tasks", "4", "TASK.md"), "# ready high\n- STATUS: OPEN\n- PRIORITY: 300\n- TAGS: ready-for-agent\n");
+
+  const [tatr] = await listTasks(dir);
+  expect(tatr.tasks.map((t) => t.title)).toEqual(["ready high", "ready low", "triage", "other"]);
+});

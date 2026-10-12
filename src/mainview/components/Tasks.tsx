@@ -1,6 +1,6 @@
 import { TASK_DRAG_TYPE, taskAttachment, taskPrompt } from "../lib/taskAttachment";
 import { useState } from "react";
-import { ChevronRight, CircleCheck, CircleDot, ExternalLink, FileText, ListTodo, LoaderCircle, Play, X } from "lucide-react";
+import { Ban, Bot, Bug, ChevronRight, CircleCheck, CircleDot, CircleHelp, ExternalLink, FileText, ListTodo, LoaderCircle, Search, Sparkles, Tag, UserRound, Play, X, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -145,9 +145,9 @@ function SourceList({ cwd, source, show, showHeading, selected, onSelect }: Sour
                 <TaskStateIcon open={task.open} className="mt-0.5" />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className={cn("line-clamp-2", !task.open && "text-muted-foreground")}>{task.title}</span>
-                  <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
                     {task.source === "github" ? <span className="tabular-nums">#{task.id}</span> : <TatrPriority task={task} />}
-                    {task.tags.length > 0 && <span className="truncate">{task.tags.join(", ")}</span>}
+                    {task.tags.map((tag) => <TaskTag key={tag} tag={tag} />)}
                   </span>
                 </span>
               </button>
@@ -228,11 +228,7 @@ export function TaskDetail({ task, cwd, onStart, onClose }: DetailProps) {
               {task.open ? "Open" : "Closed"}
             </span>
             <TatrPriority task={task} />
-            {task.tags.map((tag) => (
-              <Badge key={tag} variant="outline" className="font-normal">
-                {tag}
-              </Badge>
-            ))}
+            {task.tags.map((tag) => <TaskTag key={tag} tag={tag} />)}
           </div>
           {/* The same page styles as a note's preview. */}
           <div className="mt-8 text-[15px] [&_h1]:mt-8 [&_h1]:mb-3 [&_h1]:text-2xl [&_h2]:mt-7 [&_h2]:mb-2 [&_h2]:text-xl [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:text-lg [&_li]:leading-relaxed [&_p]:mb-3 [&_pre]:text-[13px]">
@@ -241,6 +237,28 @@ export function TaskDetail({ task, cwd, onStart, onClose }: DetailProps) {
         </article>
       </div>
     </div>
+  );
+}
+
+// Keep type and triage labels consistent in the sidebar and task detail.
+const taskTagStyles: Record<string, { icon: LucideIcon; className: string } | undefined> = {
+  feat: { icon: Sparkles, className: "border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300" },
+  bug: { icon: Bug, className: "border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300" },
+  "needs-triage": { icon: Search, className: "border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-300" },
+  "needs-info": { icon: CircleHelp, className: "border-orange-500/25 bg-orange-500/10 text-orange-800 dark:text-orange-300" },
+  "ready-for-agent": { icon: Bot, className: "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" },
+  "ready-for-human": { icon: UserRound, className: "border-violet-500/25 bg-violet-500/10 text-violet-700 dark:text-violet-300" },
+  wontfix: { icon: Ban, className: "border-border bg-muted text-muted-foreground" },
+};
+
+function TaskTag({ tag }: { tag: string }) {
+  const style = Object.hasOwn(taskTagStyles, tag) ? taskTagStyles[tag] : undefined;
+  const Icon = style?.icon ?? Tag;
+  return (
+    <Badge variant="outline" title={tag} className={cn("max-w-full min-w-0 font-normal", style?.className ?? "bg-muted text-muted-foreground")}>
+      <Icon aria-hidden="true" className="shrink-0" />
+      <span className="truncate">{tag}</span>
+    </Badge>
   );
 }
 

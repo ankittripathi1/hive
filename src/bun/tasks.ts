@@ -56,16 +56,24 @@ export async function listTasks(cwd: string): Promise<TaskSourceResult[]> {
   return results.filter((r) => r !== null);
 }
 
-// Open tasks first, then higher priority, then newer. Tatr ids are
-// timestamps and issue ids are numbers, so a numeric-aware compare puts newer
-// ones first for both.
+// Open tasks first. Then "ready-for-agent", then "needs-triage", then the
+// rest. Then higher priority, then newer. Tatr ids are timestamps and issue
+// ids are numbers, so a numeric-aware compare puts newer ones first for both.
 function sortTasks(tasks: Task[]): Task[] {
   return tasks.toSorted(
     (a, b) =>
       Number(b.open) - Number(a.open) ||
+      triageRank(a) - triageRank(b) ||
       (b.priority ?? 0) - (a.priority ?? 0) ||
       b.id.localeCompare(a.id, undefined, { numeric: true }),
   );
+}
+
+// Lower comes first: work an agent can pick up, then work to triage.
+function triageRank(task: Task): number {
+  if (task.tags.includes("ready-for-agent")) return 0;
+  if (task.tags.includes("needs-triage")) return 1;
+  return 2;
 }
 
 // ---- Tatr ----
