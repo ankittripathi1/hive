@@ -12,7 +12,7 @@ import {
   type ProviderId,
   type SlashCommand,
 } from "../shared/bee";
-import { applyEvent } from "./applyEvent";
+import { applyEvent, finishActivity } from "./applyEvent";
 import { DEFAULT_EFFORT, DEFAULT_MODELS } from "../shared/config";
 import type { BeeStore } from "./beeStore";
 import type { Engine, EngineEvent, Runtime, SessionExtras } from "./engines/types";
@@ -205,13 +205,15 @@ export class BeeManager {
     const id = crypto.randomUUID();
     const block: Block =
       kind === "report" ? { kind, text } : images.length ? { kind, text, images, id } : { kind, text, id };
+    const startedAt = Date.now();
+    block.activity = { startedAt, model: bee.model, provider: bee.provider };
     this.save({
       ...bee,
       title,
       busy: true,
       archived: false,
       handoffBrief: undefined,
-      blocks: [...bee.blocks, ...(skillContext?.names.length ? [{ kind: "note" as const, text: `Hive skills supplied: ${skillContext.names.join(", ")}` }] : []), block],
+      blocks: [...(bee.busy ? finishActivity(bee.blocks, startedAt) : bee.blocks), ...(skillContext?.names.length ? [{ kind: "note" as const, text: `Hive skills supplied: ${skillContext.names.join(", ")}` }] : []), block],
     });
     this.runtimeFor(beeId).send(outgoing, images, kind === "user" ? id : undefined);
   }

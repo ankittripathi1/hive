@@ -67,10 +67,14 @@ export type ProviderInfo = {
   error?: string;
 };
 
+// Wall time for one response segment, including tool calls and permission waits.
+// Optional so imported and older transcripts remain readable without invented times.
+export type TurnActivity = { startedAt: number; finishedAt?: number; model: string; provider: ProviderId };
+
 export type Block =
   // `id` is Hive's own. `nativeId` is the provider's id for the message (Claude's
   // message uuid, Codex's turn id), set once the provider has it. Rewind needs it.
-  | { kind: "user"; text: string; images?: ImageRef[]; id?: string; nativeId?: string }
+  | { kind: "user"; text: string; images?: ImageRef[]; id?: string; nativeId?: string; activity?: TurnActivity }
   | { kind: "text"; text: string }
   | {
       kind: "tool";
@@ -81,7 +85,7 @@ export type Block =
       isError?: boolean;
     }
   | { kind: "note"; text: string; provider?: ProviderId; model?: string } // Hive notes, like "Switched to opus" or "Switched from Claude Code to Codex"
-  | { kind: "report"; text: string }; // Hive telling the Queen about one of its bees
+  | { kind: "report"; text: string; activity?: TurnActivity }; // Hive telling the Queen about one of its bees
 
 // An image attached to a user message. The file lives in ~/.hive/attachments.
 export type ImageRef = { path: string; mediaType: string; name: string };

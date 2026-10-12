@@ -261,6 +261,8 @@ export function ChatPane({
         </button>
       )}
       <Transcript
+        providers={providers}
+        sessionModel={currentModel?.name ?? bee?.model ?? model}
         key={`${bee?.id}:${bee?.transcriptStart}:${showHistory}`}
         blocks={showHistory ? bee?.blocks ?? [] : bee?.blocks.slice(bee.transcriptStart ?? 0) ?? []}
         busy={!!bee?.busy && !bee?.compacting}

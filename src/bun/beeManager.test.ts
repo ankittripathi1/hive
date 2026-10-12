@@ -1,9 +1,10 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SkillStore } from "./skills";
 import { BeeManager } from "./beeManager";
+import { finishActivity } from "./applyEvent";
 import { BeeStore } from "./beeStore";
 import type { Engine, Runtime, StartOptions } from "./engines/types";
 import { emptyUsage } from "../shared/bee";
@@ -31,6 +32,52 @@ function fixture(provider: "codex" | "claude" | "ollama" = "codex", overrides: P
   const bee = manager.create("/private/tmp", provider, "test-model");
   return { manager, engine, bee, store, starts, sent, get closes() { return closes; } };
 }
+
+test("activity timing keeps the original model and survives saving and steering", () => {
+  const f = fixture();
+  f.manager.send(f.bee.id, "first request");
+  const first = f.manager.find(f.bee.id)!.blocks[0];
+  expect(first).toMatchObject({ activity: { model: "test-model", provider: "codex", startedAt: expect.any(Number) } });
+  f.starts[0].onEvent({ type: "text", text: "Checking files" });
+  f.manager.setModel(f.bee.id, "another-model");
+  f.manager.send(f.bee.id, "also check this");
+  expect(f.manager.find(f.bee.id)!.blocks[0]).toMatchObject({ activity: { model: "test-model", finishedAt: expect.any(Number) } });
+  f.starts[0].onEvent({ type: "turn_done", usage: emptyUsage, costUsd: 0 });
+  const saved = f.store.loadAll().find((b) => b.id === f.bee.id)!;
+  expect(saved.blocks.at(-1)).toMatchObject({ activity: { model: "another-model", finishedAt: expect.any(Number) } });
+});
+
+test("finishing activity leaves an interrupted historical response without an invented duration", () => {
+  const old = { kind: "user" as const, text: "old", activity: { startedAt: 100, model: "old-model", provider: "codex" as const } };
+  const latest = { kind: "user" as const, text: "new", activity: { startedAt: 1000, model: "new-model", provider: "codex" as const } };
+  expect(finishActivity([old, latest], 2000)).toEqual([
+    old,
+    { ...latest, activity: { ...latest.activity, finishedAt: 2000 } },
+  ]);
+});
+
+test("response duration includes tool execution and remains exact after reopening", () => {
+  const clock = spyOn(Date, "now").mockReturnValue(1000);
+  try {
+    const f = fixture();
+    f.manager.send(f.bee.id, "inspect this");
+    clock.mockReturnValue(2000);
+    f.starts[0].onEvent({ type: "tool_call", id: "read", name: "Read", input: { file_path: "file.ts" } });
+    clock.mockReturnValue(65000);
+    f.starts[0].onEvent({ type: "tool_result", id: "read", output: "file contents", isError: false });
+    clock.mockReturnValue(66000);
+    f.starts[0].onEvent({ type: "turn_done", usage: emptyUsage, costUsd: 0 });
+    clock.mockReturnValue(900000);
+    const reopened = new BeeManager({ claude: f.engine, codex: f.engine, ollama: f.engine, opencode: f.engine }, f.store, {
+      onBee: () => {}, onBeeDeleted: () => {}, onLimits: () => {},
+    });
+    expect(reopened.find(f.bee.id)!.blocks[0]).toMatchObject({
+      activity: { startedAt: 1000, finishedAt: 66000, model: "test-model", provider: "codex" },
+    });
+  } finally {
+    clock.mockRestore();
+  }
+});
 
 for (const provider of ["codex", "claude", "ollama"] as const) {
   test(`${provider} /clear starts fresh context and preserves saved history`, async () => {

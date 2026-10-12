@@ -1,67 +1,73 @@
 import { useEffect, useId, useState } from "react";
-import { ChevronRight, LoaderCircle, Sparkles } from "lucide-react";
+import { ChevronRight, LoaderCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Block } from "../../shared/bee";
+import type { Block, TurnActivity } from "../../shared/bee";
 import { Markdown } from "./Markdown";
-import { groupSummary, ToolCard, ToolGroup, type ToolBlock } from "./ToolCard";
+import { ToolCard, ToolGroup, type ToolBlock } from "./ToolCard";
 
 type Props = {
   work: Block[]; // the turn's tool calls and in-between text, in order
   live: boolean; // the turn is still running
+  activity?: TurnActivity;
+  model?: string;
 };
 
-// The work an agent did before its answer, like Claude's desktop app shows
-// it. While the turn runs, it's open and shows each step as it comes. When
-// the turn is done it folds into one line, like "Read 3 files, ran 2 commands".
-export function Thinking({ work, live }: Props) {
-  const [open, setOpen] = useState(live);
+// A collapsible activity rail connects commentary and tool runs in order.
+// Saved timing belongs to the response, so reopening it never restarts the clock.
+export function Thinking({ work, live, activity, model = "Model" }: Props) {
+  const [open, setOpen] = useState(true);
   const contentId = useId();
+  const [now, setNow] = useState(Date.now);
 
-  // Show new work as it starts, then fold up when the turn finishes.
   useEffect(() => {
-    setOpen(live);
-  }, [live]);
+    if (!live || !activity) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [live, activity?.startedAt]);
 
-  const tools = work.filter((b): b is ToolBlock => b.kind === "tool");
-  const label = live ? "Thinking..." : tools.length ? groupSummary(tools) : "Thought";
+  const end = activity?.finishedAt ?? (live ? now : undefined);
+  const seconds = activity && end !== undefined ? Math.max(0, Math.floor((end - activity.startedAt) / 1000)) : undefined;
+  const duration = seconds === undefined ? "" : seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  const label = `${model} ${live ? "working" : "worked"}${duration ? ` for ${duration}` : ""}`;
 
   return (
     <div className="text-xs">
       <button
-        className="flex items-center gap-1.5 rounded-md py-1 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        type="button"
+        className="flex max-w-full items-center gap-2 rounded-md py-1 text-left text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
         aria-expanded={open}
         aria-controls={contentId}
         onClick={() => setOpen(!open)}
       >
-        {live ? (
-          <LoaderCircle className="size-3.5 motion-safe:animate-spin" />
-        ) : (
-          <Sparkles className="size-3.5" />
-        )}
-        <span>{label}</span>
         <ChevronRight
+          aria-hidden="true"
           className={cn(
-            "size-3.5 transition-transform motion-reduce:transition-none",
+            "size-3.5 shrink-0 transition-transform motion-reduce:transition-none",
             open && "rotate-90",
           )}
         />
+        <span>{label}</span>
+        {live && <LoaderCircle aria-hidden="true" className="size-3.5 shrink-0 motion-safe:animate-spin" />}
       </button>
       {open && (
-        <div id={contentId} className="mt-2 space-y-3">
-          {groupRuns(work).map((item, i) =>
-            Array.isArray(item) ? (
-              item.length === 1 ? (
-                <ToolCard key={i} block={item[0]} />
+        <ol id={contentId} aria-label="Agent activity" className="hive-activity-rail mt-1 ml-[7px] list-none border-l">
+          {groupRuns(work).map((item, i) => (
+            <li key={i} className="hive-activity-step relative min-w-0 pl-3">
+              {Array.isArray(item) ? (
+                item.length === 1 ? (
+                  <ToolCard block={item[0]} compact />
+                ) : (
+                  <ToolGroup blocks={item} compact />
+                )
               ) : (
-                <ToolGroup key={i} blocks={item} />
-              )
-            ) : (
-              <div key={i} className="text-[0.8125rem] text-muted-foreground">
-                <Markdown>{item.kind === "text" ? item.text : ""}</Markdown>
-              </div>
-            ),
-          )}
-        </div>
+                <div className="hive-activity-commentary px-2 py-0.5 text-[0.8125rem] text-muted-foreground">
+                  <Markdown>{item.kind === "text" ? item.text : ""}</Markdown>
+                </div>
+              )}
+            </li>
+          ))}
+        </ol>
       )}
     </div>
   );

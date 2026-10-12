@@ -54,13 +54,13 @@ export function applyEvent(bee: Bee, e: EngineEvent): Bee {
         compacting: false,
         blocks: bee.compacting
           ? [
-              ...closeTools(bee.blocks),
+              ...finishActivity(closeTools(bee.blocks)),
               {
                 kind: "note",
                 text: "The provider finished without confirming compaction. Context may be unchanged.",
               },
             ]
-          : closeTools(bee.blocks),
+          : finishActivity(closeTools(bee.blocks)),
         usage: addUsage(bee.usage, e.usage),
         costUsd: bee.costUsd + e.costUsd,
       };
@@ -71,10 +71,19 @@ export function applyEvent(bee: Bee, e: EngineEvent): Bee {
         ...bee,
         busy: false,
         compacting: false,
-        blocks: closeTools(bee.blocks),
+        blocks: finishActivity(closeTools(bee.blocks)),
         permissionRequests: [],
       };
   }
+}
+
+// A steering message ends the preceding response segment; completion ends the last.
+export function finishActivity(blocks: Block[], finishedAt = Date.now()): Block[] {
+  const index = blocks.findLastIndex((block) => block.kind === "user" || block.kind === "report");
+  const block = blocks[index];
+  if (!block || (block.kind !== "user" && block.kind !== "report") || !block.activity || block.activity.finishedAt !== undefined) return blocks;
+  const activity = { ...block.activity, finishedAt };
+  return blocks.map((entry, i) => i === index ? { ...block, activity } : entry);
 }
 
 // Once a turn is over no tool is still running. A call that never got its

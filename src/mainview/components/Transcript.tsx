@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, Check, Copy, Pencil, Undo2 } from "lucide-react";
-import type { Block } from "../../shared/bee";
+import type { Block, ProviderInfo, TurnActivity } from "../../shared/bee";
+import { modelName } from "../lib/format";
 import { BlockRow } from "./BlockRow";
 import { ChatMinimap } from "./ChatMinimap";
 import { Thinking } from "./Thinking";
@@ -9,6 +10,8 @@ import { observeTranscriptScroll } from "../lib/transcriptScroll";
 type Props = {
   blocks: Block[];
   busy: boolean; // a turn is running, so the last turn is still live
+  providers?: ProviderInfo[];
+  sessionModel?: string; // fallback for older responses without saved model metadata
   empty: React.ReactNode; // shown in the middle while there are no blocks
   onRewind?: (block: Block) => Promise<void>; // cuts the chat back to before this user message
   onEdit?: (block: Block, text: string) => Promise<void>; // rewinds, then sends the edited text
@@ -18,7 +21,7 @@ type UserBlock = Extract<Block, { kind: "user" }>;
 
 // One agent turn: its work (tool calls and in-between text) and its final
 // answer, which is the last text when the turn is done.
-type Turn = { kind: "turn"; work: Block[]; answer?: Extract<Block, { kind: "text" }>; live: boolean };
+type Turn = { kind: "turn"; work: Block[]; answer?: Extract<Block, { kind: "text" }>; live: boolean; activity?: TurnActivity };
 
 // Splits the transcript into the user's messages, notes, and agent turns.
 // A turn is a run of "text" and "tool" blocks. While the last turn is still
@@ -26,11 +29,12 @@ type Turn = { kind: "turn"; work: Block[]; answer?: Extract<Block, { kind: "text
 function toTurns(blocks: Block[], busy: boolean): (Block | Turn)[] {
   const out: (Block | Turn)[] = [];
   let run: Block[] = [];
+  let activity: TurnActivity | undefined;
   const flush = (live: boolean) => {
     if (run.length === 0) return;
     const last = run.at(-1)!;
     const answer = !live && last.kind === "text" ? last : undefined;
-    out.push({ kind: "turn", work: answer ? run.slice(0, -1) : run, answer, live });
+    out.push({ kind: "turn", work: answer ? run.slice(0, -1) : run, answer, live, activity });
     run = [];
   };
   for (const b of blocks) {
@@ -38,6 +42,7 @@ function toTurns(blocks: Block[], busy: boolean): (Block | Turn)[] {
     else {
       flush(false);
       out.push(b);
+      if (b.kind === "user" || b.kind === "report") activity = b.activity;
     }
   }
   flush(busy);
@@ -45,7 +50,7 @@ function toTurns(blocks: Block[], busy: boolean): (Block | Turn)[] {
 }
 
 // Follow output while reading the latest messages; leave older messages in place.
-export function Transcript({ blocks, busy, empty, onRewind, onEdit }: Props) {
+export function Transcript({ blocks, busy, empty, providers = [], sessionModel, onRewind, onEdit }: Props) {
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const follower = useRef<ReturnType<typeof observeTranscriptScroll> | null>(null);
@@ -95,7 +100,7 @@ export function Transcript({ blocks, busy, empty, onRewind, onEdit }: Props) {
           {items.map((item, i) =>
             item.kind === "turn" ? (
               <div key={i} className="space-y-2">
-                {item.work.length > 0 && <Thinking work={item.work} live={item.live} />}
+                {item.work.length > 0 && <Thinking work={item.work} live={item.live} activity={item.activity} model={item.activity ? modelName(providers, item.activity.provider, item.activity.model) : sessionModel} />}
                 {item.answer && (
                   <div className="group space-y-1">
                     <BlockRow block={item.answer} />

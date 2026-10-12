@@ -168,7 +168,7 @@ function Details({ block, running }: { block: ToolBlock; running: boolean }) {
 // A tool call in the transcript. Collapsed: one flat row like "Ran bun test".
 // Open: a terminal view, a diff, or the raw input and output. Spinner while
 // running, red when the call failed.
-export function ToolCard({ block }: { block: ToolBlock }) {
+export function ToolCard({ block, compact = false }: { block: ToolBlock; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const contentId = useId();
   const Icon = toolIcon(block.name);
@@ -188,12 +188,14 @@ export function ToolCard({ block }: { block: ToolBlock }) {
       >
         {running ? (
           <LoaderCircle className="size-3.5 shrink-0 motion-safe:animate-spin" />
-        ) : (
+        ) : compact && isShell(block.name) ? null : (
           <Icon className={cn("size-3.5 shrink-0", block.isError && "text-destructive")} />
         )}
-        <span className={cn("shrink-0 font-medium", block.isError && "text-destructive")}>
-          {label(block.name)}
-        </span>
+        {!(compact && isShell(block.name)) && (
+          <span className={cn("shrink-0", !compact && "font-medium", block.isError && "text-destructive")}>
+            {label(block.name)}
+          </span>
+        )}
         <span className="min-w-0 flex-1 truncate font-mono text-[0.6875rem]" title={summary}>
           {summary}
         </span>
@@ -249,11 +251,10 @@ export function groupSummary(blocks: ToolBlock[]): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-// Several tool calls in a row, folded into one line like Claude Code's
-// terminal does: "Read 3 files, 2 searches". While a call runs, the line
-// shows that call instead. Opening it lists every call as a ToolCard.
-export function ToolGroup({ blocks }: { blocks: ToolBlock[] }) {
-  const [open, setOpen] = useState(false);
+// Tool runs start expanded so their individual steps are visible on the rail.
+// The summary can fold them up; raw input and output remain in each ToolCard.
+export function ToolGroup({ blocks, compact = false }: { blocks: ToolBlock[]; compact?: boolean }) {
+  const [open, setOpen] = useState(true);
   const contentId = useId();
   const running = blocks.find((b) => b.output === undefined);
   const failed = blocks.filter((b) => b.isError).length;
@@ -285,9 +286,11 @@ export function ToolGroup({ blocks }: { blocks: ToolBlock[] }) {
         />
       </button>
       {open && (
-        <div id={contentId} className="mt-0.5 ml-[13px] border-l border-border pl-1.5">
+        <div id={contentId} className={cn("mt-0.5 border-l", compact ? "hive-activity-rail ml-[7px]" : "ml-[13px] border-border")}>
           {blocks.map((b) => (
-            <ToolCard key={b.id} block={b} />
+            <div key={b.id} className={cn("hive-activity-step relative min-w-0", compact ? "pl-3" : "pl-5")}>
+              <ToolCard block={b} compact={compact} />
+            </div>
           ))}
         </div>
       )}
