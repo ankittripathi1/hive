@@ -295,7 +295,7 @@ export function Composer({
       )}
       <div
         className={cn(
-          "hive-composer rounded-lg border border-border/70 bg-card focus-within:border-foreground/30",
+          "hive-composer rounded-lg border border-border/70 bg-card",
           dragging && "border-primary/60 bg-primary/5",
         )}
         onDragOver={(e) => {

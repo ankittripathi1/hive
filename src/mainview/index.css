@@ -338,7 +338,6 @@ button:active:not(:disabled) {
 /* The text overlay must match the box exactly, or the caret drifts from the words. */
 .hive-welcome-composer textarea,
 .hive-welcome-composer .hive-composer-mirror { padding: 0.75rem; font-size: 0.875rem; }
-.hive-welcome-composer .hive-composer:focus-within { border-color: var(--ring); }
 .hive-session-starter {
   background: transparent;
   transition: transform 160ms var(--ease-out), background-color 120ms ease, color 120ms ease;

@@ -1,6 +1,6 @@
 # Reduce the prominent gold focus highlight on the welcome composer
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 100
 - TAGS: bug,ready-for-agent
 
