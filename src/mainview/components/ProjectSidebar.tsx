@@ -114,20 +114,23 @@ export function ProjectSidebar({
       <Tabs.Root value={tab} onValueChange={(value) => {
         if (value === "sessions" || value === "tasks" || value === "changes") onTab(value);
       }} className="flex min-h-0 flex-1 flex-col">
-        <Tabs.List aria-label="Sidebar" className="grid h-9 shrink-0 grid-cols-[1fr_auto_auto] items-center gap-1 border-b border-border/60 px-2">
-          <TabButton value="sessions" label="Sessions" />
-          <TabButton
-            value="tasks"
-            label="Tasks"
-            count={openCount}
-            countClassName="text-emerald-600 dark:text-emerald-400"
-          />
-          <TabButton
-            value="changes"
-            label="Changes"
-            count={changedFiles(git, gitBranch)}
-            countClassName="text-sky-600 dark:text-sky-400"
-          />
+        <Tabs.List aria-label="Sidebar" className="flex h-9 shrink-0 items-center border-b border-border/60 px-2">
+          <div className="hive-sidebar-tabs relative grid h-7 w-full grid-cols-3 gap-1" data-active={tab}>
+            <span aria-hidden="true" className="hive-sidebar-tab-indicator pointer-events-none absolute inset-y-0 left-0 rounded-md bg-sidebar-accent" />
+            <TabButton value="sessions" label="Sessions" />
+            <TabButton
+              value="tasks"
+              label="Tasks"
+              count={openCount}
+              countClassName="text-emerald-600 dark:text-emerald-400"
+            />
+            <TabButton
+              value="changes"
+              label="Changes"
+              count={changedFiles(git, gitBranch)}
+              countClassName="text-sky-600 dark:text-sky-400"
+            />
+          </div>
         </Tabs.List>
 
         <Tabs.Content value="sessions" className="min-h-0 flex-1 overflow-y-auto px-2 py-1.5 outline-none">
@@ -178,7 +181,7 @@ function TabButton({ value, label, count, countClassName }: TabProps) {
       value={value}
       aria-label={description}
       title={description}
-      className="flex h-7 min-w-0 items-center justify-center gap-1 rounded-md px-2 text-xs whitespace-nowrap text-muted-foreground transition-colors outline-none hover:bg-sidebar-accent/50 hover:text-foreground data-[state=active]:bg-sidebar-accent data-[state=active]:text-foreground focus-visible:bg-muted focus-visible:text-foreground"
+      className="relative flex h-7 min-w-0 items-center justify-center gap-1 rounded-md px-0.5 text-xs whitespace-nowrap text-muted-foreground transition-colors outline-none hover:bg-sidebar-accent/50 hover:text-foreground data-[state=active]:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:text-foreground"
     >
       {label}
       {!!count && <span aria-hidden="true" className={cn("shrink-0 text-[0.6875rem] tabular-nums", countClassName)}>{count > 99 ? "99+" : count}</span>}

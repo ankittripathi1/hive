@@ -258,7 +258,7 @@ export function ChatPane({
   );
 
   return (
-    <main className="flex min-w-0 flex-1 flex-col">
+    <main className="hive-chat-pane flex min-h-0 min-w-0 flex-1 flex-col">
       {!!bee?.transcriptStart && (
         <button type="button" onClick={() => setShowHistory((v) => !v)} className="mx-auto mt-2 rounded-md px-3 py-1 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
           {showHistory ? "Hide earlier messages" : "Show saved messages from before /clear"}
@@ -400,7 +400,7 @@ function Picker({ openRequest, label, showLabel, value, onChange, options, disab
           className,
         )}
       >
-        {showLabel && <span className="text-muted-foreground">{label}:</span>}
+        {showLabel && <span className="hive-picker-label text-muted-foreground">{label}:</span>}
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

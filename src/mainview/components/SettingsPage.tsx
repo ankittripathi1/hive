@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { createPortal } from "react-dom";
+import { useEffect, useId, useState } from "react";
 import { ArrowLeft, BookOpen, Bot, FolderOpen, Mic, Monitor, Moon, Palette, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +32,8 @@ type Props = {
   providers: ProviderInfo[];
   onSave: (change: SettingsChange) => Promise<void>;
   onBack: () => void;
+  toolbar: HTMLDivElement | null;
+  collapsed: boolean;
   initialSection?: string; // the section shown first, like "dictation"
 };
 const themes = [
@@ -41,8 +44,13 @@ const themes = [
 
 // Appearance applies immediately. Session and workspace defaults stay in a draft
 // across tabs until Save, so navigating never silently discards edits.
-export function SettingsPage({ settings, providers, onSave, onBack, initialSection = "appearance" }: Props) {
+export function SettingsPage({ settings, providers, onSave, onBack, toolbar, collapsed, initialSection = "appearance" }: Props) {
   const [section, setSection] = useState(initialSection);
+  const [navWidth] = useState(() => {
+    const saved = Number(localStorage.getItem("hive.navWidth"));
+    return Number.isFinite(saved) && saved >= 176 && saved <= 288 ? saved : 192;
+  });
+  useEffect(() => setSection(initialSection), [initialSection]);
   const [draft, setDraft] = useState<SettingsChange>({});
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -79,19 +87,15 @@ export function SettingsPage({ settings, providers, onSave, onBack, initialSecti
   }
   return (
     <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <header className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center border-b px-6 text-sm font-medium">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="electrobun-webkit-app-region-no-drag mr-3"
-          onClick={onBack}
-        >
-          <ArrowLeft /> Back
-        </Button>
-        Settings
-      </header>
+      {toolbar && createPortal(
+        <div className="flex min-w-0 items-center gap-2 px-2 text-sm">
+          <span className="text-muted-foreground">Settings</span><span aria-hidden="true" className="text-muted-foreground/50">/</span>
+          <span className="font-medium capitalize">{section}</span>
+        </div>, toolbar,
+      )}
       <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
-        <nav aria-label="Settings sections" className="flex shrink-0 gap-1 overflow-x-auto border-b p-3 sm:w-44 sm:flex-col sm:border-r sm:border-b-0 sm:p-4">
+        <nav aria-label="Settings sections" style={{ "--settings-nav-width": `${collapsed ? 56 : navWidth}px` } as React.CSSProperties} className="flex shrink-0 gap-1 overflow-x-auto border-b bg-sidebar p-2 sm:w-[var(--settings-nav-width)] sm:flex-col sm:border-r sm:border-b-0 sm:pt-3">
+          {!collapsed && <p className="hidden px-3 pb-2 text-xs font-medium text-muted-foreground sm:block">App</p>}
           {[
             { id: "appearance", label: "Appearance", icon: Palette },
             { id: "sessions", label: "Sessions", icon: Bot },
@@ -99,37 +103,43 @@ export function SettingsPage({ settings, providers, onSave, onBack, initialSecti
             { id: "skills", label: "Skills", icon: BookOpen },
             { id: "dictation", label: "Dictation", icon: Mic },
           ].map(({ id, label, icon: Icon }) => (
-            <button key={id} aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)}
-              className={cn("flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm whitespace-nowrap outline-none hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring", section === id ? "bg-secondary font-medium text-foreground" : "text-muted-foreground")}>
-              <Icon className="size-4 shrink-0" />{label}
+            <button key={id} title={collapsed ? label : undefined} aria-label={label} aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)}
+              className={cn("flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm whitespace-nowrap outline-none hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring", collapsed && "sm:justify-center sm:px-0", section === id ? "bg-secondary font-medium text-foreground" : "text-muted-foreground")}>
+              <Icon className="size-4 shrink-0" /><span className={collapsed ? "sm:hidden" : undefined}>{label}</span>
             </button>
           ))}
+          <Button variant="ghost" onClick={onBack} title="Back to workspace" aria-label="Back to workspace" className={cn("mt-auto justify-start text-muted-foreground", collapsed && "sm:justify-center sm:px-0")}>
+            <ArrowLeft /><span className={collapsed ? "sm:hidden" : undefined}>Back to workspace</span>
+          </Button>
         </nav>
         <div className="min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-4xl px-6 py-7">
-            <h1 className="mb-6 font-heading text-2xl font-medium capitalize">{section}</h1>
+          <div className="hive-settings mx-auto w-full max-w-5xl px-4 py-6 lg:px-8">
+            <h1 className="font-heading text-2xl font-medium capitalize">{section}</h1>
+            <p className="mt-2 mb-9 text-sm text-muted-foreground">{{ appearance: "Theme, palettes, and text size. Make Hive feel like yours.", sessions: "Models, permissions, and context for new sessions.", workspace: "Project folders, notes, docs, and your editor.", skills: "Manage the skills available to your coding agents.", dictation: "Speech models, shortcuts, and your dictionary." }[section]}</p>
             <fieldset disabled={busy} className="min-w-0">
             <div hidden={section !== "appearance"}>
               <Section title="Theme" hint="Choose a mood for your hive. Changes apply immediately.">
-                <div role="group" aria-label="Theme mode" className="inline-flex max-w-full flex-wrap rounded-lg border bg-secondary/30 p-1">
-                  {themes.map(({ value, label, icon: Icon }) => (
-                    <button key={value} aria-pressed={settings.theme === value} onClick={() => save({ theme: value }, true)}
+                <Field label="Theme mode" hint="Follow your device, or choose a light or dark appearance.">
+                  {(id, hint) => <div role="group" aria-label="Theme mode" aria-describedby={hint} className="inline-flex max-w-full flex-wrap rounded-lg border bg-secondary/30 p-1">
+                  {themes.map(({ value, label, icon: Icon }, index) => (
+                    <button key={value} id={index === 0 ? id : undefined} aria-pressed={settings.theme === value} onClick={() => save({ theme: value }, true)}
                       className={cn("flex items-center gap-2 rounded-md px-4 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring", settings.theme === value ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")}>
                       <Icon className="size-4" />{label}
                     </button>
                   ))}
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
+                </div>}
+                </Field>
+                <>
                   {(["light", "dark"] as const).map((mode) => (
                     <Field key={mode} label={mode === "light" ? "Light palette" : "Dark palette"} hint={`Used in ${mode} mode.`}>
                       {(id, hint) => <PalettePicker mode={mode} selected={paletteFor(mode, settings[`${mode}Theme`]).id} id={id} hint={hint} onSelect={(id) => save({ [`${mode}Theme`]: id }, true)} />}
                     </Field>
                   ))}
-                </div>
+                </>
               </Section>
               <div className="mt-8">
                 <Section title="Text" hint="The font and size of all text in Hive. Code keeps its monospace font.">
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <>
                     <Field label="Font" hint="Built into macOS, or bundled with Hive.">
                       {(id, hint) => (
                         <Select value={settings.uiFont ?? "system"} onValueChange={(v: UiFont) => save({ uiFont: v }, true)}>
@@ -162,7 +172,7 @@ export function SettingsPage({ settings, providers, onSave, onBack, initialSecti
                         </Select>
                       )}
                     </Field>
-                  </div>
+                  </>
                 </Section>
               </div>
             </div>
@@ -180,7 +190,7 @@ export function SettingsPage({ settings, providers, onSave, onBack, initialSecti
                       value={value.defaultModel}
                       onValueChange={(v) => change("defaultModel", v)}
                     >
-                      <SelectTrigger id={id} aria-describedby={hint} className="w-full sm:w-72">
+                      <SelectTrigger id={id} aria-describedby={hint} className="w-full">
                         <SelectValue placeholder="Loading models…" />
                       </SelectTrigger>
                       <SelectContent>
@@ -202,7 +212,7 @@ export function SettingsPage({ settings, providers, onSave, onBack, initialSecti
                       value={value.defaultAccess}
                       onValueChange={(v: Access) => change("defaultAccess", v)}
                     >
-                      <SelectTrigger id={id} aria-describedby={hint} className="w-full sm:w-72">
+                      <SelectTrigger id={id} aria-describedby={hint} className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -269,7 +279,7 @@ export function SettingsPage({ settings, providers, onSave, onBack, initialSecti
                     <Input
                       id={id}
                       aria-describedby={hint}
-                      className="w-full font-mono sm:w-72"
+                      className="w-full font-mono"
                       value={value.editor}
                       onChange={(e) => change("editor", e.target.value)}
                     />
@@ -334,12 +344,12 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-5">
+    <section className="space-y-3">
       <div>
         <h2 className="text-base font-medium">{title}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
       </div>
-      {children}
+      <div className="hive-settings-group overflow-hidden rounded-xl border bg-card/40">{children}</div>
     </section>
   );
 }
@@ -354,14 +364,16 @@ function Field({
 }) {
   const id = useId();
   return (
-    <div className="space-y-2">
-      <label htmlFor={id} className="block text-sm font-medium">
+    <div className="hive-settings-row">
+      <div>
+      <label id={`${id}-label`} htmlFor={id} className="block text-sm font-medium">
         {label}
       </label>
-      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+      <p id={`${id}-hint`} className="mt-1 text-xs leading-relaxed text-muted-foreground">
         {hint}
       </p>
-      {children(id, `${id}-hint`)}
+      </div>
+      <div className="min-w-0">{children(id, `${id}-hint`)}</div>
     </div>
   );
 }

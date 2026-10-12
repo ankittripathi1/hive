@@ -53,7 +53,7 @@ export function SidebarLayout({ sidebar, children, storageKey, label, defaultWid
         data-axis="horizontal"
         className="hive-separator aria-disabled:pointer-events-none"
       />
-      <Panel minSize="20%" className="flex min-h-0 min-w-0">
+      <Panel minSize={0} className="flex min-h-0 min-w-0">
         {children}
       </Panel>
     </Group>

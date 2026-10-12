@@ -30,7 +30,7 @@ export function SessionTabs({
 }) {
   const [dragging, setDragging] = useState<string | null>(null);
   return (
-    <div className="flex h-9 shrink-0 items-center border-b border-border/60 bg-sidebar/40 px-2">
+    <div className="flex h-11 min-w-0 flex-1 items-center px-2">
       <div className="min-w-0 flex-1">
         <Tabs.List
           aria-label="Project sessions"

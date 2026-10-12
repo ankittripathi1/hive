@@ -403,3 +403,62 @@ button:active:not(:disabled) {
 }
 .hive-separator[data-axis="horizontal"]:focus-visible::before { width: 1px; height: 24px; top: calc(50% - 12px); }
 .hive-separator[data-axis="vertical"]:focus-visible::before { height: 1px; width: 24px; left: calc(50% - 12px); }
+
+/* Window controls stay above every pane, including the compact navigation rail. */
+.hive-window-toolbar { box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 35%, transparent); }
+.hive-window-button {
+  display: grid;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  border-radius: 0.375rem;
+  color: var(--muted-foreground);
+}
+.hive-window-button:hover:not(:disabled) { background: var(--sidebar-accent); color: var(--foreground); }
+.hive-window-button:disabled { opacity: 0.3; }
+.hive-window-button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.hive-settings-row { display: grid; gap: 0.75rem; padding: 1rem; }
+.hive-settings-group .hive-settings-row + .hive-settings-row { border-top: 1px solid var(--border); }
+@media (min-width: 900px) {
+  .hive-settings-row { grid-template-columns: minmax(0, 1fr) minmax(14rem, 40%); align-items: center; gap: 2rem; }
+}
+
+/* One highlight moves between equal-width tabs; resizing keeps it aligned
+   through relative geometry, without measuring the sidebar in JavaScript. */
+.hive-sidebar-tab-indicator {
+  width: calc((100% - 0.5rem) / 3);
+  transform: translateX(0);
+  transition: transform 180ms var(--ease-out);
+}
+.hive-sidebar-tabs[data-active="tasks"] .hive-sidebar-tab-indicator {
+  transform: translateX(calc(100% + 0.25rem));
+}
+.hive-sidebar-tabs[data-active="changes"] .hive-sidebar-tab-indicator {
+  transform: translateX(calc(200% + 0.5rem));
+}
+.hive-sidebar-tabs:has(:focus-visible) .hive-sidebar-tab-indicator {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hive-sidebar-tab-indicator { transition: none; }
+}
+
+/* Respond to the chat pane itself, including when a wide diff is open. */
+.hive-chat-pane { container: chat / size; overflow-y: auto; }
+.hive-composer { container: composer / inline-size; }
+.hive-composer-options > * { max-width: 100%; white-space: nowrap; }
+.hive-composer-actions > button { flex-shrink: 0; }
+@container composer (max-width: 580px) {
+  .hive-composer-footer { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .hive-composer-options { grid-column: 1 / -1; grid-row: 1; }
+  .hive-composer-footer > button { grid-column: 1; grid-row: 2; }
+  .hive-composer-actions { grid-column: 2; grid-row: 2; }
+  .hive-picker-label { display: none; }
+}
+@container chat (max-width: 480px) {
+  .hive-chat-column { width: calc(100% - 1rem); }
+}
+
+/* Keep long drafts from taking over a short chat above a stacked preview. */
+.hive-chat-pane textarea { max-height: clamp(2.625rem, 35cqh, 260px); }
+.hive-composer-model > * { min-width: 0; max-width: 100%; }

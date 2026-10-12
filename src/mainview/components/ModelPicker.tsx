@@ -114,7 +114,7 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
             className="flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs outline-none hover:bg-muted data-[state=open]:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
           >
             <ProviderIcon provider={provider} className="size-3.5" />
-            <span className="max-w-40 truncate">
+            <span className="min-w-0 max-w-40 truncate">
               {currentName}
             </span>
             <ChevronDown aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />

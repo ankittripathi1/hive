@@ -249,7 +249,7 @@ export function Composer({
   }
 
   return (
-    <div className={cn("relative", welcome ? "hive-welcome-composer mx-auto w-full" : "hive-chat-column pt-2 pb-3")}>
+    <div className={cn("relative shrink-0", welcome ? "hive-welcome-composer mx-auto w-full" : "hive-chat-column pt-2 pb-3")}>
       {commandOpen && (
         <div className="absolute inset-x-0 bottom-full z-30 mb-2 overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg">
           <div
@@ -452,7 +452,7 @@ export function Composer({
           </div>
         )}
         </div>
-        <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
+        <div className="hive-composer-footer flex flex-wrap items-center gap-2 px-3 pb-3">
           <Button
             size="icon-sm"
             variant="ghost"
@@ -474,47 +474,49 @@ export function Composer({
               e.target.value = ""; // so picking the same file again still works
             }}
           />
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">{children}</div>
-          <div className="ml-auto flex min-w-0 max-w-full items-center">{trailing}</div>
-          {dictating && (
-            <span role="status" className="px-1 text-xs text-muted-foreground">
-              {DICTATION_LABELS[dictation.phase]}
-            </span>
-          )}
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            className={cn("rounded-md text-muted-foreground", dictating && "bg-primary/10 hover:bg-primary/15")}
-            title={dictating ? "Stop dictation" : "Dictate"}
-            aria-label={dictating ? "Stop dictation" : "Dictate"}
-            aria-pressed={dictating}
-            onMouseDown={(e) => e.preventDefault()} // keep the caret where it is
-            onClick={dictation.toggle}
-          >
-            {/* While dictating, the mic turns into an orb that moves with your voice. */}
-            {dictating ? (
-              <MatrixOrb
-                state={dictation.phase === "listening" ? "listening" : "thinking"}
-                level={Math.min(dictation.level * 2, 1)}
-                size={22}
-                dots={7}
-                className="text-primary"
-              />
-            ) : (
-              <Mic />
+          <div className="hive-composer-options flex min-w-0 flex-1 flex-wrap items-center gap-1">{children}</div>
+          <div className="hive-composer-actions ml-auto flex min-w-0 max-w-full items-center gap-1">
+            <div className="hive-composer-model flex min-w-0 items-center">{trailing}</div>
+            {dictating && (
+              <span role="status" className="px-1 text-xs text-muted-foreground">
+                {DICTATION_LABELS[dictation.phase]}
+              </span>
             )}
-          </Button>
-          <Button
-            size="icon-sm"
-            variant={busy ? "secondary" : "default"}
-            className="rounded-md"
-            title={busy ? "Stop the current turn" : "Send"}
-            aria-label={busy ? "Stop the current turn" : "Send"}
-            disabled={!busy && (disabled || submitting || (!text.trim() && images.length === 0))}
-            onClick={busy ? onStop : send}
-          >
-            {busy ? <Square className="fill-current" /> : <ArrowUp />}
-          </Button>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              className={cn("rounded-md text-muted-foreground", dictating && "bg-primary/10 hover:bg-primary/15")}
+              title={dictating ? "Stop dictation" : "Dictate"}
+              aria-label={dictating ? "Stop dictation" : "Dictate"}
+              aria-pressed={dictating}
+              onMouseDown={(e) => e.preventDefault()} // keep the caret where it is
+              onClick={dictation.toggle}
+            >
+              {/* While dictating, the mic turns into an orb that moves with your voice. */}
+              {dictating ? (
+                <MatrixOrb
+                  state={dictation.phase === "listening" ? "listening" : "thinking"}
+                  level={Math.min(dictation.level * 2, 1)}
+                  size={22}
+                  dots={7}
+                  className="text-primary"
+                />
+              ) : (
+                <Mic />
+              )}
+            </Button>
+            <Button
+              size="icon-sm"
+              variant={busy ? "secondary" : "default"}
+              className="rounded-md"
+              title={busy ? "Stop the current turn" : "Send"}
+              aria-label={busy ? "Stop the current turn" : "Send"}
+              disabled={!busy && (disabled || submitting || (!text.trim() && images.length === 0))}
+              onClick={busy ? onStop : send}
+            >
+              {busy ? <Square className="fill-current" /> : <ArrowUp />}
+            </Button>
+          </div>
         </div>
       </div>
       {error && (

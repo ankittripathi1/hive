@@ -1,4 +1,4 @@
-import { Crown, FileText, NotebookPen, Plus, Settings, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Crown, FileText, NotebookPen, Plus, Settings } from "lucide-react";
 import { Tooltip } from "radix-ui";
 import { cn } from "@/lib/utils";
 import type { Bee, PlanLimits, Project } from "../../shared/bee";
@@ -10,7 +10,6 @@ import { SidebarTooltip } from "./ui/sidebar-tooltip";
 
 type Props = {
   collapsed: boolean;
-  onToggle: () => void;
   view: View;
   onView: (view: View) => void;
   queen?: Bee;
@@ -24,7 +23,7 @@ type Props = {
 };
 
 // Both rail sizes share the same actions and order. Only their labels change.
-export function NavRail({ collapsed, onToggle, view, onView, queen, queenOpen, onOpenQueen, projects, bees, onOpenProject, limits, onAddProject }: Props) {
+export function NavRail({ collapsed, view, onView, queen, queenOpen, onOpenQueen, projects, bees, onOpenProject, limits, onAddProject }: Props) {
   const activePath = view.kind === "project" ? view.path : null;
   const working = (path: string) =>
     bees.find((b) => b.role === "worker" && b.cwd === path && !b.archived && (b.busy || b.permissionRequests.length > 0));
@@ -32,22 +31,7 @@ export function NavRail({ collapsed, onToggle, view, onView, queen, queenOpen, o
   return (
     <Tooltip.Provider delayDuration={250}>
       <nav aria-label="Main navigation" className="flex h-full min-w-0 flex-col bg-sidebar text-sidebar-foreground">
-        {/* Keep this strip clear for the native window controls when collapsed. */}
-        <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center justify-end px-2">
-          {!collapsed && (
-            <button type="button" title="Collapse sidebar (⌘B)" aria-label="Collapse sidebar" aria-expanded={true} onClick={onToggle} className="electrobun-webkit-app-region-no-drag grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring">
-              <PanelLeftClose className="size-4" />
-            </button>
-          )}
-        </div>
-        <div className="space-y-0.5 px-2">
-          {collapsed && (
-            <SidebarTooltip label="Expand sidebar (⌘B)">
-              <button type="button" aria-label="Expand sidebar" aria-expanded={false} onClick={onToggle} className="mx-auto mb-2 grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring">
-                <PanelLeftOpen className="size-4" />
-              </button>
-            </SidebarTooltip>
-          )}
+        <div className="space-y-0.5 px-2 pt-3">
           <NavItem label="Queen Bee" collapsed={collapsed} active={queenOpen} onClick={onOpenQueen} status={queen && (!collapsed || queen.busy || queen.permissionRequests.length > 0) && <StatusDot bee={queen} />}>
             <Crown className="text-primary" />
           </NavItem>
@@ -78,7 +62,7 @@ export function NavRail({ collapsed, onToggle, view, onView, queen, queenOpen, o
               const bee = working(project.path);
               return (
                 <NavItem key={project.path} label={project.name} tooltip={`${project.name} · ${project.path}`} collapsed={collapsed} active={activePath === project.path} onClick={() => onOpenProject(project.path)} status={bee && <StatusDot bee={bee} />}>
-                  <ProjectBadge name={project.name} path={project.path} className={collapsed ? "size-6 rounded-md text-xs" : "size-5"} />
+                  <ProjectBadge name={project.name} path={project.path} className="size-5" />
                 </NavItem>
               );
             })}
@@ -124,7 +108,7 @@ function NavItem({ active, collapsed, label, tooltip = label, onClick, children,
         onClick={onClick}
         className={cn(
           "relative flex shrink-0 items-center rounded-md text-left text-[0.8125rem] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring [&>svg]:shrink-0",
-          collapsed ? "mx-auto size-9 justify-center [&>svg]:size-[1.125rem]" : "h-8 w-full gap-2 px-2 [&>svg]:size-4",
+          collapsed ? "mx-auto size-9 justify-center [&>svg]:size-4" : "h-8 w-full gap-2 px-2 [&>svg]:size-4",
           active ? "bg-sidebar-accent text-sidebar-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
         )}
       >

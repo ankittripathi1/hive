@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { travel, visit, type Destination, type Navigation } from "./lib/navigation";
+import { CHAT_MIN_WIDTH, PREVIEW_MIN_WIDTH, previewLayout } from "./lib/previewLayout";
 import { DEFAULT_MODELS } from "../shared/config";
 import { Tabs } from "radix-ui";
 import { Group, Panel, Separator, usePanelRef } from "react-resizable-panels";
@@ -39,6 +43,28 @@ export default function App() {
   const queen = bees.find((b) => b.role === "queen");
 
   const [view, setView] = useState<View>({ kind: "home" });
+  const [history, setHistory] = useState<Navigation>({ entries: [{ view: { kind: "home" } }], index: 0 });
+  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
+  function available({ view: destination, selection }: Destination) {
+    if (destination.kind === "home") return projects.projects.length === 0;
+    if (destination.kind !== "project") return true;
+    return projects.projects.some((project) => project.path === destination.path) &&
+      (selection?.kind !== "bee" || bees.some((bee) => bee.id === selection.beeId));
+  }
+  const backHistory = travel(history, -1, available);
+  const forwardHistory = travel(history, 1, available);
+  function go(direction: -1 | 1) {
+    const next = direction === -1 ? backHistory : forwardHistory;
+    if (next === history) return;
+    const destination = next.entries[next.index];
+    setHistory(next);
+    setView(destination.view);
+    if (destination.view.kind === "project" && destination.selection) {
+      const { path } = destination.view;
+      const selection = destination.selection;
+      setOpenChat((previous) => ({ ...previous, [path]: selection }));
+    }
+  }
   const [returnView, setReturnView] = useState<View>({ kind: "home" });
   const [settingsSection, setSettingsSection] = useState<string>();
   function navigate(next: View) {
@@ -47,6 +73,7 @@ export default function App() {
       setSettingsSection(undefined);
     }
     setView(next);
+    setHistory((previous) => visit(previous, { view: next, ...(next.kind === "project" ? { selection: openChat[next.path] } : {}) }));
   }
   // Dictation asks for its settings when the speech model is missing.
   const openDictationSettings = useCallback(() => {
@@ -55,6 +82,7 @@ export default function App() {
       return { kind: "settings" };
     });
     setSettingsSection("dictation");
+    setHistory((previous) => visit(previous, { view: { kind: "settings" } }));
   }, []);
   useDictationKey(settings, openDictationSettings);
   // The open chat per project, so coming back to a project shows the same session.
@@ -94,6 +122,13 @@ export default function App() {
   function open(path: string, selection: Selection) {
     setOpenChat((prev) => ({ ...prev, [path]: selection }));
     setView({ kind: "project", path });
+    setHistory((previous) => {
+      const destination: Destination = { view: { kind: "project", path }, selection };
+      // The startup placeholder is not a destination the user visited.
+      return previous.entries.length === 1 && previous.entries[0].view.kind === "home"
+        ? { entries: [destination], index: 0 }
+        : visit(previous, destination);
+    });
     localStorage.setItem("hive.lastProject", path);
   }
 
@@ -103,7 +138,7 @@ export default function App() {
     const last = localStorage.getItem("hive.lastProject");
     const path = view.kind === "project" ? view.path : (projects.projects.find((p) => p.path === last) ?? projects.projects[0])?.path;
     if (path) open(path, { kind: "queen" });
-    else setView({ kind: "home" });
+    else navigate({ kind: "home" });
   }
 
   // At start, and after the last project closes, show the last project used.
@@ -115,87 +150,103 @@ export default function App() {
   }, [view, projects.projects]);
 
   return (
-    <div className="flex h-full bg-background text-foreground">
-      <SidebarLayout storageKey="hive.navWidth" label="main sidebar" defaultWidth={192} minWidth={176} maxWidth={288} collapsed={sidebarCollapsed} sidebar={
-          <NavRail
-            collapsed={sidebarCollapsed}
-            onToggle={toggleSidebar}
-            view={view}
-            onView={navigate}
-            queen={queen}
-            queenOpen={view.kind === "home" || (view.kind === "project" && openChat[view.path]?.kind === "queen")}
-            onOpenQueen={openQueen}
-            projects={projects.projects}
-            bees={bees}
-            onOpenProject={(path) => open(path, openChat[path] ?? newDraft(path))}
-            limits={limits}
-            onAddProject={projects.add}
-          />
-      }>
-        {view.kind === "home" && queen && (
-          <div className="hive-view flex min-w-0 flex-1">
-            <ChatPane
-              key={queen.id}
-              bee={queen}
-              cwd={queen.cwd}
-              providers={providers}
-              canWorktree={false}
-              onCreated={() => {}}
+    <div className="hive-app flex h-full flex-col bg-background text-foreground">
+      <header aria-label="Window toolbar" className="hive-window-toolbar electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-2 border-b border-sidebar-border bg-sidebar pr-3 pl-20">
+        <div className="electrobun-webkit-app-region-no-drag flex shrink-0 items-center gap-0.5">
+          <button aria-label="Go back" title="Go back" disabled={backHistory === history} onClick={() => go(-1)} className="hive-window-button"><ChevronLeft className="size-4" /></button>
+          <button aria-label="Go forward" title="Go forward" disabled={forwardHistory === history} onClick={() => go(1)} className="hive-window-button"><ChevronRight className="size-4" /></button>
+          <button aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} title="Toggle sidebar (⌘B)" aria-expanded={!sidebarCollapsed} onClick={toggleSidebar} className="hive-window-button">
+            {sidebarCollapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+          </button>
+        </div>
+        <div ref={setToolbar} className="electrobun-webkit-app-region-no-drag flex min-w-0 flex-1 items-center">
+          {view.kind !== "project" && view.kind !== "settings" && <span className="px-2 text-sm font-medium capitalize">{view.kind === "home" ? "Queen Bee" : view.kind}</span>}
+        </div>
+      </header>
+      <div className={view.kind === "settings" ? "hidden" : "flex min-h-0 flex-1"}>
+        <SidebarLayout storageKey="hive.navWidth" label="main sidebar" defaultWidth={192} minWidth={176} maxWidth={288} collapsed={sidebarCollapsed} sidebar={
+            <NavRail
+              collapsed={sidebarCollapsed}
+              view={view}
+              onView={navigate}
+              queen={queen}
+              queenOpen={view.kind === "home" || (view.kind === "project" && openChat[view.path]?.kind === "queen")}
+              onOpenQueen={openQueen}
+              projects={projects.projects}
+              bees={bees}
+              onOpenProject={(path) => open(path, openChat[path] ?? newDraft(path))}
+              limits={limits}
+              onAddProject={projects.add}
             />
-          </div>
-        )}
-
-        {projects.projects
-          .filter((project) => openChat[project.path])
-          .map((project) => (
-            <div
-              key={project.path}
-              className={
-                view.kind === "project" && view.path === project.path
-                  ? "hive-view flex min-w-0 flex-1"
-                  : "hidden"
-              }
-            >
-              <ProjectView
-                project={project}
-                queen={queen}
-                onRemove={() => projects.remove(project.path)}
-                active={view.kind === "project" && view.path === project.path}
-                workers={workers.filter((b) => b.cwd === project.path)}
+        }>
+          {view.kind === "home" && queen && (
+            <div className="hive-view flex min-w-0 flex-1">
+              <ChatPane
+                key={queen.id}
+                bee={queen}
+                cwd={queen.cwd}
                 providers={providers}
-                selection={openChat[project.path]}
-                onSelect={(s) => open(project.path, s)}
-                defaultModel={settings?.defaultModel ?? DEFAULT_MODELS.claude}
-                defaultAccess={settings?.defaultAccess ?? "edits"}
+                canWorktree={false}
+                onCreated={() => {}}
               />
             </div>
-          ))}
+          )}
 
-        {(view.kind === "notes" || view.kind === "docs") && (
-          <div key={view.kind} className="hive-view flex min-w-0 flex-1">
-            <NotesPage kind={view.kind} />
-          </div>
-        )}
+          {projects.projects
+            .filter((project) => openChat[project.path])
+            .map((project) => (
+              <div
+                key={project.path}
+                className={
+                  view.kind === "project" && view.path === project.path
+                    ? "hive-view flex min-w-0 flex-1"
+                    : "hidden"
+                }
+              >
+                <ProjectView
+                  toolbar={view.kind === "project" && view.path === project.path ? toolbar : null}
+                  project={project}
+                  queen={queen}
+                  onRemove={() => projects.remove(project.path)}
+                  active={view.kind === "project" && view.path === project.path}
+                  workers={workers.filter((b) => b.cwd === project.path)}
+                  providers={providers}
+                  selection={openChat[project.path]}
+                  onSelect={(s) => open(project.path, s)}
+                  defaultModel={settings?.defaultModel ?? DEFAULT_MODELS.claude}
+                  defaultAccess={settings?.defaultAccess ?? "edits"}
+                />
+              </div>
+            ))}
 
-        {view.kind === "settings" && settings && (
-          <div className="hive-view flex min-w-0 flex-1">
-            <SettingsPage
-              initialSection={settingsSection}
-              settings={settings}
-              providers={providers}
-              onSave={saveSettings}
-              onBack={() =>
-                setView(
-                  returnView.kind === "project" &&
-                    !projects.projects.some((p) => p.path === returnView.path)
-                    ? { kind: "home" }
-                    : returnView,
-                )
-              }
-            />
-          </div>
-        )}
-      </SidebarLayout>
+          {(view.kind === "notes" || view.kind === "docs") && (
+            <div key={view.kind} className="hive-view flex min-w-0 flex-1">
+              <NotesPage kind={view.kind} />
+            </div>
+          )}
+
+        </SidebarLayout>
+      </div>
+      {view.kind === "settings" && settings && (
+        <div className="hive-view flex min-h-0 min-w-0 flex-1">
+          <SettingsPage
+            toolbar={toolbar}
+            collapsed={sidebarCollapsed}
+            initialSection={settingsSection}
+            settings={settings}
+            providers={providers}
+            onSave={saveSettings}
+            onBack={() =>
+              navigate(
+                returnView.kind === "project" &&
+                  !projects.projects.some((p) => p.path === returnView.path)
+                  ? { kind: "home" }
+                  : returnView,
+              )
+            }
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -205,6 +256,7 @@ const ISSUES_RELOAD_MS = 60_000;
 
 type ProjectViewProps = {
   active: boolean;
+  toolbar: HTMLDivElement | null;
   project: Project;
   queen?: Bee;
   onRemove: () => void; // removes the project from Hive
@@ -226,6 +278,7 @@ type SessionPreview = { cwd: string } & (
 // right when a changed file is open.
 function ProjectView({
   active,
+  toolbar,
   project,
   queen,
   onRemove,
@@ -249,10 +302,20 @@ function ProjectView({
   const [openTask, setOpenTask] = useState<string | null>(null);
   const [sidebarHidden, setSidebarHidden] = useState(() => localStorage.getItem(`hive.projectSidebarCollapsed:${path}`) === "true");
   const container = useRef<HTMLDivElement>(null);
+  const workspace = useRef<HTMLDivElement>(null);
+  const [workspaceWidth, setWorkspaceWidth] = useState(0);
   const [availableWidth, setAvailableWidth] = useState(1200);
   useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setAvailableWidth(entry.contentRect.width));
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        // Hidden projects keep their last dimensions until they are shown again.
+        if (entry.contentRect.width <= 0) continue;
+        if (entry.target === container.current) setAvailableWidth(entry.contentRect.width);
+        if (entry.target === workspace.current) setWorkspaceWidth(entry.contentRect.width);
+      }
+    });
     if (container.current) observer.observe(container.current);
+    if (workspace.current) observer.observe(workspace.current);
     return () => observer.disconnect();
   }, []);
   function toggleProjectSidebar() {
@@ -286,7 +349,12 @@ function ProjectView({
   const diffPanel = usePanelRef();
   const hasPreview = !openTask && !!preview;
   const sidebarCollapsed = sidebarHidden || (hasPreview && availableWidth < 1100);
-  const stackedPreview = availableWidth - (sidebarCollapsed ? 56 : 256) < 760;
+  const { stacked: stackedPreview, size: previewSize } = previewLayout(workspaceWidth, Number(localStorage.getItem("hive.diffPaneWidth")));
+  // A saved pixel width is a horizontal preference, not a vertical height.
+  // Resizing the split leaves mounted chats and their composer drafts intact.
+  useEffect(() => {
+    if (hasPreview) diffPanel.current?.resize(previewSize);
+  }, [hasPreview, stackedPreview]);
   function showFile(file: OpenFile) {
     setPreviews((prev) => ({ ...prev, [selectedKey]: { cwd: gitCwd, kind: "file", file } }));
   }
@@ -429,7 +497,7 @@ function ProjectView({
           onGitChanged={git.reload}
         />
       }>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div ref={workspace} className="flex min-h-0 min-w-0 flex-1 flex-col">
           {task && (
             <TaskDetail
               task={task}
@@ -446,7 +514,7 @@ function ProjectView({
             }}
             className={task ? "hidden" : "flex min-h-0 min-w-0 flex-1 flex-col"}
           >
-            <SessionTabs
+            {toolbar && createPortal(<SessionTabs
               selections={shown}
               workers={workers}
               queen={queen}
@@ -464,7 +532,7 @@ function ProjectView({
               }
               onClose={close}
               onNew={() => onSelect(newDraft(path))}
-            />
+            />, toolbar)}
       <Group
         orientation={hasPreview && stackedPreview ? "vertical" : "horizontal"}
         className="h-full min-h-0 min-w-0 flex-1"
@@ -473,7 +541,7 @@ function ProjectView({
           if (isUserInteraction && width && !stackedPreview) localStorage.setItem("hive.diffPaneWidth", String(Math.round(width)));
         }}
       >
-        <Panel id="main" minSize={hasPreview && stackedPreview ? 240 : 320} className="flex min-h-0 min-w-0">
+        <Panel id="main" minSize={!hasPreview ? 0 : stackedPreview ? "25%" : CHAT_MIN_WIDTH} className="flex min-h-0 min-w-0">
             {shown.map((tab) => {
               const bee = tab.kind === "queen" ? queen : tab.kind === "bee" ? workers.find((b) => b.id === tab.beeId) : undefined;
               if (tab.kind === "queen" && !bee) return null;
@@ -522,7 +590,7 @@ function ProjectView({
               data-axis={stackedPreview ? "vertical" : "horizontal"}
               className="hive-separator"
             />
-            <Panel id="diff" panelRef={diffPanel} defaultSize={stackedPreview ? "45%" : Number(localStorage.getItem("hive.diffPaneWidth")) || "42%"} minSize={stackedPreview ? 200 : 320} className="flex min-h-0 min-w-0">
+            <Panel id="diff" panelRef={diffPanel} defaultSize={previewSize} minSize={stackedPreview ? "25%" : PREVIEW_MIN_WIDTH} maxSize={stackedPreview ? "75%" : Math.max(PREVIEW_MIN_WIDTH, workspaceWidth - CHAT_MIN_WIDTH)} className="flex min-h-0 min-w-0">
               {openFile ? <FilePreview key={`${gitCwd}:${openFile.path}`} cwd={gitCwd} file={openFile} reloadKey={`${fileReloads}:${idleMark}`} onClose={() => closePreview()} /> : openDiff && change ? <ChangeDetail
                 key={`${gitCwd}:${openDiff.list}:${change.path}`}
                 onOpenFile={() => showFile({ path: change.path })}

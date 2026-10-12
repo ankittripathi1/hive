@@ -37,7 +37,7 @@ export function ContextControl({ bee, active = true }: { bee: Bee; active?: bool
       <Popover.Trigger asChild>
         <button
           aria-label="Manage context"
-          className="flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex h-7 shrink-0 items-center whitespace-nowrap gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
         >
           {bee.compacting ? (
             <LoaderCircle className="size-3.5 motion-safe:animate-spin" />
