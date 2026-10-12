@@ -1,4 +1,5 @@
-import { useContext } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { Check, Copy } from "lucide-react";
 import { OpenFileContext } from "./FilePreview";
 import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
@@ -13,9 +14,7 @@ const components: Components = {
   p: ({ children }) => <p className="mb-4 leading-relaxed last:mb-0">{children}</p>,
   ul: ({ children }) => <ul className="mb-4 list-disc space-y-2 pl-5 last:mb-0">{children}</ul>,
   ol: ({ children }) => <ol className="mb-4 list-decimal space-y-2 pl-5 last:mb-0">{children}</ol>,
-  pre: ({ children }) => (
-    <pre className="mb-2 overflow-x-auto rounded-md bg-muted p-4 font-mono text-xs last:mb-0">{children}</pre>
-  ),
+  pre: CodeBlock,
   code: ({ className, children }) => {
     // Block code sits inside pre, which draws the box. Inline code gets a pill.
     if (className?.includes("language-") || String(children).includes("\n")) {
@@ -35,6 +34,43 @@ const components: Components = {
     <blockquote className="mb-2 border-l-2 pl-3 text-muted-foreground italic last:mb-0">{children}</blockquote>
   ),
 };
+
+// Copy the rendered code's text, keeping whitespace and excluding the toolbar.
+function CodeBlock({ children }: React.ComponentProps<"pre">) {
+  const code = useRef<HTMLPreElement>(null);
+  const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
+
+  useEffect(() => {
+    if (status === "idle") return;
+    const timer = setTimeout(() => setStatus("idle"), 2000);
+    return () => clearTimeout(timer);
+  }, [status]);
+
+  return (
+    <div className="mb-2 min-w-0 rounded-md bg-muted last:mb-0">
+      <div className="flex justify-end px-2 pt-1.5">
+        <button
+          type="button"
+          aria-label="Copy code block"
+          title="Copy code block"
+          className="flex h-6 items-center gap-1 rounded px-1.5 text-xs text-muted-foreground hover:bg-background/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(code.current?.textContent ?? "");
+              setStatus("copied");
+            } catch {
+              setStatus("error");
+            }
+          }}
+        >
+          {status === "copied" ? <Check aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}
+          <span role="status">{status === "copied" ? "Copied" : status === "error" ? "Couldn't copy. Try again" : "Copy"}</span>
+        </button>
+      </div>
+      <pre ref={code} className="overflow-x-auto px-4 pt-1 pb-4 font-mono text-xs">{children}</pre>
+    </div>
+  );
+}
 
 // Renders a markdown string as styled HTML. Used for assistant text and hive reports.
 export function Markdown({ children }: { children: string }) {
