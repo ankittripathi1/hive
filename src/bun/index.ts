@@ -25,6 +25,7 @@ import { DEFAULT_MODELS, DICTATION_LANGUAGES, type DictationLanguage } from "../
 import { downloadSpeechModel, speechModelStatus, startDictation, stopDictation } from "./dictation";
 import { join } from "node:path";
 import { SkillStore } from "./skills";
+import { applyWindowMaterial } from "./windowMaterial";
 
 const DEV_SERVER_PORT = 5173;
 const DEV_SERVER_URL = `http://localhost:${DEV_SERVER_PORT}`;
@@ -106,6 +107,7 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       getSettings: () => config,
       saveSettings: async (change) => {
         const saved = await changeSettings(config, change);
+        applyWindowMaterial(mainWindow, saved);
         if (!saved.autoLearnSkills) bees.stopSkillLearning();
         return saved;
       },
@@ -274,11 +276,13 @@ const queen: Queen = new Queen({
 setUpMenu();
 const url = await getMainViewUrl();
 
-new BrowserWindow({
+const mainWindow = new BrowserWindow({
   title: "Hive",
   url,
   rpc,
   // Hidden title bar with the traffic lights inset into the app's own top bar.
   titleBarStyle: "hiddenInset",
+  transparent: process.platform === "darwin",
   frame: { width: 1440, height: 900, x: 120, y: 80 },
 });
+applyWindowMaterial(mainWindow, config);

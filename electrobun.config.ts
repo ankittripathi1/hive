@@ -20,6 +20,7 @@ export default {
 			"dist/assets": "views/mainview/assets",
 			// The speech helper for dictation, built by scripts/build-dictation.sh
 			"dist-native/hive-dictation": "native/hive-dictation",
+			"dist-native/libhive-window-material.dylib": "native/libhive-window-material.dylib",
 		},
 		// Ignore Vite output in watch mode — HMR handles view rebuilds separately
 		watchIgnore: ["dist/**"],
