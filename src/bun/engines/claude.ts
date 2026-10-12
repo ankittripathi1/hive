@@ -20,11 +20,12 @@ import { emptyUsage } from "../../shared/bee";
 import type { Access, ImageRef, ModelInfo, Usage } from "../../shared/bee";
 import { readImageBase64 } from "../attachments";
 import { findPrompt } from "./prompts";
+import { which } from "../shellPath";
 import type { Engine, EngineEvent, Runtime, SessionExtras, StartOptions } from "./types";
 
 // The user's own `claude`, so Hive runs the same version and login as their
 // terminal. If it's missing, the SDK falls back to its bundled copy.
-const CLAUDE_PATH = Bun.which("claude") ?? undefined;
+const CLAUDE_PATH = which("claude") ?? undefined;
 
 // Hive's access choices as Claude Code permission modes.
 const PERMISSION_MODES: Record<Access, PermissionMode> = {

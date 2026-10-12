@@ -10,6 +10,7 @@ import {
 import type { Access, ModelInfo, Usage } from "../../shared/bee";
 import { findPrompt } from "./prompts";
 import type { Engine, EngineEvent, Runtime, StartOptions } from "./types";
+import { which } from "../shellPath";
 
 type Server = { url: string; password: string; process: Bun.Subprocess };
 type ModelLimits = { window?: number; efforts: string[] };
@@ -49,7 +50,7 @@ function server(): Promise<Server> {
 }
 
 async function launch(): Promise<Server> {
-  const bin = Bun.which("opencode") ?? Bun.which("opencode", { PATH: "/opt/homebrew/bin:/usr/local/bin" });
+  const bin = which("opencode");
   if (!bin) throw new Error("OpenCode is not installed. Install it with brew install sst/tap/opencode, then run opencode auth login.");
   const probe = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response() });
   const port = probe.port;

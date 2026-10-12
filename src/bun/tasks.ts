@@ -2,6 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import type { Task, TaskSourceId, TaskSourceResult } from "../shared/tasks";
+import { which } from "./shellPath";
 
 // What a source found. `partial` means it stopped at a limit and has more.
 type Listing = { tasks: Task[]; partial?: boolean };
@@ -153,7 +154,7 @@ export async function listGithubIssues(cwd: string): Promise<Listing | null> {
   const remotes = await run(["git", "remote", "-v"], cwd);
   if (remotes.code !== 0 || !/github\.com[:/]/.test(remotes.out)) return null;
 
-  const gh = Bun.which("gh") ?? Bun.which("gh", { PATH: "/opt/homebrew/bin:/usr/local/bin" });
+  const gh = which("gh");
   if (!gh) throw new Error("Install the GitHub CLI (gh) and run gh auth login to see this repo's issues.");
 
   const [open, closed] = await Promise.all([

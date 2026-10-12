@@ -1,4 +1,5 @@
 import "./log";
+import { which } from "./shellPath";
 import { mergeCommands } from "../shared/commands";
 import { BrowserView, BrowserWindow, Updater, Utils } from "electrobun/main";
 import type { HiveRPC, NotesKind } from "../shared/rpc";
@@ -184,8 +185,8 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       // Runs the editor from the settings, like `zed <path>`. Falls back to
       // macOS `open` when that command isn't installed.
       openInEditor: ({ path }) => {
-        const editor = Bun.which(config.editor);
-        Bun.spawn(editor ? [editor, path] : ["open", path]);
+        const editor = which(config.editor);
+        Bun.spawn(editor ? [editor, path] : ["open", path], { env: process.env });
       },
       // Only for projects in the sidebar, since these run git and gh there.
       listTasks: ({ cwd }) => listTasks(project(cwd)),

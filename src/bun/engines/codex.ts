@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Access, ImageRef, ModelInfo, SlashCommand, Usage } from "../../shared/bee";
 import { findPrompt } from "./prompts";
 import type { Engine, EngineEvent, HiveTool, RewindTarget, Runtime, StartOptions } from "./types";
+import { which } from "../shellPath";
 
 type RpcId = number | string;
 type RpcMessage = {
@@ -759,8 +760,9 @@ class AppServer {
     private onMessage: (msg: RpcMessage) => void = () => { },
     onExit: (code: number) => void = () => { },
   ) {
-    this.process = Bun.spawn([Bun.which("codex") ?? "codex", "app-server"], {
+    this.process = Bun.spawn([which("codex") ?? "codex", "app-server"], {
       cwd,
+      env: process.env,
       stdin: "pipe",
       stdout: "pipe",
       stderr: "pipe",
