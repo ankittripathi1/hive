@@ -43,7 +43,7 @@ export type Config = {
   darkTheme: string; // palette id used in dark mode
   windowOpacity: number; // background tint percentage, 0–100; text stays opaque
   windowBlur: boolean; // macOS desktop material behind the window
-  windowBlurAmount: number; // how much frosted material blends over the clear desktop, 0–100
+  windowBlurAmount: number; // blur radius in points for the desktop behind the window, 0–100
   uiFont: UiFont;
   uiSize: number; // text size in percent, one of UI_SIZES
   projectsDir: string; // where the Queen looks for projects and creates new ones
