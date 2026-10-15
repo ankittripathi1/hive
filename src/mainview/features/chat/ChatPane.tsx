@@ -397,7 +397,6 @@ function Picker({ openRequest, label, showLabel, value, onChange, options, disab
     <Select open={open} onOpenChange={setOpen} value={value} onValueChange={onChange} disabled={disabled}>
       <SelectTrigger
         aria-label={`${label}: ${options.find((o) => o.value === value)?.label ?? value}`}
-        size="sm"
         className={cn(
           "h-7 border-0 bg-transparent px-2 text-xs shadow-none hover:bg-muted dark:bg-transparent",
           className,

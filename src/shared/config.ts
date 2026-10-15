@@ -11,8 +11,9 @@ export const DEFAULT_EFFORT = "medium";
 export type Theme = "system" | "light" | "dark";
 
 // Fonts the app's text can use. All are built into macOS or bundled with Hive.
-export type UiFont = "system" | "geist" | "rounded" | "serif" | "mono";
+export type UiFont = "manrope" | "system" | "geist" | "rounded" | "serif" | "mono";
 export const UI_FONTS: Record<UiFont, { label: string; stack: string }> = {
+  manrope: { label: "Manrope (ChaiUI)", stack: "'Manrope Variable', -apple-system, system-ui, sans-serif" },
   system: { label: "System (SF Pro)", stack: "-apple-system, BlinkMacSystemFont, 'Geist Variable', system-ui, sans-serif" },
   geist: { label: "Geist", stack: "'Geist Variable', system-ui, sans-serif" },
   rounded: { label: "Rounded (SF Pro Rounded)", stack: "ui-rounded, -apple-system, system-ui, sans-serif" },

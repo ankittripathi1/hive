@@ -49,7 +49,7 @@ export function useTypography(settings: Pick<Config, "uiFont" | "uiSize"> | unde
 
   useEffect(() => {
     if (!font || !size) return;
-    const type = { fontFamily: (UI_FONTS[font] ?? UI_FONTS.system).stack, fontSize: `${size}%` };
+    const type = { fontFamily: (UI_FONTS[font] ?? UI_FONTS.manrope).stack, fontSize: `${size}%` };
     Object.assign(document.documentElement.style, type);
     document.documentElement.style.setProperty("--font-sans", type.fontFamily);
     try {

@@ -1,7 +1,7 @@
 import { TASK_DRAG_TYPE, taskAttachment, taskPrompt } from "./taskAttachment";
 import { useState } from "react";
 import { Ban, Bot, Bug, ChevronRight, CircleCheck, CircleDot, CircleHelp, ExternalLink, FileText, ListTodo, LoaderCircle, Search, Sparkles, Tag, UserRound, Play, X, type LucideIcon } from "lucide-react";
-import { Badge } from "@/shared/ui/badge";
+import { Chip } from "@/shared/ui/chip";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
 import type { Task, TaskSourceResult } from "../../../shared/tasks";
@@ -242,23 +242,23 @@ export function TaskDetail({ task, cwd, onStart, onClose }: DetailProps) {
 
 // Keep type and triage labels consistent in the sidebar and task detail.
 const taskTagStyles: Record<string, { icon: LucideIcon; className: string } | undefined> = {
-  feat: { icon: Sparkles, className: "border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300" },
-  bug: { icon: Bug, className: "border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300" },
-  "needs-triage": { icon: Search, className: "border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-300" },
-  "needs-info": { icon: CircleHelp, className: "border-orange-500/25 bg-orange-500/10 text-orange-800 dark:text-orange-300" },
-  "ready-for-agent": { icon: Bot, className: "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" },
-  "ready-for-human": { icon: UserRound, className: "border-violet-500/25 bg-violet-500/10 text-violet-700 dark:text-violet-300" },
-  wontfix: { icon: Ban, className: "border-border bg-muted text-muted-foreground" },
+  feat: { icon: Sparkles, className: "border-sky-500/25 text-sky-700 dark:text-sky-300" },
+  bug: { icon: Bug, className: "border-red-500/25 text-red-700 dark:text-red-300" },
+  "needs-triage": { icon: Search, className: "border-amber-500/25 text-amber-800 dark:text-amber-300" },
+  "needs-info": { icon: CircleHelp, className: "border-orange-500/25 text-orange-800 dark:text-orange-300" },
+  "ready-for-agent": { icon: Bot, className: "border-emerald-500/25 text-emerald-700 dark:text-emerald-300" },
+  "ready-for-human": { icon: UserRound, className: "border-violet-500/25 text-violet-700 dark:text-violet-300" },
+  wontfix: { icon: Ban, className: "border-border text-muted-foreground" },
 };
 
 function TaskTag({ tag }: { tag: string }) {
   const style = Object.hasOwn(taskTagStyles, tag) ? taskTagStyles[tag] : undefined;
   const Icon = style?.icon ?? Tag;
   return (
-    <Badge variant="outline" title={tag} className={cn("max-w-full min-w-0 font-normal", style?.className ?? "bg-muted text-muted-foreground")}>
+    <Chip title={tag} className={cn("max-w-full min-w-0", style?.className)}>
       <Icon aria-hidden="true" className="shrink-0" />
       <span className="truncate">{tag}</span>
-    </Badge>
+    </Chip>
   );
 }
 

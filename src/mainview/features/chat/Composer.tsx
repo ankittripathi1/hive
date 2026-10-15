@@ -507,7 +507,7 @@ export function Composer({
             </Button>
             <Button
               size="icon-sm"
-              variant={busy ? "secondary" : "default"}
+              variant={busy ? "muted" : "soft"}
               className="rounded-md"
               title={busy ? "Stop the current turn" : "Send"}
               aria-label={busy ? "Stop the current turn" : "Send"}

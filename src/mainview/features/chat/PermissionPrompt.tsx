@@ -25,7 +25,7 @@ export function PermissionPrompt({ request, onAnswer }: Props) {
           Allow once
         </Button>
         {request.canAlwaysAllow && (
-          <Button size="sm" variant="secondary" onClick={() => onAnswer("always")}>
+          <Button size="sm" variant="muted" onClick={() => onAnswer("always")}>
             Always allow in this session
           </Button>
         )}

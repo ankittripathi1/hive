@@ -18,7 +18,7 @@ const defaults: Config = {
   windowOpacity: 100,
   windowBlur: true,
   windowBlurAmount: 100,
-  uiFont: "system",
+  uiFont: "manrope",
   uiSize: 100,
   projectsDir: join(homedir(), "Developer"),
   notesDir: join(HIVE_DIR, "notes"),

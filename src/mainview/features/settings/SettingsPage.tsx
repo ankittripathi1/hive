@@ -336,7 +336,7 @@ export function SettingsPage({
                       >
                         {(id, hint) => (
                           <Select
-                            value={settings.uiFont ?? "system"}
+                            value={settings.uiFont ?? "manrope"}
                             onValueChange={(v: UiFont) =>
                               save({ uiFont: v }, true)
                             }

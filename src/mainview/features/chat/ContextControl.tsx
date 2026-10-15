@@ -95,7 +95,7 @@ export function ContextControl({ bee, active = true }: { bee: Bee; active?: bool
           <Button
             className="mt-3 w-full"
             size="sm"
-            variant="secondary"
+            variant="muted"
             disabled={bee.busy || pending || !bee.providerSessionId}
             onClick={compact}
           >
