@@ -21,7 +21,13 @@ import type { Access, ImageRef, ModelInfo, Usage } from "../../shared/bee";
 import { readImageBase64 } from "../attachments";
 import { findPrompt } from "./prompts";
 import { which } from "../shellPath";
-import type { Engine, EngineEvent, Runtime, SessionExtras, StartOptions } from "./types";
+import type {
+  Engine,
+  EngineEvent,
+  Runtime,
+  SessionExtras,
+  StartOptions,
+} from "./types";
 
 // The user's own `claude`, so Hive runs the same version and login as their
 // terminal. If it's missing, the SDK falls back to its bundled copy.
@@ -55,7 +61,11 @@ export const claudeEngine: Engine = {
   async listCommands(cwd) {
     const q = query({
       prompt: new InputQueue(),
-      options: { cwd, pathToClaudeCodeExecutable: CLAUDE_PATH, ...leanOptions() },
+      options: {
+        cwd,
+        pathToClaudeCodeExecutable: CLAUDE_PATH,
+        ...leanOptions(),
+      },
     });
     try {
       return await q.supportedCommands();
@@ -71,7 +81,10 @@ export const claudeEngine: Engine = {
 
 // Starts one Claude Code session. Messages pushed with send() go in as user
 // turns. Everything Claude Code says comes back through opts.onEvent.
-export function startClaudeSession(opts: StartOptions, sdkOptions: Partial<Options> = {}): Runtime {
+export function startClaudeSession(
+  opts: StartOptions,
+  sdkOptions: Partial<Options> = {},
+): Runtime {
   const input = new InputQueue();
   const q = query({
     prompt: input,
@@ -107,10 +120,17 @@ export function startClaudeSession(opts: StartOptions, sdkOptions: Partial<Optio
       const info = await Promise.race([
         q.getContextUsage({ detail: "summary" }),
         new Promise<never>((_, reject) => {
-          timeout = setTimeout(() => reject(new Error("Context unavailable")), 8000);
+          timeout = setTimeout(
+            () => reject(new Error("Context unavailable")),
+            8000,
+          );
         }),
       ]);
-      if (epoch === contextEpoch && Number.isFinite(info.totalTokens) && info.rawMaxTokens > 0) {
+      if (
+        epoch === contextEpoch &&
+        Number.isFinite(info.totalTokens) &&
+        info.rawMaxTokens > 0
+      ) {
         opts.onEvent({
           type: "context",
           context: {
@@ -175,15 +195,19 @@ export function startClaudeSession(opts: StartOptions, sdkOptions: Partial<Optio
   return {
     refreshContext,
     async fork() {
-      if (!sessionId) throw new Error("Send a message before forking this session.");
+      if (!sessionId)
+        throw new Error("Send a message before forking this session.");
       return (await forkSession(sessionId, { dir: opts.cwd })).sessionId;
     },
     async rename(title) {
-      if (!sessionId) throw new Error("Send a message before renaming the native session.");
+      if (!sessionId)
+        throw new Error("Send a message before renaming the native session.");
       await renameSession(sessionId, title, { dir: opts.cwd });
     },
     async listCommands() {
-      return (await q.supportedCommands()).filter((c) => !terminalCommands.has(c.name));
+      return (await q.supportedCommands()).filter(
+        (c) => !terminalCommands.has(c.name),
+      );
     },
     async compact(instructions) {
       await sending;
@@ -193,33 +217,45 @@ export function startClaudeSession(opts: StartOptions, sdkOptions: Partial<Optio
     // Hive's message id doubles as Claude's message uuid, so it is the nativeId too.
     send(text, images = [], messageId) {
       if (text.trimStart().startsWith("/")) localCommand = true;
-      if (messageId) opts.onEvent({ type: "message_sent", messageId, nativeId: messageId });
+      if (messageId)
+        opts.onEvent({ type: "message_sent", messageId, nativeId: messageId });
       sending = sending
-        .then(async () => input.push(await messageContent(text, images), messageId))
+        .then(async () =>
+          input.push(await messageContent(text, images), messageId),
+        )
         .catch((err) => console.error("Could not send to Claude:", err));
     },
     // Copies the session up to the entry before the message into a new
     // session. Before the first message there is nothing to keep.
     async rewind(target) {
-      if (!sessionId) throw new Error("Send a message before rewinding this session.");
+      if (!sessionId)
+        throw new Error("Send a message before rewinding this session.");
       const messages = await getSessionMessages(sessionId, { dir: opts.cwd });
       const at = target.nativeId
         ? messages.findIndex((m) => m.uuid === target.nativeId)
         : findPrompt(messages, promptText, target);
-      if (at < 0) throw new Error("Claude no longer has this message in its context, so Hive can't rewind to it.");
+      if (at < 0)
+        throw new Error(
+          "Claude no longer has this message in its context, so Hive can't rewind to it.",
+        );
       if (at === 0) return undefined;
-      const fork = await forkSession(sessionId, { dir: opts.cwd, upToMessageId: messages[at - 1].uuid });
+      const fork = await forkSession(sessionId, {
+        dir: opts.cwd,
+        upToMessageId: messages[at - 1].uuid,
+      });
       return fork.sessionId;
     },
     setModel(model) {
       contextEpoch++;
-      q.setModel(model).catch((err) => console.error("Could not switch model:", err));
+      q.setModel(model).catch((err) =>
+        console.error("Could not switch model:", err),
+      );
     },
     // Changes effort in the live session. null goes back to the model's default.
     setEffort(effort) {
-      q.applyFlagSettings({ effortLevel: (effort as EffortLevel | undefined) ?? null }).catch(
-        (err) => console.error("Could not change effort:", err),
-      );
+      q.applyFlagSettings({
+        effortLevel: (effort as EffortLevel | undefined) ?? null,
+      }).catch((err) => console.error("Could not change effort:", err));
     },
     setAccess(access) {
       q.setPermissionMode(PERMISSION_MODES[access]).catch((err) =>
@@ -256,7 +292,10 @@ function leanOptions(autoCompactTokens?: number): Partial<Options> {
     },
     strictMcpConfig: true,
     mcpServers: {},
-    env: { ...process.env, ENABLE_CLAUDEAI_MCP_SERVERS: "false" } as Record<string, string>,
+    env: { ...process.env, ENABLE_CLAUDEAI_MCP_SERVERS: "false" } as Record<
+      string,
+      string
+    >,
   };
 }
 
@@ -271,7 +310,9 @@ function extraOptions(extras: SessionExtras | undefined): Partial<Options> {
     systemPrompt: {
       type: "preset",
       preset: "claude_code",
-      append: [FILE_TOOLS_RULE, extras?.instructions].filter(Boolean).join("\n\n"),
+      append: [FILE_TOOLS_RULE, extras?.instructions]
+        .filter(Boolean)
+        .join("\n\n"),
     },
     additionalDirectories: extras?.extraDirs,
     mcpServers: tools.length
@@ -281,10 +322,17 @@ function extraOptions(extras: SessionExtras | undefined): Partial<Options> {
             tools: tools.map((t) =>
               tool(t.name, t.description, t.input, async (args) => {
                 try {
-                  return { content: [{ type: "text", text: await t.run(args) }] };
+                  return {
+                    content: [{ type: "text", text: await t.run(args) }],
+                  };
                 } catch (err) {
                   return {
-                    content: [{ type: "text", text: `Error: ${(err as Error).message}` }],
+                    content: [
+                      {
+                        type: "text",
+                        text: `Error: ${(err as Error).message}`,
+                      },
+                    ],
                     isError: true,
                   };
                 }
@@ -301,19 +349,26 @@ function extraOptions(extras: SessionExtras | undefined): Partial<Options> {
 function askUser(askPermission: StartOptions["askPermission"]): CanUseTool {
   return async (toolName, input, options): Promise<PermissionResult> => {
     // Hive's own tools (an in-process server this SDK host registered).
-    if (options.mcpServer?.source === "sdk") return { behavior: "allow", updatedInput: input };
+    if (options.mcpServer?.source === "sdk")
+      return { behavior: "allow", updatedInput: input };
 
     const answer = await askPermission(
       {
         id: options.toolUseID,
         toolName,
-        title: options.title ?? `Claude wants to use ${options.displayName ?? toolName}`,
+        title:
+          options.title ??
+          `Claude wants to use ${options.displayName ?? toolName}`,
         // Bash calls carry their own short description, like "Run the tests".
         description:
           options.description ??
-          (typeof input.description === "string" ? input.description : options.decisionReason),
+          (typeof input.description === "string"
+            ? input.description
+            : options.decisionReason),
         input,
-        canAlwaysAllow: !options.suppressAlwaysAllowRule && (options.suggestions?.length ?? 0) > 0,
+        canAlwaysAllow:
+          !options.suppressAlwaysAllowRule &&
+          (options.suggestions?.length ?? 0) > 0,
       },
       options.signal,
     );
@@ -333,7 +388,11 @@ function askUser(askPermission: StartOptions["askPermission"]): CanUseTool {
         decisionClassification: "user_permanent",
       };
     }
-    return { behavior: "allow", updatedInput: input, decisionClassification: "user_temporary" };
+    return {
+      behavior: "allow",
+      updatedInput: input,
+      decisionClassification: "user_temporary",
+    };
   };
 }
 
@@ -355,17 +414,22 @@ async function fetchLimits() {
     options: { pathToClaudeCodeExecutable: CLAUDE_PATH },
   });
   try {
-    const usage = await q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({
-      skipBehaviors: true,
-    });
+    const usage =
+      await q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({
+        skipBehaviors: true,
+      });
     const five = usage.rate_limits?.five_hour;
     const seven = usage.rate_limits?.seven_day;
     if (five?.utilization == null && seven?.utilization == null) return null;
     return {
       fiveHour: (five?.utilization ?? 0) / 100,
       sevenDay: (seven?.utilization ?? 0) / 100,
-      fiveHourResetsAt: five?.resets_at ? Date.parse(five.resets_at) : undefined,
-      sevenDayResetsAt: seven?.resets_at ? Date.parse(seven.resets_at) : undefined,
+      fiveHourResetsAt: five?.resets_at
+        ? Date.parse(five.resets_at)
+        : undefined,
+      sevenDayResetsAt: seven?.resets_at
+        ? Date.parse(seven.resets_at)
+        : undefined,
     };
   } catch {
     return null;
@@ -406,12 +470,18 @@ function toEvents(msg: SDKMessage): EngineEvent[] {
     case "stream_event": {
       // Only the main reply streams; subagents report through their tool result.
       const e = msg.event;
-      if (msg.parent_tool_use_id || e.type !== "content_block_delta" || e.delta.type !== "text_delta") return [];
+      if (
+        msg.parent_tool_use_id ||
+        e.type !== "content_block_delta" ||
+        e.delta.type !== "text_delta"
+      )
+        return [];
       return [{ type: "text_delta", text: e.delta.text }];
     }
 
     case "system":
-      if (msg.subtype === "compact_boundary") return [{ type: "compaction", phase: "completed" }];
+      if (msg.subtype === "compact_boundary")
+        return [{ type: "compaction", phase: "completed" }];
       if (msg.subtype === "status" && msg.status === "compacting")
         return [{ type: "compaction", phase: "started" }];
       if (msg.subtype !== "init") return [];
@@ -421,7 +491,9 @@ function toEvents(msg: SDKMessage): EngineEvent[] {
       return msg.message.content.flatMap((b): EngineEvent[] => {
         if (b.type === "text") return [{ type: "text", text: b.text }];
         if (b.type === "tool_use")
-          return [{ type: "tool_call", id: b.id, name: b.name, input: b.input }];
+          return [
+            { type: "tool_call", id: b.id, name: b.name, input: b.input },
+          ];
         return [];
       });
 
@@ -431,7 +503,10 @@ function toEvents(msg: SDKMessage): EngineEvent[] {
       if (typeof content === "string") return [];
       return content.flatMap((b): EngineEvent[] => {
         if (b.type !== "tool_result") return [];
-        const output = typeof b.content === "string" ? b.content : JSON.stringify(b.content ?? "");
+        const output =
+          typeof b.content === "string"
+            ? b.content
+            : JSON.stringify(b.content ?? "");
         return [
           {
             type: "tool_result",
@@ -494,8 +569,11 @@ function promptText(m: SessionMessage): string | undefined {
   if (m.type !== "user") return undefined;
   const content = (m.message as { content?: unknown }).content;
   if (typeof content === "string") return content;
-  if (!Array.isArray(content) || content.some((b) => b?.type === "tool_result")) return undefined;
-  return content.flatMap((b) => (b?.type === "text" ? [b.text as string] : [])).join("\n");
+  if (!Array.isArray(content) || content.some((b) => b?.type === "tool_result"))
+    return undefined;
+  return content
+    .flatMap((b) => (b?.type === "text" ? [b.text as string] : []))
+    .join("\n");
 }
 
 // A user message for Claude: the images as base64 blocks, then the text.
@@ -510,7 +588,11 @@ async function messageContent(
       type: "image" as const,
       source: {
         type: "base64" as const,
-        media_type: img.mediaType as "image/png" | "image/jpeg" | "image/gif" | "image/webp",
+        media_type: img.mediaType as
+          | "image/png"
+          | "image/jpeg"
+          | "image/gif"
+          | "image/webp",
         data: await readImageBase64(img.path),
       },
     })),
