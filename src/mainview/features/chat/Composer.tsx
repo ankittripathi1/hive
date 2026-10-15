@@ -180,22 +180,47 @@ export function Composer({
       cancelled = true;
     };
   }, [commandOpen, loadCommands]);
+
   useEffect(() => {
     setCommands([]);
     setSkillsOnly(false);
     setDismissed(false);
   }, [loadCommands]);
+
   useEffect(() => {
     setSelected(0);
   }, [query]);
+
   // Moving the caret to another slash word opens the menu again after Escape.
   useEffect(() => {
     setDismissed(false);
   }, [token?.start]);
+
   useEffect(() => {
     if (commandOpen)
       document.getElementById(`${listId}-${selected}`)?.scrollIntoView({ block: "nearest" });
   }, [commandOpen, selected, listId]);
+
+  // Typing while nothing editable has focus sends the keys to this composer,
+  // and Escape leaves it. An input method's first key arrives as "Process"
+  // and is skipped, so IME users type their first character again.
+  useEffect(() => {
+    if (!active) return;
+    function redirect(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing) return;
+      if (event.key === "Escape") {
+        if (document.activeElement === box.current) box.current?.blur();
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey || event.key.length !== 1) return;
+      const target = document.activeElement as HTMLElement | null;
+      if (target?.isContentEditable) return;
+      if (target?.closest("input, textarea, select, [role='dialog'], [role='menu'], [role='listbox']")) return;
+      box.current?.focus();
+    }
+    window.addEventListener("keydown", redirect);
+    return () => window.removeEventListener("keydown", redirect);
+  }, [active]);
 
   function choose(command: SlashCommand) {
     if (!token) return;
@@ -351,106 +376,106 @@ export function Composer({
           </div>
         )}
         <div className="relative">
-        <textarea
-          aria-label="Message"
-          role="combobox"
-          aria-autocomplete="list"
-          aria-expanded={commandOpen}
-          aria-controls={commandOpen ? listId : undefined}
-          aria-activedescendant={
-            commandOpen && suggestions[selected] ? `${listId}-${selected}` : undefined
-          }
-          name="message"
-          ref={box}
-          rows={1}
-          value={text}
-          placeholder={placeholder}
-          onChange={(e) => {
-            setText(dictation.userChange(e.target.value, e.target.selectionStart));
-            if (!e.target.value) setSkillsOnly(false);
-            setDismissed(false);
-            setError("");
-          }}
-          onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
-          onScroll={(e) => mirror.current && (mirror.current.scrollTop = e.currentTarget.scrollTop)}
-          onBlur={() => setDismissed(true)}
-          onFocus={() => setDismissed(false)}
-          onPaste={(e) => {
-            // Only take over the paste when it holds images; text pastes as usual.
-            const files = [...e.clipboardData.files].filter((f) => IMAGE_TYPES.includes(f.type));
-            if (files.length === 0) return;
-            e.preventDefault();
-            addFiles(files);
-          }}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return;
-            // Backspace or Delete next to a task title removes the whole title.
-            const at = e.currentTarget.selectionStart;
-            if ((e.key === "Backspace" || e.key === "Delete") && at === e.currentTarget.selectionEnd) {
-              const hit = taskTitles.find((r) => e.key === "Backspace" ? r.from < at && at <= r.to : r.from <= at && at < r.to);
-              if (hit) {
-                e.preventDefault();
-                nextCursor.current = hit.from;
-                setText(text.slice(0, hit.from) + text.slice(hit.to));
-                return;
-              }
+          <textarea
+            aria-label="Message"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={commandOpen}
+            aria-controls={commandOpen ? listId : undefined}
+            aria-activedescendant={
+              commandOpen && suggestions[selected] ? `${listId}-${selected}` : undefined
             }
-            if (commandOpen) {
-              if ((e.key === "ArrowDown" || e.key === "ArrowUp") && suggestions.length) {
-                e.preventDefault();
-                setSelected(
-                  (current) =>
-                    (current + (e.key === "ArrowDown" ? 1 : -1) + suggestions.length) %
-                    suggestions.length,
-                );
-                return;
-              }
-              if (e.key === "Escape") {
-                e.preventDefault();
-                setDismissed(true);
-                return;
-              }
-              if (
-                ((e.key === "Tab" && !e.shiftKey) || (e.key === "Enter" && !e.shiftKey)) &&
-                suggestions[selected]
-              ) {
-                e.preventDefault();
-                choose(suggestions[selected]);
-                return;
-              }
-            }
-            // isComposing: don't send while an input method is still building a word.
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              send();
-            }
-          }}
-          // min-h: a hidden tab measures scrollHeight as 0; never collapse the box.
-          className={cn(
-            "block min-h-[2.625rem] w-full resize-none bg-transparent px-4 pt-3.5 pb-2 text-sm outline-none placeholder:text-muted-foreground",
-            marks.length > 0 && "text-transparent caret-foreground",
-          )}
-        />
-        {/* A copy of the text drawn over the box. It highlights task titles, and
-            draws dictated words that may still change in grey. */}
-        {marks.length > 0 && (
-          <div
-            ref={(el) => {
-              mirror.current = el;
-              if (el && box.current) el.scrollTop = box.current.scrollTop;
+            name="message"
+            ref={box}
+            rows={1}
+            value={text}
+            placeholder={placeholder}
+            onChange={(e) => {
+              setText(dictation.userChange(e.target.value, e.target.selectionStart));
+              if (!e.target.value) setSkillsOnly(false);
+              setDismissed(false);
+              setError("");
             }}
-            aria-hidden
-            className="hive-composer-mirror pointer-events-none absolute inset-0 overflow-hidden px-4 pt-3.5 pb-2 text-sm break-words whitespace-pre-wrap"
-          >
-            {marks.map((mark, i) => (
-              <span key={i}>
-                {text.slice(i ? marks[i - 1].to : 0, mark.from)}
-                <span className={mark.className}>{text.slice(mark.from, mark.to)}</span>
-              </span>
-            ))}
-            {text.slice(marks[marks.length - 1].to)}
-          </div>
-        )}
+            onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
+            onScroll={(e) => mirror.current && (mirror.current.scrollTop = e.currentTarget.scrollTop)}
+            onBlur={() => setDismissed(true)}
+            onFocus={() => setDismissed(false)}
+            onPaste={(e) => {
+              // Only take over the paste when it holds images; text pastes as usual.
+              const files = [...e.clipboardData.files].filter((f) => IMAGE_TYPES.includes(f.type));
+              if (files.length === 0) return;
+              e.preventDefault();
+              addFiles(files);
+            }}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              // Backspace or Delete next to a task title removes the whole title.
+              const at = e.currentTarget.selectionStart;
+              if ((e.key === "Backspace" || e.key === "Delete") && at === e.currentTarget.selectionEnd) {
+                const hit = taskTitles.find((r) => e.key === "Backspace" ? r.from < at && at <= r.to : r.from <= at && at < r.to);
+                if (hit) {
+                  e.preventDefault();
+                  nextCursor.current = hit.from;
+                  setText(text.slice(0, hit.from) + text.slice(hit.to));
+                  return;
+                }
+              }
+              if (commandOpen) {
+                if ((e.key === "ArrowDown" || e.key === "ArrowUp") && suggestions.length) {
+                  e.preventDefault();
+                  setSelected(
+                    (current) =>
+                      (current + (e.key === "ArrowDown" ? 1 : -1) + suggestions.length) %
+                      suggestions.length,
+                  );
+                  return;
+                }
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  setDismissed(true);
+                  return;
+                }
+                if (
+                  ((e.key === "Tab" && !e.shiftKey) || (e.key === "Enter" && !e.shiftKey)) &&
+                  suggestions[selected]
+                ) {
+                  e.preventDefault();
+                  choose(suggestions[selected]);
+                  return;
+                }
+              }
+              // isComposing: don't send while an input method is still building a word.
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                send();
+              }
+            }}
+            // min-h: a hidden tab measures scrollHeight as 0; never collapse the box.
+            className={cn(
+              "block min-h-[2.625rem] w-full resize-none bg-transparent px-4 pt-3.5 pb-2 text-sm outline-none placeholder:text-muted-foreground",
+              marks.length > 0 && "text-transparent caret-foreground",
+            )}
+          />
+          {/* A copy of the text drawn over the box. It highlights task titles, and
+            draws dictated words that may still change in grey. */}
+          {marks.length > 0 && (
+            <div
+              ref={(el) => {
+                mirror.current = el;
+                if (el && box.current) el.scrollTop = box.current.scrollTop;
+              }}
+              aria-hidden
+              className="hive-composer-mirror pointer-events-none absolute inset-0 overflow-hidden px-4 pt-3.5 pb-2 text-sm break-words whitespace-pre-wrap"
+            >
+              {marks.map((mark, i) => (
+                <span key={i}>
+                  {text.slice(i ? marks[i - 1].to : 0, mark.from)}
+                  <span className={mark.className}>{text.slice(mark.from, mark.to)}</span>
+                </span>
+              ))}
+              {text.slice(marks[marks.length - 1].to)}
+            </div>
+          )}
         </div>
         <div className="hive-composer-footer flex flex-wrap items-center gap-2 px-3 pb-3">
           <Button
