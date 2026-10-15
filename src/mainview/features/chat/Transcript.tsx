@@ -74,10 +74,12 @@ export function Transcript({ blocks, busy, draft, empty, providers = [], session
     };
   }, [blocks.length === 0]);
 
+  // ChatPane slices a new blocks array on every render, so watch the last block
+  // instead. Re-renders with no new content (like window focus) change nothing.
   useLayoutEffect(() => {
     if (follower.current?.following) jumpToLatest();
     else if (follower.current) setNewActivity(true);
-  }, [blocks, busy, draft]);
+  }, [blocks.length, blocks.at(-1), busy, draft]);
 
   const items = toTurns(blocks, busy, draft);
   const userIndex = new Map<Block | Turn, number>();
