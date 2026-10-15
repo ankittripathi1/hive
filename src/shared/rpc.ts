@@ -15,6 +15,7 @@ import type {
 } from "./bee";
 import type { Config, DictationEvent, DictationLanguage, SettingsChange, SpeechModelStatus } from "./config";
 import type { FileDiff } from "./files";
+import type { LinkPreview } from "./linkPreview";
 import type { ChangeList, GitChange, GitCommit, GitStatus } from "./git";
 import type { NoteEntry } from "./notes";
 import type { HiveSkill, SkillEdit } from "./skills";
@@ -88,6 +89,7 @@ export type HiveRPC = {
       refreshContext: { params: { beeId: string }; response: void };
       interrupt: { params: { beeId: string }; response: void };
       openExternal: { params: { url: string }; response: void }; // opens a link in the default browser
+      linkPreview: { params: { url: string }; response: LinkPreview }; // a cited page's title, summary and date
       openInEditor: { params: { path: string }; response: void }; // a folder or file, in the user's editor
       readProjectFile: { params: { cwd: string; path: string }; response: string }; // bounded text preview within a project or worktree
       listTasks: { params: { cwd: string }; response: TaskSourceResult[] }; // Tatr tasks and GitHub issues; cwd must be a project

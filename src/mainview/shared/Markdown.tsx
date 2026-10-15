@@ -4,7 +4,9 @@ import { OpenFileContext } from "@/features/files/FilePreview";
 import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { rpc } from "../rpc";
+import { CITATION_TAG, remarkCitations } from "./citations";
+import { InlineCitation } from "./InlineCitation";
+import { rpc } from "@/rpc";
 
 // Shared document typography with room between paragraphs and sections.
 const components: Components = {
@@ -23,6 +25,8 @@ const components: Components = {
     return <code className="rounded bg-muted px-1 py-0.5 font-mono text-[0.9em]">{children}</code>;
   },
   a: FileLink,
+  // Source links grouped by remarkCitations.
+  ...({ [CITATION_TAG]: InlineCitation } as Components),
   table: ({ children }) => (
     <div className="mb-2 overflow-x-auto last:mb-0">
       <table className="w-full text-xs">{children}</table>
@@ -75,7 +79,7 @@ function CodeBlock({ children }: React.ComponentProps<"pre">) {
 // Renders a markdown string as styled HTML. Used for assistant text and hive reports.
 export function Markdown({ children }: { children: string }) {
   return (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+    <ReactMarkdown remarkPlugins={[remarkGfm, remarkCitations]} components={components}>
       {children}
     </ReactMarkdown>
   );

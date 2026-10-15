@@ -26,6 +26,7 @@ import { downloadSpeechModel, speechModelStatus, startDictation, stopDictation }
 import { join } from "node:path";
 import { SkillStore } from "./skills";
 import { applyWindowMaterial } from "./windowMaterial";
+import { linkPreview } from "./linkPreview";
 
 const DEV_SERVER_PORT = 5173;
 const DEV_SERVER_URL = `http://localhost:${DEV_SERVER_PORT}`;
@@ -184,6 +185,7 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       openExternal: ({ url }) => {
         Utils.openExternal(url);
       },
+      linkPreview: ({ url }) => linkPreview(url),
       // Runs the editor from the settings, like `zed <path>`. Falls back to
       // macOS `open` when that command isn't installed.
       openInEditor: ({ path }) => {
