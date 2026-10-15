@@ -79,8 +79,8 @@ export function NotesView(props: Props) {
   }
 
   return (
-    <div className="flex h-full min-w-0">
-      <aside className="flex w-60 shrink-0 flex-col border-r bg-sidebar">
+    <div className="flex h-full min-h-0 min-w-0">
+      <aside className="bg-sidebar flex w-60 shrink-0 flex-col border-r">
         <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center justify-between border-b px-3">
           <span className="text-sm font-medium">{title}</span>
           <div className="electrobun-webkit-app-region-no-drag flex items-center">
@@ -115,7 +115,7 @@ export function NotesView(props: Props) {
           </div>
         </div>
       </aside>
-      <main className="hive-surface flex min-w-0 flex-1 flex-col">
+      <main className="hive-surface flex min-h-0 min-w-0 flex-1 flex-col">
         {openPath === null ? (
           <div className="electrobun-webkit-app-region-drag flex flex-1 items-center justify-center text-sm text-muted-foreground">
             Pick a note on the left.

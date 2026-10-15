@@ -377,7 +377,7 @@ export function ChangeDetail({ cwd, change, list, reloadKey, onChanged, onClose,
   const slash = change.path.lastIndexOf("/");
   const counts = diff ? diffCounts(diff) : null;
   return (
-    <aside aria-label={`Diff of ${change.path}`} className="hive-surface flex h-full min-h-0 min-w-0 flex-1 flex-col">
+    <aside aria-label={`Diff of ${change.path}`} className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <div className="electrobun-webkit-app-region-drag flex h-12 shrink-0 items-center gap-2 border-b border-border/60 pr-2 pl-3">
         <FileIcon path={change.path} />
         <span title={change.path} className="min-w-0 truncate rounded-md bg-muted/50 px-3 py-2 text-sm">

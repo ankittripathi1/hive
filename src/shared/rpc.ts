@@ -128,10 +128,10 @@ export type HiveRPC = {
     requests: {};
     messages: {
       beeUpdated: Bee;
+      beeDraft: { beeId: string; text: string }; // the reply so far, before it is saved; "" when done
       beeDeleted: { beeId: string };
       limitsUpdated: PlanLimits;
       projectsUpdated: Project[]; // the Queen added a project
-      beeDraft: { beeId: string; text: string }; // the reply so far, before it is saved; "" when done
       skillsChanged: {}; // background learning or a user edit changed the library
       projectChanged: { cwd: string; tasks: boolean }; // files in a project changed; tasks: some under tasks/
       speechModelProgress: { language: DictationLanguage; fraction: number };

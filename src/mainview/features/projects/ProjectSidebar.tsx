@@ -74,8 +74,10 @@ export function ProjectSidebar({
   const openCount = (tasks ?? []).reduce((n, s) => n + s.tasks.filter((t) => t.open).length, 0);
 
   if (collapsed) return (
-    <aside aria-label={`${project.name} sidebar`} className="flex h-full flex-col items-center gap-3 bg-sidebar py-3">
-      <IconButton title="Expand project sidebar" onClick={onToggle}><PanelLeftOpen /></IconButton>
+    <aside aria-label={`${project.name} sidebar`} className="flex h-full flex-col items-center gap-3 bg-sidebar pb-3">
+      <div className="electrobun-webkit-app-region-drag grid h-11 w-full shrink-0 place-items-center border-b border-sidebar-border">
+        <span className="electrobun-webkit-app-region-no-drag"><IconButton title="Expand project sidebar" onClick={onToggle}><PanelLeftOpen /></IconButton></span>
+      </div>
       <ProjectBadge name={project.name} path={project.path} />
       {([
         ["sessions", "Sessions", MessageSquare],
@@ -90,7 +92,7 @@ export function ProjectSidebar({
 
   return (
     <aside aria-label={`${project.name} sidebar`} className="flex h-full min-w-0 flex-col bg-sidebar">
-      <div className="electrobun-webkit-app-region-drag flex h-9 shrink-0 items-center gap-2 border-b border-sidebar-border/60 pr-2 pl-3">
+      <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-2 border-b border-sidebar-border pr-2 pl-3">
         <ProjectBadge name={project.name} path={project.path} />
         <span title={project.path} className="min-w-0 flex-1 truncate text-[0.8125rem]">
           {project.name}

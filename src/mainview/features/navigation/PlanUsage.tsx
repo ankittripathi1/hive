@@ -26,7 +26,7 @@ export function PlanUsage({ limits, collapsed = false }: { limits: PlanLimits[];
     <Popover.Root>
       <SidebarTooltip label={high ? "Plan usage · Near limit" : "Plan usage"} enabled={collapsed}>
         <Popover.Trigger asChild>
-          <button type="button" aria-label={high ? "Plan usage · Near limit" : "Plan usage"} className={cn("relative flex items-center rounded-md text-sm text-sidebar-foreground/80 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-sidebar-accent", collapsed ? "mx-auto size-9 justify-center" : "h-9 w-full gap-2.5 px-2.5")}>
+          <button type="button" aria-label={high ? "Plan usage · Near limit" : "Plan usage"} className={cn("relative flex items-center rounded-md text-[0.8125rem] text-sidebar-foreground/80 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-sidebar-accent", collapsed ? "mx-auto size-8 justify-center" : "h-8 w-full gap-2 px-2")}>
             <Gauge className={cn("size-4", high ? "text-destructive" : "text-muted-foreground")} />
             {!collapsed && <>
               <span className="min-w-0 flex-1 truncate text-left">Plan usage</span>

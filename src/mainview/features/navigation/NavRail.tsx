@@ -1,4 +1,5 @@
-import { Crown, FileText, NotebookPen, Plus, Settings } from "lucide-react";
+import type { ReactNode } from "react";
+import { Crown, FileText, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings } from "lucide-react";
 import { Tooltip } from "radix-ui";
 import { cn } from "@/shared/utils";
 import type { Bee, PlanLimits, Project } from "../../../shared/bee";
@@ -10,6 +11,8 @@ import { SidebarTooltip } from "@/shared/ui/sidebar-tooltip";
 
 type Props = {
   collapsed: boolean;
+  onToggle: () => void;
+  windowControls: ReactNode; // back and forward, shown next to the traffic lights when open
   view: View;
   onView: (view: View) => void;
   queen?: Bee;
@@ -23,7 +26,10 @@ type Props = {
 };
 
 // Both rail sizes share the same actions and order. Only their labels change.
-export function NavRail({ collapsed, view, onView, queen, queenOpen, onOpenQueen, projects, bees, onOpenProject, limits, onAddProject }: Props) {
+// Open, its top row holds the traffic lights, back/forward and the collapse
+// button. Collapsed, the window bar takes that row and the expand button
+// becomes the rail's first icon.
+export function NavRail({ collapsed, onToggle, windowControls, view, onView, queen, queenOpen, onOpenQueen, projects, bees, onOpenProject, limits, onAddProject }: Props) {
   const activePath = view.kind === "project" ? view.path : null;
   const working = (path: string) =>
     bees.find((b) => b.role === "worker" && b.cwd === path && !b.archived && (b.busy || b.permissionRequests.length > 0));
@@ -31,7 +37,20 @@ export function NavRail({ collapsed, view, onView, queen, queenOpen, onOpenQueen
   return (
     <Tooltip.Provider delayDuration={250}>
       <nav aria-label="Main navigation" className="flex h-full min-w-0 flex-col bg-sidebar text-sidebar-foreground">
-        <div className="space-y-0.5 px-2 pt-3">
+        {!collapsed && (
+          <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center pr-2 pl-20 border-b border-sidebar-border">
+            <div className="electrobun-webkit-app-region-no-drag flex items-center gap-0.5">{windowControls}</div>
+            <button aria-label="Collapse sidebar" title="Collapse sidebar (⌘B)" aria-expanded onClick={onToggle} className="hive-window-button electrobun-webkit-app-region-no-drag ml-auto">
+              <PanelLeftClose className="size-4" />
+            </button>
+          </div>
+        )}
+        <div className={cn("space-y-0.5 px-2", collapsed ? "pt-3" : "pt-2")}>
+          {collapsed && (
+            <NavItem label="Expand sidebar (⌘B)" collapsed active={false} onClick={onToggle}>
+              <PanelLeftOpen className="text-muted-foreground" />
+            </NavItem>
+          )}
           <NavItem label="Queen Bee" collapsed={collapsed} active={queenOpen} onClick={onOpenQueen} status={queen && (!collapsed || queen.busy || queen.permissionRequests.length > 0) && <StatusDot bee={queen} />}>
             <Crown className="text-primary" />
           </NavItem>
@@ -69,7 +88,7 @@ export function NavRail({ collapsed, view, onView, queen, queenOpen, onOpenQueen
           </div>
           {collapsed && (
             <SidebarTooltip label="Add project">
-              <button type="button" aria-label="Add project" onClick={onAddProject} className="mx-auto mt-1 grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+              <button type="button" aria-label="Add project" onClick={onAddProject} className="mx-auto mt-1 grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
                 <Plus className="size-4" />
               </button>
             </SidebarTooltip>
@@ -108,7 +127,7 @@ function NavItem({ active, collapsed, label, tooltip = label, onClick, children,
         onClick={onClick}
         className={cn(
           "relative flex shrink-0 items-center rounded-md text-left text-[0.8125rem] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring [&>svg]:shrink-0",
-          collapsed ? "mx-auto size-9 justify-center [&>svg]:size-4" : "h-8 w-full gap-2 px-2 [&>svg]:size-4",
+          collapsed ? "mx-auto size-8 justify-center [&>svg]:size-4" : "h-8 w-full gap-2 px-2 [&>svg]:size-4",
           active ? "bg-sidebar-accent text-sidebar-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
         )}
       >

@@ -249,10 +249,10 @@ function watched<T>(projects: T): T {
 // the bees it started.
 const bees: BeeManager = new BeeManager(engines, new BeeStore(DB_PATH), {
   onBee: (bee) => rpc.send.beeUpdated(bee),
+  onDraft: (beeId, text) => rpc.send.beeDraft({ beeId, text }),
   onBeeDeleted: (beeId) => rpc.send.beeDeleted({ beeId }),
   onLimits: (limits) => rpc.send.limitsUpdated(limits),
   onAttention: (bee, reason) => queen.report(bee, reason),
-  onDraft: (beeId, text) => rpc.send.beeDraft({ beeId, text }),
   extrasFor: (bee) => (bee.role === "queen" ? queen.extras() : undefined),
   autoCompactTokens: () => config.autoCompactTokens,
   autoAnswer: (bee, request) => queen.autoAnswer(bee, request),

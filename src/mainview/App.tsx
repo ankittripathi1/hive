@@ -149,24 +149,42 @@ export default function App() {
     open(path, openChat[path] ?? newDraft(path));
   }, [view, projects.projects]);
 
+  const backForward = (
+    <>
+      <button aria-label="Go back" title="Go back" disabled={backHistory === history} onClick={() => go(-1)} className="hive-window-button"><ChevronLeft className="size-4" /></button>
+      <button aria-label="Go forward" title="Go forward" disabled={forwardHistory === history} onClick={() => go(1)} className="hive-window-button"><ChevronRight className="size-4" /></button>
+    </>
+  );
+  const viewTitle = view.kind !== "project" && view.kind !== "settings" && <span className="px-2 text-sm font-medium capitalize">{view.kind === "home" ? "Queen Bee" : view.kind}</span>;
+  // An open sidebar holds the traffic lights and back/forward in its own top
+  // row, so the tabs sit on top of their column. A collapsed sidebar is too
+  // narrow for that, so a full-width bar holds them and the tabs. Settings
+  // hides the sidebar, so it always uses the bar.
+  const windowBar = sidebarCollapsed || view.kind === "settings";
+
   return (
     <div className="hive-app flex h-full flex-col text-foreground">
-      <header aria-label="Window toolbar" className="hive-window-toolbar electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-2 border-b border-sidebar-border bg-sidebar pr-3 pl-20">
-        <div className="electrobun-webkit-app-region-no-drag flex shrink-0 items-center gap-0.5">
-          <button aria-label="Go back" title="Go back" disabled={backHistory === history} onClick={() => go(-1)} className="hive-window-button"><ChevronLeft className="size-4" /></button>
-          <button aria-label="Go forward" title="Go forward" disabled={forwardHistory === history} onClick={() => go(1)} className="hive-window-button"><ChevronRight className="size-4" /></button>
-          <button aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} title="Toggle sidebar (⌘B)" aria-expanded={!sidebarCollapsed} onClick={toggleSidebar} className="hive-window-button">
-            {sidebarCollapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
-          </button>
-        </div>
-        <div ref={setToolbar} className="electrobun-webkit-app-region-no-drag flex min-w-0 flex-1 items-center">
-          {view.kind !== "project" && view.kind !== "settings" && <span className="px-2 text-sm font-medium capitalize">{view.kind === "home" ? "Queen Bee" : view.kind}</span>}
-        </div>
-      </header>
+      {windowBar && (
+        <header aria-label="Window toolbar" className="hive-window-toolbar electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-2 border-b border-sidebar-border bg-sidebar pr-3 pl-20">
+          <div className="electrobun-webkit-app-region-no-drag flex shrink-0 items-center gap-0.5">
+            {backForward}
+            {view.kind === "settings" && (
+              <button aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} title="Toggle sidebar (⌘B)" aria-expanded={!sidebarCollapsed} onClick={toggleSidebar} className="hive-window-button">
+                {sidebarCollapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+              </button>
+            )}
+          </div>
+          <div ref={setToolbar} className="electrobun-webkit-app-region-no-drag flex min-w-0 flex-1 items-center">
+            {viewTitle}
+          </div>
+        </header>
+      )}
       <div className={view.kind === "settings" ? "hidden" : "flex min-h-0 flex-1"}>
         <SidebarLayout storageKey="hive.navWidth" label="main sidebar" defaultWidth={192} minWidth={176} maxWidth={288} collapsed={sidebarCollapsed} sidebar={
             <NavRail
               collapsed={sidebarCollapsed}
+              onToggle={toggleSidebar}
+              windowControls={backForward}
               view={view}
               onView={navigate}
               queen={queen}
@@ -180,15 +198,18 @@ export default function App() {
             />
         }>
           {view.kind === "home" && queen && (
-            <div className="hive-view flex min-w-0 flex-1">
-              <ChatPane
-                key={queen.id}
-                bee={queen}
-                cwd={queen.cwd}
-                providers={providers}
-                canWorktree={false}
-                onCreated={() => {}}
-              />
+            <div className="hive-view flex min-h-0 min-w-0 flex-1">
+              <div className="hive-surface flex min-h-0 min-w-0 flex-1 flex-col">
+                {!windowBar && <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center border-b border-sidebar-border px-2">{viewTitle}</div>}
+                <ChatPane
+                  key={queen.id}
+                  bee={queen}
+                  cwd={queen.cwd}
+                  providers={providers}
+                  canWorktree={false}
+                  onCreated={() => {}}
+                />
+              </div>
             </div>
           )}
 
@@ -220,7 +241,7 @@ export default function App() {
             ))}
 
           {(view.kind === "notes" || view.kind === "docs") && (
-            <div key={view.kind} className="hive-view flex min-w-0 flex-1">
+            <div key={view.kind} className="hive-view flex min-h-0 min-w-0 flex-1">
               <NotesPage kind={view.kind} />
             </div>
           )}
@@ -411,6 +432,12 @@ function ProjectView({
     onSelect(next);
   }
 
+  // The tabs go in the window bar when it shows, else on top of this column.
+  function placeTabs(tabs: React.ReactNode) {
+    if (toolbar) return createPortal(tabs, toolbar);
+    return <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center border-b border-sidebar-border"><div className="electrobun-webkit-app-region-no-drag flex min-w-0 flex-1">{tabs}</div></div>;
+  }
+
   const [tabs, setTabs] = useState<Selection[]>([selection]);
   const validTabs = tabs.filter((s) => s.kind !== "bee" || workers.some((b) => b.id === s.beeId));
   const shown = validTabs.some((s) => sessionKey(s) === sessionKey(selection))
@@ -460,6 +487,28 @@ function ProjectView({
     return () => window.removeEventListener("keydown", switchTab);
   }, [active, shown, selection, onSelect]);
 
+  const sessionTabs = (
+    <SessionTabs
+      selections={shown}
+      workers={workers}
+      queen={queen}
+      onMove={(from, to) =>
+        setTabs((prev) => {
+          const next = prev.filter((s) => sessionKey(s) !== from);
+          const moved = prev.find((s) => sessionKey(s) === from);
+          const at = next.findIndex((s) => sessionKey(s) === to);
+          if (!moved || at < 0) return prev;
+          // Dropping on a tab to the right puts the moved tab after it.
+          const after = prev.findIndex((s) => sessionKey(s) === from) <= at;
+          next.splice(after ? at + 1 : at, 0, moved);
+          return next;
+        })
+      }
+      onClose={close}
+      onNew={() => onSelect(newDraft(path))}
+    />
+  );
+
   return (
     <OpenFileContext.Provider value={showFile}>
     <div ref={container} className="flex h-full min-h-0 min-w-0 flex-1">
@@ -498,41 +547,26 @@ function ProjectView({
         />
       }>
       <div ref={workspace} className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {task && (
-            <TaskDetail
-              task={task}
-              cwd={path}
-              onStart={(prompt) => openSession(newDraft(path, prompt))}
-              onClose={() => setOpenTask(null)}
-            />
-          )}
           <Tabs.Root
             value={sessionKey(selection)}
             onValueChange={(key) => {
               const tab = shown.find((s) => sessionKey(s) === key);
               if (tab) onSelect(tab);
             }}
-            className={task ? "hidden" : "flex min-h-0 min-w-0 flex-1 flex-col"}
+            className="flex min-h-0 min-w-0 flex-1 flex-col"
           >
-            {toolbar && createPortal(<SessionTabs
-              selections={shown}
-              workers={workers}
-              queen={queen}
-              onMove={(from, to) =>
-                setTabs((prev) => {
-                  const next = prev.filter((s) => sessionKey(s) !== from);
-                  const moved = prev.find((s) => sessionKey(s) === from);
-                  const at = next.findIndex((s) => sessionKey(s) === to);
-                  if (!moved || at < 0) return prev;
-                  // Dropping on a tab to the right puts the moved tab after it.
-                  const after = prev.findIndex((s) => sessionKey(s) === from) <= at;
-                  next.splice(after ? at + 1 : at, 0, moved);
-                  return next;
-                })
-              }
-              onClose={close}
-              onNew={() => onSelect(newDraft(path))}
-            />, toolbar)}
+          {task && (
+            <div className="hive-surface flex min-h-0 min-w-0 flex-1 flex-col">
+              {placeTabs(sessionTabs)}
+              <TaskDetail
+                task={task}
+                cwd={path}
+                onStart={(prompt) => openSession(newDraft(path, prompt))}
+                onClose={() => setOpenTask(null)}
+              />
+            </div>
+          )}
+      <div className={task ? "hidden" : "flex min-h-0 min-w-0 flex-1"}>
       <Group
         orientation={hasPreview && stackedPreview ? "vertical" : "horizontal"}
         className="h-full min-h-0 min-w-0 flex-1"
@@ -541,7 +575,8 @@ function ProjectView({
           if (isUserInteraction && width && !stackedPreview) localStorage.setItem("hive.diffPaneWidth", String(Math.round(width)));
         }}
       >
-        <Panel id="main" minSize={!hasPreview ? 0 : stackedPreview ? "25%" : CHAT_MIN_WIDTH} className="flex min-h-0 min-w-0">
+        <Panel id="main" minSize={!hasPreview ? 0 : stackedPreview ? "25%" : CHAT_MIN_WIDTH} className="hive-surface flex min-h-0 min-w-0 flex-col">
+            {!task && placeTabs(sessionTabs)}
             {shown.map((tab) => {
               const bee = tab.kind === "queen" ? queen : tab.kind === "bee" ? workers.find((b) => b.id === tab.beeId) : undefined;
               if (tab.kind === "queen" && !bee) return null;
@@ -590,7 +625,7 @@ function ProjectView({
               data-axis={stackedPreview ? "vertical" : "horizontal"}
               className="hive-separator"
             />
-            <Panel id="diff" panelRef={diffPanel} defaultSize={previewSize} minSize={stackedPreview ? "25%" : PREVIEW_MIN_WIDTH} maxSize={stackedPreview ? "75%" : Math.max(PREVIEW_MIN_WIDTH, workspaceWidth - CHAT_MIN_WIDTH)} className="flex min-h-0 min-w-0">
+            <Panel id="diff" panelRef={diffPanel} defaultSize={previewSize} minSize={stackedPreview ? "25%" : PREVIEW_MIN_WIDTH} maxSize={stackedPreview ? "75%" : Math.max(PREVIEW_MIN_WIDTH, workspaceWidth - CHAT_MIN_WIDTH)} className="hive-surface flex min-h-0 min-w-0">
               {openFile ? <FilePreview key={`${gitCwd}:${openFile.path}`} cwd={gitCwd} file={openFile} reloadKey={`${fileReloads}:${idleMark}`} onClose={() => closePreview()} /> : openDiff && change ? <ChangeDetail
                 key={`${gitCwd}:${openDiff.list}:${change.path}`}
                 onOpenFile={() => showFile({ path: change.path })}
@@ -605,6 +640,7 @@ function ProjectView({
           </>
         )}
       </Group>
+      </div>
           </Tabs.Root>
       </div>
     </SidebarLayout>
