@@ -92,7 +92,6 @@ export type HiveRPC = {
       linkPreview: { params: { url: string }; response: LinkPreview }; // a cited page's title, summary and date
       openInEditor: { params: { path: string }; response: void }; // a folder or file, in the user's editor
       readProjectFile: { params: { cwd: string; path: string }; response: string }; // bounded text preview within a project or worktree
-      writeProjectDrawing: { params: { cwd: string; path: string; content: string }; response: void }; // saves an existing .excalidraw file
       listTasks: { params: { cwd: string }; response: TaskSourceResult[] }; // Tatr tasks and GitHub issues; cwd must be a project
       // Source control for the Changes tab. cwd must be a project or a worktree bee's folder.
       gitStatus: { params: { cwd: string }; response: GitStatus };

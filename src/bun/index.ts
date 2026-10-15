@@ -15,7 +15,7 @@ import { setUpMenu } from "./menu";
 import { changeSettings, DB_PATH, HIVE_DIR, loadConfig } from "./home";
 import { createFolder, createNote, deleteFolder, deleteNote, listNotes, readNote, writeNote } from "./notes";
 import { listTasks } from "./tasks";
-import { readProjectFile, writeProjectDrawing } from "./files";
+import { readProjectFile } from "./files";
 import { gitBranchChanges, gitCommit, gitDiscard, gitFileDiff, gitLog, gitStage, gitStatus, gitUnstage } from "./sourceControl";
 import { ProjectWatcher } from "./watch";
 import { listTerminalSessions, readTerminalSession } from "./terminalSessions";
@@ -195,7 +195,6 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       // Only for projects in the sidebar, since these run git and gh there.
       listTasks: ({ cwd }) => listTasks(project(cwd)),
       readProjectFile: ({ cwd, path }) => readProjectFile(gitFolder(cwd).cwd, path),
-      writeProjectDrawing: ({ cwd, path, content }) => writeProjectDrawing(gitFolder(cwd).cwd, path, content),
       gitStatus: ({ cwd }) => gitStatus(gitFolder(cwd).cwd),
       gitBranchChanges: async ({ cwd }) => {
         const folder = gitFolder(cwd);

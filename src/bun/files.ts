@@ -61,15 +61,6 @@ export async function readProjectFile(cwd: string, path: string): Promise<string
   return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
 
-// Saves a drawing from the preview. Only existing .excalidraw files inside
-// the project can be written; every other file stays read-only.
-export async function writeProjectDrawing(cwd: string, path: string, content: string): Promise<void> {
-  if (!path.endsWith(".excalidraw")) throw new Error("Only .excalidraw files can be saved here");
-  const target = await safePath(cwd, path);
-  if (!(await stat(target)).isFile()) throw new Error("Select a file to save");
-  await Bun.write(target, content);
-}
-
 // Hunk headers reset both counters. Added lines advance only the new counter.
 export function parseHunks(patch: string): DiffHunk[] {
   const hunks: DiffHunk[] = [];
