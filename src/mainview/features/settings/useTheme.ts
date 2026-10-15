@@ -23,6 +23,7 @@ export function useTheme(settings: Pick<Config, "theme" | "lightTheme" | "darkTh
       const surfaceOpacity = `${Math.min(100, Math.max(0, opacity))}%`;
       root.style.setProperty("--window-opacity", surfaceOpacity);
       root.classList.toggle("dark", isDark);
+      root.classList.toggle("see-through", opacity < 100);
       root.style.colorScheme = isDark ? "dark" : "light";
       for (const name of PALETTE_VARS) root.style.removeProperty(name);
       const colors = paletteFor(isDark ? "dark" : "light", isDark ? dark : light).colors;

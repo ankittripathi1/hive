@@ -11,10 +11,14 @@
     --font-heading: var(--font-sans);
     --font-sans: -apple-system, BlinkMacSystemFont, 'Geist Variable', system-ui, sans-serif;
     /* Hive's own colors, beyond shadcn's set. */
-    --color-ask: var(--ask); /* a bee waiting for the user's permission */
-    --color-bubble: var(--bubble); /* the user's own messages */
-    --color-added: var(--added); /* added lines in a diff */
-    --color-removed: var(--removed); /* removed lines in a diff */
+    --color-ask: var(--ask);
+    /* a bee waiting for the user's permission */
+    --color-bubble: var(--bubble);
+    /* the user's own messages */
+    --color-added: var(--added);
+    /* added lines in a diff */
+    --color-removed: var(--removed);
+    /* removed lines in a diff */
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -86,33 +90,33 @@
     --removed: #b42318;
 }
 
-/* Night hive: warm charcoal, wax-colored text and honey accents. */
+/* Mono Dark is the default dark palette, including before settings load. */
 .dark {
     --composer-shadow: 0 12px 30px -14px rgb(0 0 0 / 55%);
-    --background: #1c1915;
-    --foreground: #f2eadc;
-    --card: #25211b;
-    --popover: #2b261f;
-    --primary: #e4a544;
-    --primary-foreground: #241b0d;
-    --secondary: #342b1e;
-    --muted: #302a22;
-    --muted-foreground: #b7aa96;
-    --accent: #332c23;
-    --destructive: #f08c75;
-    --border: #40372c;
-    --input: #514433;
-    --chart-2: #9ebd82;
-    --chart-3: #88bce8;
+    --background: #121212;
+    --foreground: #e0e0e0;
+    --card: #181818;
+    --popover: #202020;
+    --primary: #d4d4d4;
+    --primary-foreground: #141414;
+    --secondary: #252525;
+    --muted: #202020;
+    --muted-foreground: #a0a0a0;
+    --accent: #292929;
+    --destructive: #f28b82;
+    --border: #2d2d2d;
+    --input: #454545;
+    --chart-2: #81c995;
+    --chart-3: #8ab4f8;
     --chart-4: #c5a0d2;
     --chart-5: #b7aa96;
-    --sidebar: #171410;
-    --sidebar-foreground: #e1d5c1;
-    --sidebar-accent: #2b241a;
-    --ask: #88bce8;
-    --bubble: #342b1e;
-    --added: #a8cb8b;
-    --removed: #f08c75;
+    --sidebar: #0d0d0d;
+    --sidebar-foreground: #cccccc;
+    --sidebar-accent: #242424;
+    --ask: #8ab4f8;
+    --bubble: #232323;
+    --added: #81c995;
+    --removed: #f28b82;
 }
 
 /* Colors that follow from the ones above. Palettes from Settings set only the
@@ -132,342 +136,704 @@
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
+    * {
+        @apply border-border outline-ring/50;
     }
-  body {
-    @apply text-foreground;
-    background: transparent;
+
+    body {
+        @apply text-foreground;
+        background: transparent;
     }
-  /* The app fills the page by height: 100%. WebKit can keep a stale 100vh
+
+    /* The app fills the page by height: 100%. WebKit can keep a stale 100vh
      after the window enters full screen, which left a gap at the bottom.
      Panes scroll on their own, so the page itself never scrolls, even when
      something hidden (like a dropdown's native select) pokes out below. */
-  html, body, #root {
-    height: 100%;
-    overflow: hidden;
+    html,
+    body,
+    #root {
+        height: 100%;
+        overflow: hidden;
     }
-  html {
-    @apply font-sans;
-    font-optical-sizing: auto;
+
+    html {
+        @apply font-sans;
+        font-optical-sizing: auto;
     }
 }
 
 /* Quiet chrome separates navigation from the reading surface. Popovers remain
    anchored to their controls; the transcript and code stay on solid surfaces. */
 .hive-toolbar {
-  background: color-mix(in srgb, var(--background) 92%, transparent);
-  backdrop-filter: blur(16px) saturate(120%);
-  -webkit-backdrop-filter: blur(16px) saturate(120%);
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 65%, transparent);
-  z-index: 1;
+    background: color-mix(in srgb, var(--background) 92%, transparent);
+    backdrop-filter: blur(16px) saturate(120%);
+    -webkit-backdrop-filter: blur(16px) saturate(120%);
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 65%, transparent);
+    z-index: 1;
 }
+
 .hive-popover {
-  background: color-mix(in srgb, var(--popover) 95%, transparent);
-  backdrop-filter: blur(20px) saturate(120%);
-  -webkit-backdrop-filter: blur(20px) saturate(120%);
-  transform-origin: var(--radix-popover-content-transform-origin);
-  animation: material-arrive 140ms ease-out;
+    background: color-mix(in srgb, var(--popover) 95%, transparent);
+    backdrop-filter: blur(20px) saturate(120%);
+    -webkit-backdrop-filter: blur(20px) saturate(120%);
+    transform-origin: var(--radix-popover-content-transform-origin);
+    animation: material-arrive 140ms ease-out;
 }
+
 @keyframes material-arrive {
-  from { opacity: 0; transform: scale(0.98); }
-  to { opacity: 1; transform: scale(1); }
+    from {
+        opacity: 0;
+        transform: scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
 }
-button, [role="combobox"] {
-  -webkit-tap-highlight-color: transparent;
+
+button,
+[role="combobox"] {
+    -webkit-tap-highlight-color: transparent;
 }
+
 button:active:not(:disabled) {
-  filter: brightness(0.88);
+    filter: brightness(0.88);
 }
+
 [data-slot="button"] {
-  transition-property: background-color, border-color, color, box-shadow;
-  transition-duration: 120ms;
+    transition-property: background-color, border-color, color, box-shadow;
+    transition-duration: 120ms;
 }
+
 .hive-composer {
-  transition: border-color 120ms ease, box-shadow 120ms ease;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
 }
+
 /* Quiet elbows connect each activity to its turn, including nested tool runs. */
 .hive-activity-rail {
-  /* An opaque muted color keeps joined strokes from darkening each other. */
-  --activity-rail-color: color-mix(in srgb, var(--muted-foreground) 20%, var(--background));
-  border-color: var(--activity-rail-color);
+    /* An opaque muted color keeps joined strokes from darkening each other. */
+    --activity-rail-color: color-mix(in srgb, var(--muted-foreground) 20%, var(--background));
+    border-color: var(--activity-rail-color);
 }
+
 .hive-activity-step::before {
-  content: "";
-  position: absolute;
-  /* Draw only the curved elbow; the parent already draws the vertical rail. */
-  top: 7px;
-  left: -1px;
-  width: 10px;
-  height: 6px;
-  border-left: 1px solid var(--activity-rail-color, var(--border));
-  border-bottom: 1px solid var(--activity-rail-color, var(--border));
-  border-bottom-left-radius: 6px;
-  pointer-events: none;
+    content: "";
+    position: absolute;
+    /* Draw only the curved elbow; the parent already draws the vertical rail. */
+    top: 7px;
+    left: -1px;
+    width: 10px;
+    height: 6px;
+    border-left: 1px solid var(--activity-rail-color, var(--border));
+    border-bottom: 1px solid var(--activity-rail-color, var(--border));
+    border-bottom-left-radius: 6px;
+    pointer-events: none;
 }
+
 .hive-activity-commentary p {
-  margin-bottom: 0.375rem;
-  line-height: 1.5;
+    margin-bottom: 0.375rem;
+    line-height: 1.5;
 }
+
 .hive-activity-commentary p:last-child {
-  margin-bottom: 0;
+    margin-bottom: 0;
 }
+
 @media (prefers-contrast: more) {
-  .hive-activity-rail { --activity-rail-color: var(--muted-foreground); }
+    .hive-activity-rail {
+        --activity-rail-color: var(--muted-foreground);
+    }
 }
+
 .hive-composer:focus-within {
-  box-shadow: var(--composer-shadow);
+    box-shadow: var(--composer-shadow);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }
+
 @media (prefers-reduced-transparency: reduce) {
-  .hive-toolbar, .hive-popover {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-  .hive-toolbar { background: var(--background); }
-  .hive-popover { background: var(--popover); }
+
+    .hive-toolbar,
+    .hive-popover {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+
+    .hive-toolbar {
+        background: var(--background);
+    }
+
+    .hive-popover {
+        background: var(--popover);
+    }
 }
+
 @media (prefers-contrast: more) {
-  :root { --muted-foreground: var(--foreground) !important; }
-  .hive-toolbar, .hive-popover {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    outline: 1px solid var(--foreground);
-    outline-offset: -1px;
-  }
-  .hive-toolbar { background: var(--background); }
-  .hive-popover { background: var(--popover); }
-  button:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+    :root {
+        --muted-foreground: var(--foreground) !important;
+    }
+
+    .hive-toolbar,
+    .hive-popover {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        outline: 1px solid var(--foreground);
+        outline-offset: -1px;
+    }
+
+    .hive-toolbar {
+        background: var(--background);
+    }
+
+    .hive-popover {
+        background: var(--popover);
+    }
+
+    button:focus-visible {
+        outline: 2px solid var(--foreground);
+        outline-offset: 2px;
+    }
 }
 
 /* Thin, quiet scrollbars that match the active theme. */
 * {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
 }
 
 /* A pointy-top hexagon, for Hive's status marks and logo. */
 @utility hex {
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
 
 /* Syntax accents retain diff backgrounds and adapt to the active palette. */
-.code-syntax { tab-size: 4; }
+.code-syntax {
+    tab-size: 4;
+}
+
 .code-syntax .hljs-comment,
-.code-syntax .hljs-quote { color: var(--muted-foreground); font-style: italic; }
+.code-syntax .hljs-quote {
+    color: var(--muted-foreground);
+    font-style: italic;
+}
+
 .code-syntax .hljs-keyword,
 .code-syntax .hljs-selector-tag,
-.code-syntax .hljs-literal { color: #8f3fa0; }
+.code-syntax .hljs-literal {
+    color: #8f3fa0;
+}
+
 .code-syntax .hljs-string,
 .code-syntax .hljs-regexp,
-.code-syntax .hljs-addition { color: #2f6b2a; }
+.code-syntax .hljs-addition {
+    color: #2f6b2a;
+}
+
 .code-syntax .hljs-number,
 .code-syntax .hljs-attr,
-.code-syntax .hljs-symbol { color: #a34b12; }
+.code-syntax .hljs-symbol {
+    color: #a34b12;
+}
+
 .code-syntax .hljs-title,
 .code-syntax .hljs-built_in,
-.code-syntax .hljs-type { color: #206ca0; }
+.code-syntax .hljs-type {
+    color: #206ca0;
+}
+
 .code-syntax .hljs-tag,
 .code-syntax .hljs-name,
-.code-syntax .hljs-meta { color: #8b571c; }
+.code-syntax .hljs-meta {
+    color: #8b571c;
+}
+
 .dark .code-syntax .hljs-keyword,
 .dark .code-syntax .hljs-selector-tag,
-.dark .code-syntax .hljs-literal { color: #d9a0e8; }
+.dark .code-syntax .hljs-literal {
+    color: #d9a0e8;
+}
+
 .dark .code-syntax .hljs-string,
 .dark .code-syntax .hljs-regexp,
-.dark .code-syntax .hljs-addition { color: #a8cb8b; }
+.dark .code-syntax .hljs-addition {
+    color: #a8cb8b;
+}
+
 .dark .code-syntax .hljs-number,
 .dark .code-syntax .hljs-attr,
-.dark .code-syntax .hljs-symbol { color: #edb784; }
+.dark .code-syntax .hljs-symbol {
+    color: #edb784;
+}
+
 .dark .code-syntax .hljs-title,
 .dark .code-syntax .hljs-built_in,
-.dark .code-syntax .hljs-type { color: #91c5ec; }
+.dark .code-syntax .hljs-type {
+    color: #91c5ec;
+}
+
 .dark .code-syntax .hljs-tag,
 .dark .code-syntax .hljs-name,
-.dark .code-syntax .hljs-meta { color: #e4c18f; }
+.dark .code-syntax .hljs-meta {
+    color: #e4c18f;
+}
 
 /* Occasional feedback only; reading surfaces and keyboard navigation stay still. */
-:root { --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
-.hive-image-backdrop[data-state="open"] { animation: hive-fade-in 140ms var(--ease-out); }
-.hive-image-backdrop[data-state="closed"] { animation: hive-fade-out 140ms var(--ease-out) forwards; }
-.hive-image-preview[data-state="open"] { animation: material-arrive 200ms var(--ease-out); }
-.hive-image-preview[data-state="closed"] { animation: hive-image-leave 140ms var(--ease-out) forwards; }
-.hive-image-preview[data-state="closed"] > * { pointer-events: none; }
+:root {
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.hive-image-backdrop[data-state="open"] {
+    animation: hive-fade-in 140ms var(--ease-out);
+}
+
+.hive-image-backdrop[data-state="closed"] {
+    animation: hive-fade-out 140ms var(--ease-out) forwards;
+}
+
+.hive-image-preview[data-state="open"] {
+    animation: material-arrive 200ms var(--ease-out);
+}
+
+.hive-image-preview[data-state="closed"] {
+    animation: hive-image-leave 140ms var(--ease-out) forwards;
+}
+
+.hive-image-preview[data-state="closed"]>* {
+    pointer-events: none;
+}
+
 .hive-image-backdrop[data-instant="true"],
-.hive-image-preview[data-instant="true"] { animation: none !important; }
-.hive-approval-arrive { animation: hive-approval-in 140ms var(--ease-out); }
+.hive-image-preview[data-instant="true"] {
+    animation: none !important;
+}
+
+.hive-approval-arrive {
+    animation: hive-approval-in 140ms var(--ease-out);
+}
+
 .hive-new-activity {
-  opacity: 0;
-  transform: translateY(2px);
-  transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
+    opacity: 0;
+    transform: translateY(2px);
+    transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
 }
-.hive-new-activity[data-visible="true"] { opacity: 1; transform: translateY(0); }
-.hive-save-feedback { opacity: 0; transition: opacity 100ms var(--ease-out); }
-.hive-save-feedback[data-visible="true"] { opacity: 1; transition-duration: 140ms; }
+
+.hive-new-activity[data-visible="true"] {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.hive-save-feedback {
+    opacity: 0;
+    transition: opacity 100ms var(--ease-out);
+}
+
+.hive-save-feedback[data-visible="true"] {
+    opacity: 1;
+    transition-duration: 140ms;
+}
+
 @starting-style {
-  .hive-new-activity[data-visible="true"], .hive-save-feedback[data-visible="true"] { opacity: 0; }
+
+    .hive-new-activity[data-visible="true"],
+    .hive-save-feedback[data-visible="true"] {
+        opacity: 0;
+    }
 }
+
 /* Navigation fades as one surface; readable content never slides on tab changes. */
-.hive-view { transition: opacity 140ms var(--ease-out); }
-.hive-session-start { transition: opacity 180ms var(--ease-out); }
+.hive-view {
+    transition: opacity 140ms var(--ease-out);
+}
+
+.hive-session-start {
+    transition: opacity 180ms var(--ease-out);
+}
+
 @starting-style {
-  .hive-view { opacity: 0; }
-  .hive-session-start { opacity: 0; }
+    .hive-view {
+        opacity: 0;
+    }
+
+    .hive-session-start {
+        opacity: 0;
+    }
 }
+
 .hive-session-mark {
-  background: color-mix(in oklch, var(--primary) 8%, var(--background));
-  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--primary) 15%, transparent);
+    background: color-mix(in oklch, var(--primary) 8%, var(--background));
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--primary) 15%, transparent);
 }
+
 /* Shared conversation edges; leave room for the minimap without an uneven right inset. */
 .hive-chat-column {
-  width: calc(100% - clamp(2rem, 12%, 8rem));
-  max-width: 60rem;
-  margin-inline: auto;
+    width: calc(100% - clamp(2rem, 12%, 8rem));
+    max-width: 60rem;
+    margin-inline: auto;
 }
+
 .hive-welcome-composer .hive-composer {
-  border-radius: 0.7rem;
-  box-shadow: 0 2px 4px rgb(0 0 0 / 3%), 0 12px 32px -12px rgb(0 0 0 / 12%);
+    border-radius: 0.7rem;
+    box-shadow: 0 2px 4px rgb(0 0 0 / 3%), 0 12px 32px -12px rgb(0 0 0 / 12%);
 }
-.hive-welcome-composer textarea { min-height: 4rem; }
+
+.hive-welcome-composer textarea {
+    min-height: 4rem;
+}
+
 /* The text overlay must match the box exactly, or the caret drifts from the words. */
 .hive-welcome-composer textarea,
-.hive-welcome-composer .hive-composer-mirror { padding: 0.75rem; font-size: 0.875rem; }
+.hive-welcome-composer .hive-composer-mirror {
+    padding: 0.75rem;
+    font-size: 0.875rem;
+}
+
 .hive-session-starter {
-  background: transparent;
-  transition: transform 160ms var(--ease-out), background-color 120ms ease, color 120ms ease;
+    background: transparent;
+    transition: transform 160ms var(--ease-out), background-color 120ms ease, color 120ms ease;
 }
-.hive-session-starter:active:not(:disabled) { transform: scale(0.97); }
+
+.hive-session-starter:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
 @media (hover: hover) and (pointer: fine) {
-  .hive-session-starter:hover { background: var(--muted); color: var(--foreground); }
+    .hive-session-starter:hover {
+        background: var(--muted);
+        color: var(--foreground);
+    }
 }
+
 /* Honeycomb's live cells: a soft glow under the pointer. */
-.hive-comb-live path { transition: fill-opacity 200ms ease, opacity 200ms ease; }
+.hive-comb-live path {
+    transition: fill-opacity 200ms ease, opacity 200ms ease;
+}
+
 @media (hover: hover) and (pointer: fine) {
-  .hive-comb-live path:hover { fill-opacity: 0.2; opacity: 0.9; }
+    .hive-comb-live path:hover {
+        fill-opacity: 0.2;
+        opacity: 0.9;
+    }
 }
-@keyframes hive-fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes hive-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+@keyframes hive-fade-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes hive-fade-out {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+    }
+}
+
 @keyframes hive-image-leave {
-  from { opacity: 1; transform: scale(1); }
-  to { opacity: 0; transform: scale(0.98); }
+    from {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    to {
+        opacity: 0;
+        transform: scale(0.98);
+    }
 }
+
 @keyframes hive-approval-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .hive-view, .hive-session-start {
-    transition: none;
-    transform: none;
-  }
-  .hive-session-starter:active:not(:disabled) { transform: none; }
-  @starting-style {
-    .hive-view, .hive-session-start { opacity: 1; transform: none; }
-  }
-  .hive-image-backdrop, .hive-image-preview, .hive-approval-arrive {
-    animation-duration: 80ms !important;
-  }
-  .hive-image-preview[data-state="open"], .hive-approval-arrive { animation-name: hive-fade-in; }
-  .hive-image-preview[data-state="closed"] { animation-name: hive-fade-out; }
-  .hive-new-activity, .hive-save-feedback {
-    transform: none;
-    transition-property: opacity;
-    transition-duration: 80ms !important;
-  }
+
+    .hive-view,
+    .hive-session-start {
+        transition: none;
+        transform: none;
+    }
+
+    .hive-session-starter:active:not(:disabled) {
+        transform: none;
+    }
+
+    @starting-style {
+
+        .hive-view,
+        .hive-session-start {
+            opacity: 1;
+            transform: none;
+        }
+    }
+
+    .hive-image-backdrop,
+    .hive-image-preview,
+    .hive-approval-arrive {
+        animation-duration: 80ms !important;
+    }
+
+    .hive-image-preview[data-state="open"],
+    .hive-approval-arrive {
+        animation-name: hive-fade-in;
+    }
+
+    .hive-image-preview[data-state="closed"] {
+        animation-name: hive-fade-out;
+    }
+
+    .hive-new-activity,
+    .hive-save-feedback {
+        transform: none;
+        transition-property: opacity;
+        transition-duration: 80ms !important;
+    }
 }
 
 /* One quiet divider; keyboard resizing gets a short neutral focus marker. */
 .hive-separator {
-  position: relative;
-  z-index: 20;
-  flex-shrink: 0;
-  background: color-mix(in srgb, var(--border) 60%, transparent);
-  outline: none;
+    position: relative;
+    z-index: 20;
+    flex-shrink: 0;
+    background: color-mix(in srgb, var(--border) 60%, transparent);
+    outline: none;
 }
-.hive-separator[data-axis="horizontal"] { width: 1px; }
-.hive-separator[data-axis="vertical"] { height: 1px; }
-.hive-separator::after { content: ""; position: absolute; }
-.hive-separator[data-axis="horizontal"]::after { inset: 0 -3px; }
-.hive-separator[data-axis="vertical"]::after { inset: -3px 0; }
-.hive-separator:hover { background: color-mix(in srgb, var(--foreground) 25%, transparent); }
-.hive-separator:focus-visible::before {
-  content: "";
-  position: absolute;
-  background: var(--muted-foreground);
-}
-.hive-separator[data-axis="horizontal"]:focus-visible::before { width: 1px; height: 24px; top: calc(50% - 12px); }
-.hive-separator[data-axis="vertical"]:focus-visible::before { height: 1px; width: 24px; left: calc(50% - 12px); }
 
-/* Window controls stay above every pane, including the compact navigation rail. */
-.hive-app { background: transparent; }
-.hive-surface, .hive-chat-pane { background: color-mix(in srgb, var(--background) var(--window-opacity), transparent); }
-.hive-app .bg-sidebar { background-color: color-mix(in srgb, var(--sidebar) var(--window-opacity), transparent); }
-.hive-window-toolbar { box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 35%, transparent); }
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .hive-surface, .hive-chat-pane { background: var(--background); }
-  .hive-app .bg-sidebar { background-color: var(--sidebar); }
+.hive-separator[data-axis="horizontal"] {
+    width: 1px;
 }
+
+.hive-separator[data-axis="vertical"] {
+    height: 1px;
+}
+
+.hive-separator::after {
+    content: "";
+    position: absolute;
+}
+
+.hive-separator[data-axis="horizontal"]::after {
+    inset: 0 -3px;
+}
+
+.hive-separator[data-axis="vertical"]::after {
+    inset: -3px 0;
+}
+
+.hive-separator:hover {
+    background: color-mix(in srgb, var(--foreground) 25%, transparent);
+}
+
+.hive-separator:focus-visible::before {
+    content: "";
+    position: absolute;
+    background: var(--muted-foreground);
+}
+
+.hive-separator[data-axis="horizontal"]:focus-visible::before {
+    width: 1px;
+    height: 24px;
+    top: calc(50% - 12px);
+}
+
+.hive-separator[data-axis="vertical"]:focus-visible::before {
+    height: 1px;
+    width: 24px;
+    left: calc(50% - 12px);
+}
+
+/* Transparent windows apply the configured opacity once per surface. */
+.hive-app {
+    background: var(--surface-sidebar);
+    --surface-content: color-mix(in srgb, var(--background) var(--window-opacity), transparent);
+    --surface-sidebar: color-mix(in srgb, var(--sidebar) var(--window-opacity), transparent);
+}
+
+.hive-surface {
+    background: var(--surface-content);
+}
+
+.hive-app .bg-sidebar {
+    background-color: var(--surface-sidebar);
+}
+
+.see-through .hive-app {
+    background: transparent;
+    --muted: color-mix(in srgb, var(--foreground) 6%, transparent);
+    --accent: color-mix(in srg, var(--foreground) 8%, transparent);
+    --secondary: color-mix(in srgb, var(--foreground) 8%, transparent);
+    --sidebar-accent: color-mix(in srgb, var(--foreground) 10%, transparent);
+    --bubble: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+
+.see-through .hive-composer {
+    background: color-mix(in srgb, var(--foreground) 6%, transparent);
+    border-color: color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+
+.hive-window-toolbar {
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 35%, transparent);
+}
+
+@media (prefers-reduced-transparency: reduce),
+(prefers-contrast: more) {
+
+    .hive-app,
+    .see-through .hive-app {
+        background: var(--sidebar);
+        --surface-content: var(--background);
+        --surface-sidebar: var(--sidebar);
+    }
+}
+
 .hive-window-button {
-  display: grid;
-  place-items: center;
-  width: 1.875rem;
-  height: 1.875rem;
-  border-radius: 0.375rem;
-  color: var(--muted-foreground);
+    display: grid;
+    place-items: center;
+    width: 1.875rem;
+    height: 1.875rem;
+    border-radius: 0.375rem;
+    color: var(--muted-foreground);
 }
-.hive-window-button:hover:not(:disabled) { background: var(--sidebar-accent); color: var(--foreground); }
-.hive-window-button:disabled { opacity: 0.3; }
-.hive-window-button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.hive-settings-row { display: grid; gap: 0.75rem; padding: 1rem; }
-.hive-settings-group .hive-settings-row + .hive-settings-row { border-top: 1px solid var(--border); }
+
+.hive-window-button:hover:not(:disabled) {
+    background: var(--sidebar-accent);
+    color: var(--foreground);
+}
+
+.hive-window-button:disabled {
+    opacity: 0.3;
+}
+
+.hive-window-button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+
+.hive-settings-row {
+    display: grid;
+    gap: 0.75rem;
+    padding: 1rem;
+}
+
+.hive-settings-group .hive-settings-row+.hive-settings-row {
+    border-top: 1px solid var(--border);
+}
+
 @media (min-width: 900px) {
-  .hive-settings-row { grid-template-columns: minmax(0, 1fr) minmax(14rem, 40%); align-items: center; gap: 2rem; }
+    .hive-settings-row {
+        grid-template-columns: minmax(0, 1fr) minmax(14rem, 40%);
+        align-items: center;
+        gap: 2rem;
+    }
 }
 
 /* One highlight moves between equal-width tabs; resizing keeps it aligned
    through relative geometry, without measuring the sidebar in JavaScript. */
 .hive-sidebar-tab-indicator {
-  width: calc((100% - 0.5rem) / 3);
-  transform: translateX(0);
-  transition: transform 180ms var(--ease-out);
+    width: calc((100% - 0.5rem) / 3);
+    transform: translateX(0);
+    transition: transform 180ms var(--ease-out);
 }
+
 .hive-sidebar-tabs[data-active="tasks"] .hive-sidebar-tab-indicator {
-  transform: translateX(calc(100% + 0.25rem));
+    transform: translateX(calc(100% + 0.25rem));
 }
+
 .hive-sidebar-tabs[data-active="changes"] .hive-sidebar-tab-indicator {
-  transform: translateX(calc(200% + 0.5rem));
+    transform: translateX(calc(200% + 0.5rem));
 }
+
 .hive-sidebar-tabs:has(:focus-visible) .hive-sidebar-tab-indicator {
-  transition: none;
+    transition: none;
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .hive-sidebar-tab-indicator { transition: none; }
+    .hive-sidebar-tab-indicator {
+        transition: none;
+    }
 }
 
 /* Respond to the chat pane itself, including when a wide diff is open. */
-.hive-chat-pane { container: chat / size; overflow-y: auto; }
-.hive-composer { container: composer / inline-size; }
-.hive-composer-options > * { max-width: 100%; white-space: nowrap; }
-.hive-composer-actions > button { flex-shrink: 0; }
-@container composer (max-width: 580px) {
-  .hive-composer-footer { display: grid; grid-template-columns: auto minmax(0, 1fr); }
-  .hive-composer-options { grid-column: 1 / -1; grid-row: 1; }
-  .hive-composer-footer > button { grid-column: 1; grid-row: 2; }
-  .hive-composer-actions { grid-column: 2; grid-row: 2; }
-  .hive-picker-label { display: none; }
+.hive-chat-pane {
+    container: chat / size;
+    overflow-y: auto;
 }
+
+.hive-composer {
+    container: composer / inline-size;
+}
+
+.hive-composer-options>* {
+    max-width: 100%;
+    white-space: nowrap;
+}
+
+.hive-composer-actions>button {
+    flex-shrink: 0;
+}
+
+@container composer (max-width: 580px) {
+    .hive-composer-footer {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .hive-composer-options {
+        grid-column: 1 / -1;
+        grid-row: 1;
+    }
+
+    .hive-composer-footer>button {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .hive-composer-actions {
+        grid-column: 2;
+        grid-row: 2;
+    }
+
+    .hive-picker-label {
+        display: none;
+    }
+}
+
 @container chat (max-width: 480px) {
-  .hive-chat-column { width: calc(100% - 1rem); }
+    .hive-chat-column {
+        width: calc(100% - 1rem);
+    }
 }
 
 /* Keep long drafts from taking over a short chat above a stacked preview. */
-.hive-chat-pane textarea { max-height: clamp(2.625rem, 35cqh, 260px); }
-.hive-composer-model > * { min-width: 0; max-width: 100%; }
+.hive-chat-pane textarea {
+    max-height: clamp(2.625rem, 35cqh, 260px);
+}
+
+.hive-composer-model>* {
+    min-width: 0;
+    max-width: 100%;
+}

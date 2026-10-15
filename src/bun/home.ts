@@ -14,7 +14,7 @@ const CONFIG_PATH = join(HIVE_DIR, "config.json");
 const defaults: Config = {
   theme: "light",
   lightTheme: "porcelain",
-  darkTheme: "graphite",
+  darkTheme: "mono-dark",
   windowOpacity: 100,
   windowBlur: true,
   windowBlurAmount: 100,
