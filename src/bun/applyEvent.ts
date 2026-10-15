@@ -18,6 +18,8 @@ export function applyEvent(bee: Bee, e: EngineEvent): Bee {
       };
     case "text":
       return { ...bee, blocks: [...bee.blocks, { kind: "text", text: e.text }] };
+    case "text_delta":
+      return bee; // BeeManager streams it to the UI; the "text" event saves it
     case "tool_call":
       return {
         ...bee,

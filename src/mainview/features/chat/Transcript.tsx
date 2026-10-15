@@ -10,6 +10,7 @@ import { observeTranscriptScroll } from "./transcriptScroll";
 type Props = {
   blocks: Block[];
   busy: boolean; // a turn is running, so the last turn is still live
+  draft?: string; // text the agent is still writing, shown as the live turn's answer
   providers?: ProviderInfo[];
   sessionModel?: string; // fallback for older responses without saved model metadata
   empty: React.ReactNode; // shown in the middle while there are no blocks
@@ -25,16 +26,18 @@ type Turn = { kind: "turn"; work: Block[]; answer?: Extract<Block, { kind: "text
 
 // Splits the transcript into the user's messages, notes, and agent turns.
 // A turn is a run of "text" and "tool" blocks. While the last turn is still
-// running, all of it counts as work, since its answer isn't known yet.
-function toTurns(blocks: Block[], busy: boolean): (Block | Turn)[] {
+// running, all of it counts as work, since its answer isn't known yet; the
+// draft being written shows as its answer until it is saved.
+function toTurns(blocks: Block[], busy: boolean, draft = ""): (Block | Turn)[] {
   const out: (Block | Turn)[] = [];
   let run: Block[] = [];
   let activity: TurnActivity | undefined;
   const flush = (live: boolean) => {
-    if (run.length === 0) return;
-    const last = run.at(-1)!;
-    const answer = !live && last.kind === "text" ? last : undefined;
-    out.push({ kind: "turn", work: answer ? run.slice(0, -1) : run, answer, live, activity });
+    const streaming = live && draft ? { kind: "text" as const, text: draft } : undefined;
+    if (run.length === 0 && !streaming) return;
+    const last = run.at(-1);
+    const answer = streaming ?? (!live && last?.kind === "text" ? last : undefined);
+    out.push({ kind: "turn", work: answer && !streaming ? run.slice(0, -1) : run, answer, live, activity });
     run = [];
   };
   for (const b of blocks) {
@@ -50,7 +53,7 @@ function toTurns(blocks: Block[], busy: boolean): (Block | Turn)[] {
 }
 
 // Follow output while reading the latest messages; leave older messages in place.
-export function Transcript({ blocks, busy, empty, providers = [], sessionModel, onRewind, onEdit }: Props) {
+export function Transcript({ blocks, busy, draft, empty, providers = [], sessionModel, onRewind, onEdit }: Props) {
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const follower = useRef<ReturnType<typeof observeTranscriptScroll> | null>(null);
@@ -74,9 +77,9 @@ export function Transcript({ blocks, busy, empty, providers = [], sessionModel, 
   useLayoutEffect(() => {
     if (follower.current?.following) jumpToLatest();
     else if (follower.current) setNewActivity(true);
-  }, [blocks, busy]);
+  }, [blocks, busy, draft]);
 
-  const items = toTurns(blocks, busy);
+  const items = toTurns(blocks, busy, draft);
   const userIndex = new Map<Block | Turn, number>();
   const labels: string[] = [];
   for (const item of items) {
@@ -103,7 +106,7 @@ export function Transcript({ blocks, busy, empty, providers = [], sessionModel, 
                 {item.answer && (
                   <div className="group space-y-1">
                     <BlockRow block={item.answer} />
-                    <MessageActions block={item.answer} />
+                    {!item.live && <MessageActions block={item.answer} />}
                   </div>
                 )}
               </div>

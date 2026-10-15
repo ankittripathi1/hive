@@ -5,6 +5,7 @@ import type { HiveRPC } from "../shared/rpc";
 
 const beeListeners = new Set<(bee: Bee) => void>();
 const deletedListeners = new Set<(beeId: string) => void>();
+const draftListeners = new Set<(beeId: string, text: string) => void>();
 const limitsListeners = new Set<(limits: PlanLimits) => void>();
 const projectsListeners = new Set<(projects: Project[]) => void>();
 const skillListeners = new Set<() => void>();
@@ -19,6 +20,7 @@ export const rpc = Electroview.defineRPC<HiveRPC>({
     requests: {},
     messages: {
       beeUpdated: (bee) => beeListeners.forEach((l) => l(bee)),
+      beeDraft: ({ beeId, text }) => draftListeners.forEach((l) => l(beeId, text)),
       beeDeleted: ({ beeId }) => deletedListeners.forEach((l) => l(beeId)),
       limitsUpdated: (limits) => limitsListeners.forEach((l) => l(limits)),
       projectsUpdated: (projects) => projectsListeners.forEach((l) => l(projects)),
@@ -71,6 +73,14 @@ export function onBeeUpdated(l: (bee: Bee) => void) {
   beeListeners.add(l);
   return () => {
     beeListeners.delete(l);
+  };
+}
+
+// Subscribe to the replies bees are still writing. Returns an unsubscribe function.
+export function onBeeDraft(l: (beeId: string, text: string) => void) {
+  draftListeners.add(l);
+  return () => {
+    draftListeners.delete(l);
   };
 }
 

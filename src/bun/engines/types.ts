@@ -17,6 +17,7 @@ export type EngineEvent =
   | { type: "started"; sessionId: string; model: string }
   | { type: "message_sent"; messageId: string; nativeId: string } // the provider's id for a user message
   | { type: "text"; text: string }
+  | { type: "text_delta"; text: string } // more of the text being written; a "text" event with all of it follows
   | { type: "tool_call"; id: string; name: string; input: unknown }
   | { type: "tool_result"; id: string; output: string; isError: boolean }
   | { type: "turn_done"; usage: Usage; costUsd: number } // this turn only

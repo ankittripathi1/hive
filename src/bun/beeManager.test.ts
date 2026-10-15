@@ -47,6 +47,29 @@ test("activity timing keeps the original model and survives saving and steering"
   expect(saved.blocks.at(-1)).toMatchObject({ activity: { model: "another-model", finishedAt: expect.any(Number) } });
 });
 
+test("streamed text reaches the UI as a growing draft and is saved only once it lands", () => {
+  const f = fixture();
+  const drafts: string[] = [];
+  const saves: number[] = [];
+  const manager = new BeeManager({ claude: f.engine, codex: f.engine, ollama: f.engine, opencode: f.engine }, f.store, {
+    onBee: (bee) => saves.push(bee.blocks.length), onBeeDeleted: () => {}, onLimits: () => {},
+    onDraft: (_, text) => drafts.push(text),
+  });
+  manager.send(f.bee.id, "hello");
+  const run = f.starts.at(-1)!;
+  saves.length = 0;
+  run.onEvent({ type: "text_delta", text: "Hel" });
+  run.onEvent({ type: "text_delta", text: "lo" });
+  expect(drafts).toEqual(["Hel", "Hello"]);
+  expect(saves).toEqual([]);
+  run.onEvent({ type: "text", text: "Hello" });
+  expect(drafts.at(-1)).toBe("");
+  expect(manager.find(f.bee.id)!.blocks.at(-1)).toMatchObject({ kind: "text", text: "Hello" });
+  // The next reply starts from empty, not from the last one.
+  run.onEvent({ type: "text_delta", text: "Bye" });
+  expect(drafts.at(-1)).toBe("Bye");
+});
+
 test("finishing activity leaves an interrupted historical response without an invented duration", () => {
   const old = { kind: "user" as const, text: "old", activity: { startedAt: 100, model: "old-model", provider: "codex" as const } };
   const latest = { kind: "user" as const, text: "new", activity: { startedAt: 1000, model: "new-model", provider: "codex" as const } };

@@ -27,6 +27,7 @@ type Hooks = {
   autoLearnSkills?: () => boolean;
   onSkillsChanged?: () => void;
   onBee: (bee: Bee) => void; // a bee changed
+  onDraft?: (beeId: string, text: string) => void; // text the bee is still writing; "" once it is saved or dropped
   onBeeDeleted: (beeId: string) => void; // a bee was deleted
   onLimits: (limits: PlanLimits) => void; // a provider reported new plan use
   // A bee finished a turn, or started waiting for a permission answer.
@@ -64,6 +65,8 @@ export class BeeManager {
   private limitsCheckedAt = 0; // when refreshLimits last asked the providers
   // Bees waiting for a permission answer, by request id. Calling it lets the bee go on.
   private waiting = new Map<string, (answer: PermissionAnswer) => void>();
+  // Text each bee is still writing. Kept in memory only; the full text is saved when it lands.
+  private drafts = new Map<string, string>();
 
   // Loads saved bees. None of them has a live session after a restart, so
   // none is busy and none can still be waiting for a permission answer.
@@ -676,6 +679,7 @@ export class BeeManager {
     this.runtimeGeneration.set(beeId, (this.runtimeGeneration.get(beeId) ?? 0) + 1);
     this.manualCompactions.delete(beeId);
     this.deferredReports.delete(beeId);
+    if (this.drafts.delete(beeId)) this.hooks.onDraft?.(beeId, "");
     this.runtimes.get(beeId)?.close();
     this.runtimes.delete(beeId);
   }
@@ -692,6 +696,12 @@ export class BeeManager {
   private handle(beeId: string, runtime: Runtime, e: EngineEvent) {
     // Ignore events from a session that is no longer the bee's live one.
     if (this.runtimes.get(beeId) !== runtime) return;
+    if (e.type === "text_delta") {
+      const text = (this.drafts.get(beeId) ?? "") + e.text;
+      this.drafts.set(beeId, text);
+      this.hooks.onDraft?.(beeId, text);
+      return;
+    }
     if (e.type === "exited") {
       this.runtimes.delete(beeId);
       this.manualCompactions.delete(beeId);
@@ -716,6 +726,9 @@ export class BeeManager {
       }
     }
     this.save(bee);
+    // The draft is now a saved block, or the turn ended without one.
+    if ((e.type === "text" || e.type === "tool_call" || e.type === "turn_done" || e.type === "exited") && this.drafts.delete(beeId))
+      this.hooks.onDraft?.(beeId, "");
     // Manual compaction is maintenance, not completed worker work to report.
     if (e.type === "turn_done" && !this.manualCompactions.delete(beeId))
       this.hooks.onAttention?.(bee, "turn_done");

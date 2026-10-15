@@ -80,6 +80,8 @@ export function startClaudeSession(opts: StartOptions, sdkOptions: Partial<Optio
       model: opts.model,
       effort: opts.effort as EffortLevel | undefined,
       resume: opts.resumeId,
+      // Sends text as it is written, so the reply streams in.
+      includePartialMessages: true,
       // Whatever needs an OK under this mode goes to canUseTool, which asks the user.
       permissionMode: PERMISSION_MODES[opts.access],
       // Lets the user switch to "approve everything" later in the session.
@@ -398,9 +400,16 @@ async function fetchModels(): Promise<ModelInfo[]> {
 }
 
 // Turns one SDK message into zero or more Hive events. Messages Hive doesn't
-// show yet (hooks, status, partial text) turn into nothing.
+// show yet (hooks, status, thinking) turn into nothing.
 function toEvents(msg: SDKMessage): EngineEvent[] {
   switch (msg.type) {
+    case "stream_event": {
+      // Only the main reply streams; subagents report through their tool result.
+      const e = msg.event;
+      if (msg.parent_tool_use_id || e.type !== "content_block_delta" || e.delta.type !== "text_delta") return [];
+      return [{ type: "text_delta", text: e.delta.text }];
+    }
+
     case "system":
       if (msg.subtype === "compact_boundary") return [{ type: "compaction", phase: "completed" }];
       if (msg.subtype === "status" && msg.status === "compacting")

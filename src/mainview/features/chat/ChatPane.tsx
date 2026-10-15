@@ -29,6 +29,7 @@ import { ContextControl } from "./ContextControl";
 import { Composer } from "./Composer";
 import { PermissionPrompt } from "./PermissionPrompt";
 import { Transcript } from "./Transcript";
+import { useBeeDraft } from "./useBees";
 
 type Props = {
   active?: boolean;
@@ -60,6 +61,7 @@ export function ChatPane({
   onClose,
   initialPrompt,
 }: Props) {
+  const streaming = useBeeDraft(bee?.id);
   // Choices for a new session. An existing bee uses its own record instead.
   const [provider, setProvider] = useState<ProviderId>("claude");
   const [model, setModel] = useState(defaultModel ?? DEFAULT_MODELS.claude);
@@ -270,6 +272,7 @@ export function ChatPane({
         key={`${bee?.id}:${bee?.transcriptStart}:${showHistory}`}
         blocks={showHistory ? bee?.blocks ?? [] : bee?.blocks.slice(bee.transcriptStart ?? 0) ?? []}
         busy={!!bee?.busy && !bee?.compacting}
+        draft={streaming}
         empty={<EmptyChat isQueen={isQueen} cwd={cwd} onPrompt={(text) => setSuggestion({ text })}>{!bee && composer}</EmptyChat>}
         onRewind={async (block) => setDraft(await rewindTo(block))}
         onEdit={async (block, text) => submit(text, (await rewindTo(block)).images)}
