@@ -227,7 +227,7 @@ function SessionCard({ bee, active, onClick }: CardProps) {
   return (
     <div
       className={cn(
-        "hive-session-hook group/row relative rounded-md px-2 py-1.5 transition-colors",
+        "hive-session-hook group/row relative rounded-md px-2 py-1.5",
         active ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/50",
         bee.archived && "opacity-60",
       )}
@@ -243,11 +243,11 @@ function SessionCard({ bee, active, onClick }: CardProps) {
       <div className="pointer-events-none relative flex h-5 min-w-0 items-center gap-2 text-xs text-muted-foreground">
         <ProviderIcon provider={bee.provider} className="size-3.5 shrink-0" />
         <span className={cn("min-w-0 flex-1 truncate text-[0.8125rem]", active ? "text-foreground" : "text-foreground/85")}>{bee.title}</span>
-        <span className="w-6 shrink-0 text-right text-[0.625rem] tabular-nums group-hover/row:invisible group-focus-within/row:invisible group-has-[[data-state=open]]/row:invisible">
+        <span className="w-6 shrink-0 text-right text-[0.625rem] tabular-nums transition-opacity duration-100 group-hover/row:opacity-0 group-focus-within/row:opacity-0 group-has-[[data-state=open]]/row:opacity-0">
           {attention ? <StatusDot bee={bee} /> : timeAgo(bee.updatedAt)}
         </span>
       </div>
-      <span className="absolute top-0.5 right-1 hidden group-hover/row:flex group-focus-within/row:flex has-[[data-state=open]]:flex">
+      <span className="pointer-events-none absolute top-0.5 right-1 flex opacity-0 transition-opacity duration-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100 has-[[data-state=open]]:pointer-events-auto has-[[data-state=open]]:opacity-100">
         <DropdownMenu onOpenChange={(o) => !o && setArmed(false)}>
           <DropdownMenuTrigger asChild>
             <IconButton title="More">
