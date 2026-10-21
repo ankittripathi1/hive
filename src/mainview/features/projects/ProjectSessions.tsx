@@ -30,6 +30,7 @@ import { rpc } from "@/rpc";
 import { newDraft, type Selection } from "@/view";
 import { ProviderIcon } from "@/shared/ProviderIcon";
 import { StatusDot } from "@/shared/StatusDot";
+import { Button } from "@/shared/ui/button";
 
 type Props = {
   path: string; // the project folder
@@ -300,11 +301,13 @@ export const IconButton = forwardRef<HTMLButtonElement, React.ComponentProps<"bu
   ref,
 ) {
   return (
-    <button
+    <Button
       ref={ref}
+      variant="quiet"
+      size="icon-sm"
       title={title}
       aria-label={title}
-      className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-background/70 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3.5"
+      className="hover:bg-background/70 data-[state=open]:bg-background/70 [&_svg]:size-3.5"
       onClick={(e) => {
         e.stopPropagation();
         onClick?.(e);
@@ -312,7 +315,7 @@ export const IconButton = forwardRef<HTMLButtonElement, React.ComponentProps<"bu
       {...rest}
     >
       {children}
-    </button>
+    </Button>
   );
 });
 

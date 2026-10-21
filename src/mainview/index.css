@@ -699,29 +699,6 @@ button:active:not(:disabled) {
     }
 }
 
-.hive-window-button {
-    display: grid;
-    place-items: center;
-    width: 1.75rem;
-    height: 1.75rem;
-    border-radius: 0.375rem;
-    color: var(--muted-foreground);
-}
-
-.hive-window-button:hover:not(:disabled) {
-    background: var(--sidebar-accent);
-    color: var(--foreground);
-}
-
-.hive-window-button:disabled {
-    opacity: 0.3;
-}
-
-.hive-window-button:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
-}
-
 .hive-settings-row {
     display: grid;
     gap: 0.75rem;
@@ -850,7 +827,6 @@ button:active:not(:disabled) {
 }
 
 /* Repeated controls respond quickly; layout changes stay immediate. */
-.hive-window-button,
 .hive-project-heading,
 .hive-session-tab,
 .hive-session-tab-close {
@@ -863,11 +839,6 @@ button:active:not(:disabled) {
 
 .hive-project-heading:has(:focus-visible) .hive-disclosure-icon {
     transition: none;
-}
-
-.hive-window-button:active:not(:disabled) {
-    background: var(--sidebar-accent);
-    color: var(--foreground);
 }
 
 .hive-session-tabs {

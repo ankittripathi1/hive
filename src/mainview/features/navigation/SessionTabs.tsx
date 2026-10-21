@@ -5,6 +5,7 @@ import type { Bee } from "../../../shared/bee";
 import type { Selection } from "@/view";
 import { StatusDot } from "@/shared/StatusDot";
 import { ProviderIcon } from "@/shared/ProviderIcon";
+import { Button } from "@/shared/ui/button";
 // A tab's id, unique within a project's tab bar.
 export function sessionKey(selection: Selection) {
   if (selection.kind === "queen") return "queen";
@@ -86,28 +87,25 @@ export function SessionTabs({
                     <span className="shrink-0 text-ask">Needs you</span>
                   )}
                 </Tabs.Trigger>
-                <button
+                <Button
+                  variant="quiet"
+                  size="icon-xs"
                   aria-label={`Close ${title} tab`}
                   disabled={s.kind === "new" && selections.length === 1}
                   title={s.kind === "new" ? "Close draft tab" : s.kind === "queen" ? "Close tab (Queen Bee keeps running)" : "Close tab (worker keeps running)"}
                   onClick={() => onClose(s)}
-                  className="hive-session-tab-close grid size-6 place-items-center rounded text-muted-foreground disabled:opacity-30 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className="hive-session-tab-close"
                 >
                   <X className="size-3" />
-                </button>
+                </Button>
               </div>
             );
           })}
         </Tabs.List>
       </div>
-      <button
-        aria-label="New session tab"
-        title="New session"
-        onClick={onNew}
-        className="ml-1 rounded-md p-1.5 text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-      >
+      <Button variant="quiet" size="icon-sm" aria-label="New session tab" title="New session" onClick={onNew} className="ml-1">
         <Plus className="size-4" />
-      </button>
+      </Button>
     </div>
   );
 }

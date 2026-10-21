@@ -5,6 +5,7 @@ import type { PlanLimits } from "../../../shared/bee";
 import { rpc } from "@/rpc";
 import { cn } from "@/shared/utils";
 import { SidebarTooltip } from "@/shared/ui/sidebar-tooltip";
+import { Button } from "@/shared/ui/button";
 
 // Fixed sidebar footprint. Provider details scroll inside an on-demand panel.
 export function PlanUsage({ limits, collapsed = false }: { limits: PlanLimits[]; collapsed?: boolean }) {
@@ -45,16 +46,11 @@ export function PlanUsage({ limits, collapsed = false }: { limits: PlanLimits[];
         >
           <div className="flex items-center justify-between border-b px-4 py-3">
             <h2 className="text-sm font-medium">Plan usage</h2>
-            <button
-              aria-label="Refresh plan usage"
-              disabled={busy}
-              onClick={refresh}
-              className="rounded-md p-1.5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-            >
+            <Button variant="quiet" size="icon-sm" aria-label="Refresh plan usage" disabled={busy} onClick={refresh}>
               <RefreshCw
                 className={cn("size-4", busy && "animate-spin motion-reduce:animate-none")}
               />
-            </button>
+            </Button>
           </div>
           <div className="max-h-[min(26rem,65vh)] space-y-5 overflow-y-auto p-4">
             {limits.length === 0 && (

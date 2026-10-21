@@ -10,6 +10,7 @@ import { Group, Panel, Separator, usePanelRef } from "react-resizable-panels";
 import { FilePreview, OpenFileContext, type OpenFile } from "@/features/files/FilePreview";
 import { ChatPane } from "@/features/chat/ChatPane";
 import { SidebarLayout } from "@/shared/ui/sidebar-layout";
+import { Button } from "@/shared/ui/button";
 import { NavRail } from "@/features/navigation/NavRail";
 import { NotesPage } from "@/features/notes/NotesPage";
 import { ProjectSidebar, type SidebarTab } from "@/features/projects/ProjectSidebar";
@@ -161,8 +162,8 @@ export default function App() {
 
   const backForward = (
     <>
-      <button aria-label="Go back" title="Go back" disabled={backHistory === history} onClick={() => go(-1)} className="hive-window-button"><ChevronLeft className="size-4" /></button>
-      <button aria-label="Go forward" title="Go forward" disabled={forwardHistory === history} onClick={() => go(1)} className="hive-window-button"><ChevronRight className="size-4" /></button>
+      <Button variant="quiet" size="icon-sm" aria-label="Go back" title="Go back" disabled={backHistory === history} onClick={() => go(-1)}><ChevronLeft className="size-4" /></Button>
+      <Button variant="quiet" size="icon-sm" aria-label="Go forward" title="Go forward" disabled={forwardHistory === history} onClick={() => go(1)}><ChevronRight className="size-4" /></Button>
     </>
   );
   const viewTitle = view.kind !== "project" && view.kind !== "settings" && <span className="px-2 text-sm font-medium capitalize">{view.kind === "home" ? "Queen Bee" : view.kind}</span>;
@@ -179,9 +180,9 @@ export default function App() {
           <div className="electrobun-webkit-app-region-no-drag flex shrink-0 items-center gap-0.5">
             {backForward}
             {view.kind === "settings" && (
-              <button aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} title="Toggle sidebar (⌘B)" aria-expanded={!sidebarCollapsed} onClick={toggleSidebar} className="hive-window-button">
+              <Button variant="quiet" size="icon-sm" aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} title="Toggle sidebar (⌘B)" aria-expanded={!sidebarCollapsed} onClick={toggleSidebar}>
                 {sidebarCollapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
-              </button>
+              </Button>
             )}
           </div>
           <div ref={setToolbar} className="electrobun-webkit-app-region-no-drag flex min-w-0 flex-1 items-center">
@@ -236,7 +237,7 @@ export default function App() {
                     ? "hive-view flex min-w-0 flex-1"
                     : "hidden"
                 }
-              >
+             >
                 <ProjectView
                   toolbar={view.kind === "project" && view.path === project.path ? toolbar : null}
                   project={project}
@@ -454,8 +455,8 @@ function ProjectView({
   function placeTabs(tabs: React.ReactNode) {
     const contents = <div className="electrobun-webkit-app-region-no-drag flex min-w-0 flex-1 items-center">
       <div className="min-w-0 flex-1">{tabs}</div>
-      <button type="button" aria-label={sidebarHidden ? "Open project inspector" : "Close project inspector"} aria-expanded={!sidebarHidden} title="Toggle project inspector" className="hive-window-button" onClick={toggleProjectSidebar}>{sidebarHidden ? <PanelRightOpen size={16} /> : <PanelRightClose size={16} />}</button>
-      <button type="button" aria-label="Toggle terminal" aria-pressed={terminalOpen} title="Toggle terminal (⌘` / Ctrl+`)" className="hive-window-button mx-1 aria-pressed:bg-muted aria-pressed:text-foreground" onClick={() => setTerminalOpen((open) => !open)}><SquareTerminal size={16} /></button>
+      <Button variant="quiet" size="icon-sm" type="button" aria-label={sidebarHidden ? "Open project inspector" : "Close project inspector"} aria-expanded={!sidebarHidden} title="Toggle project inspector" onClick={toggleProjectSidebar}>{sidebarHidden ? <PanelRightOpen size={16} /> : <PanelRightClose size={16} />}</Button>
+      <Button variant="quiet" size="icon-sm" type="button" aria-label="Toggle terminal" aria-pressed={terminalOpen} title="Toggle terminal (⌘` / Ctrl+`)" className="mx-1" onClick={() => setTerminalOpen((open) => !open)}><SquareTerminal size={16} /></Button>
     </div>;
     if (toolbar) return createPortal(contents, toolbar);
     return <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center border-b border-sidebar-border">{contents}</div>;
@@ -545,7 +546,7 @@ function ProjectView({
               if (tab) onSelect(tab);
             }}
             className="flex min-h-0 min-w-0 flex-1 flex-col"
-          >
+         >
             <Group
               orientation={inspectorOpen && stackedPreview ? "vertical" : "horizontal"}
               className="h-full min-h-0 min-w-0 flex-1"
@@ -553,7 +554,7 @@ function ProjectView({
                 const width = diffPanel.current?.getSize().inPixels;
                 if (isUserInteraction && width && !stackedPreview) localStorage.setItem("hive.diffPaneWidth", String(Math.round(width)));
               }}
-            >
+           >
               <Panel id="main" minSize={!inspectorOpen ? 0 : stackedPreview ? "25%" : CHAT_MIN_WIDTH} className="hive-surface flex min-h-0 min-w-0 flex-col">
                   {placeTabs(sessionTabs)}
                   {shown.map((tab) => {
@@ -565,7 +566,7 @@ function ProjectView({
                         value={sessionKey(tab)}
                         key={sessionKey(tab)}
                         className="hive-view flex min-h-0 min-w-0 flex-1 outline-none data-[state=inactive]:hidden"
-                      >
+                     >
                         <ChatPane
                           draftKey={sessionKey(tab)}
                           active={active && sessionKey(tab) === sessionKey(selection)}

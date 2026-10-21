@@ -25,8 +25,9 @@ const raisedLight =
 // Variants:
 // - `soft` is the default: the primary color, for normal actions.
 // - `solid` is the dark Kobra button. Use it once per screen, for the main action.
-// - `outline` sits beside a filled button. `muted` is a quiet filled button.
-// - `ghost` has no fill until hover, and never looks raised. Use it for icons in toolbars and rows.
+// - `outline` sits beside a filled button. `muted` is a gray filled button.
+// - `ghost` has no fill until hover, and never looks raised.
+// - `quiet` is `ghost` with a muted icon or label. Use it for icon buttons in toolbars and rows.
 // - `danger` is only for confirming something that can't be undone.
 // Pass `flat` to drop the raised look, and `rounded` for a pill shape.
 const buttonVariants = cva(
@@ -39,6 +40,7 @@ const buttonVariants = cva(
         outline: cn(raisedLight, "text-foreground hover:bg-accent aria-expanded:bg-accent"),
         muted: cn(raisedLight, "bg-secondary font-montserrat text-secondary-foreground hover:bg-accent aria-expanded:bg-accent"),
         ghost: "text-foreground hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent dark:hover:bg-accent/50",
+        quiet: "text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground disabled:opacity-30",
         danger: cn(raisedFill, "bg-red-600 font-semibold text-white hover:bg-red-600/90 dark:bg-red-500 dark:hover:bg-red-500/90"),
       },
       size: {
@@ -47,7 +49,9 @@ const buttonVariants = cva(
         md: "h-9 px-4",
         lg: "h-10 px-6",
         icon: "size-9",
-        "icon-sm": "size-8",
+        // All icon buttons in toolbars and rows are icon-sm (28px). icon-xs is for tight inline spots.
+        "icon-sm": "size-7 rounded-md",
+        "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3.5",
       },
       // Later classes win in cn(), so these override the variant's layers.
       flat: { true: "bg-none shadow-none active:translate-y-0 active:shadow-none" },
@@ -65,16 +69,21 @@ type ButtonProps = React.ComponentProps<"button"> &
     asChild?: boolean
   }
 
-function Button({ className, variant, size, flat, rounded, asChild = false, ...props }: ButtonProps) {
+// Forwards its ref, so Radix triggers (asChild) can anchor menus and popovers to it.
+const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { className, variant, size, flat, rounded, asChild = false, ...props },
+  ref,
+) {
   const Comp = asChild ? Slot.Root : "button"
   return (
     <Comp
+      ref={ref}
       data-slot="button"
       data-variant={variant ?? "soft"}
       className={cn(buttonVariants({ variant, size, flat, rounded }), className)}
       {...props}
     />
   )
-}
+})
 
 export { Button, buttonVariants }

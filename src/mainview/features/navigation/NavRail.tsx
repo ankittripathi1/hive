@@ -10,6 +10,7 @@ import { ProjectBadge } from "@/shared/ProjectBadge";
 import { SessionRail } from "@/features/projects/SessionRail";
 import { StatusDot } from "@/shared/StatusDot";
 import { SidebarTooltip } from "@/shared/ui/sidebar-tooltip";
+import { Button } from "@/shared/ui/button";
 
 type Props = {
   collapsed: boolean;
@@ -37,7 +38,7 @@ type Props = {
 export function NavRail({ collapsed, onToggle, windowControls, view, onView, queen, queenOpen, onOpenQueen, projects, bees, onOpenProject, onOpenSession, onRemoveProject, selected, limits, onAddProject }: Props) {
   const activePath = view.kind === "project" ? view.path : null;
   const working = (path: string) =>
-    bees.find((b) => b.role === "worker" && b.cwd === path && !b.archived && (b.busy || b.permissionRequests.length > 0));
+    bees.find((b) => b.role === "worker" && b.cwd === path && !b.archived && (b.busy || b.permissionRequests.length> 0));
 
   return (
     <Tooltip.Provider delayDuration={250}>
@@ -45,9 +46,9 @@ export function NavRail({ collapsed, onToggle, windowControls, view, onView, que
         {!collapsed && (
           <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center pr-2 pl-20 border-b border-sidebar-border">
             <div className="electrobun-webkit-app-region-no-drag flex items-center gap-0.5">{windowControls}</div>
-            <button aria-label="Collapse sidebar" title="Collapse sidebar (⌘B)" aria-expanded onClick={onToggle} className="hive-window-button electrobun-webkit-app-region-no-drag ml-auto">
+            <Button variant="quiet" size="icon-sm" aria-label="Collapse sidebar" title="Collapse sidebar (⌘B)" aria-expanded onClick={onToggle} className="electrobun-webkit-app-region-no-drag ml-auto">
               <PanelLeftClose className="size-4" />
-            </button>
+            </Button>
           </div>
         )}
         <div className={cn("space-y-0.5 px-2", collapsed ? "pt-3" : "pt-2")}>
@@ -56,7 +57,7 @@ export function NavRail({ collapsed, onToggle, windowControls, view, onView, que
               <PanelLeftOpen className="text-muted-foreground" />
             </NavItem>
           )}
-          <NavItem label="Queen Bee" collapsed={collapsed} active={queenOpen} onClick={onOpenQueen} status={queen && (!collapsed || queen.busy || queen.permissionRequests.length > 0) && <StatusDot bee={queen} />}>
+          <NavItem label="Queen Bee" collapsed={collapsed} active={queenOpen} onClick={onOpenQueen} status={queen && (!collapsed || queen.busy || queen.permissionRequests.length> 0) && <StatusDot bee={queen} />}>
             <Crown className="text-primary" />
           </NavItem>
           <NavItem label="Notes" collapsed={collapsed} active={view.kind === "notes"} onClick={() => onView({ kind: "notes" })}>
@@ -72,9 +73,9 @@ export function NavRail({ collapsed, onToggle, windowControls, view, onView, que
         ) : (
           <div className="mx-2 mt-2 mb-0.5 flex h-6 shrink-0 items-center justify-between pl-2">
             <span className="text-[0.6875rem] font-medium tracking-wide text-muted-foreground">Projects</span>
-            <button type="button" aria-label="Add project" title="Add project" onClick={onAddProject} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+            <Button variant="quiet" size="icon-sm" aria-label="Add project" title="Add project" onClick={onAddProject}>
               <Plus className="size-4" />
-            </button>
+            </Button>
           </div>
         )}
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2" aria-label="Projects">
@@ -101,9 +102,9 @@ export function NavRail({ collapsed, onToggle, windowControls, view, onView, que
           </div>
           {collapsed && (
             <SidebarTooltip label="Add project">
-              <button type="button" aria-label="Add project" onClick={onAddProject} className="mx-auto mt-1 grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+              <Button variant="quiet" size="icon-sm" aria-label="Add project" onClick={onAddProject} className="mx-auto mt-1 flex size-8">
                 <Plus className="size-4" />
-              </button>
+              </Button>
             </SidebarTooltip>
           )}
         </div>
@@ -143,7 +144,7 @@ function NavItem({ active, collapsed, label, tooltip = label, onClick, children,
           collapsed ? "mx-auto size-8 justify-center [&>svg]:size-4" : "h-8 w-full gap-2 px-2 [&>svg]:size-4",
           active ? "bg-sidebar-accent text-sidebar-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
         )}
-      >
+     >
         {children}
         {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
         {status && <span className={collapsed ? "absolute top-0.5 right-0.5 rounded-full bg-sidebar p-0.5" : "ml-auto flex shrink-0"}>{status}</span>}
@@ -159,7 +160,7 @@ function ProjectTree({ project, bees, selected, onOpen, onSession, onRemove }: {
 }) {
   const [expanded, setExpanded] = useState(true);
   const [showArchived, setShowArchived] = useState(false);
-  const attention = bees.find((bee) => !bee.archived && bee.permissionRequests.length > 0)
+  const attention = bees.find((bee) => !bee.archived && bee.permissionRequests.length> 0)
     ?? bees.find((bee) => !bee.archived && (bee.busy || bee.compacting));
   const FolderIcon = expanded ? FolderOpen : Folder;
   return <Collapsible.Root asChild open={expanded} onOpenChange={setExpanded}><section aria-label={`${project.name} sessions`}>
