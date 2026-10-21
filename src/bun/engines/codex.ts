@@ -5,6 +5,7 @@ import type { Access, ImageRef, ModelInfo, SlashCommand, Usage } from "../../sha
 import { findPrompt } from "./prompts";
 import type { Engine, EngineEvent, HiveTool, RewindTarget, Runtime, StartOptions } from "./types";
 import { which } from "../shellPath";
+import { readAgentPlan } from "../../shared/agentPlan";
 
 type RpcId = number | string;
 type RpcMessage = {
@@ -299,6 +300,10 @@ function start(opts: StartOptions): Runtime {
         const { item } = msg.params as { item: Item };
         items.set(item.id, item);
         for (const event of itemEvents(item, msg.method === "item/completed")) opts.onEvent(event);
+        break;
+      }
+      case "turn/plan/updated": {
+        for (const event of planEvents(msg.params)) opts.onEvent(event);
         break;
       }
       case "serverRequest/resolved": {
@@ -598,6 +603,17 @@ function start(opts: StartOptions): Runtime {
       server.close();
     },
   };
+}
+
+// Save each provider plan update through the existing transcript tool path.
+// The completed result means the plan was received, not that every step is done.
+export function planEvents(input: unknown): EngineEvent[] {
+  if (!readAgentPlan("update_plan", input)) return [];
+  const id = `plan-${crypto.randomUUID()}`;
+  return [
+    { type: "tool_call", id, name: "update_plan", input },
+    { type: "tool_result", id, output: "Plan updated", isError: false },
+  ];
 }
 
 // Hive's access choices as Codex approval and sandbox settings for turn/start.

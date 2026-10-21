@@ -98,7 +98,7 @@ export function Transcript({ blocks, busy, draft, empty, providers = [], session
     <div className="@container relative flex min-h-0 flex-1 flex-col">
       <div
         ref={viewport}
-        className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
       >
         <div ref={content} className="hive-chat-column space-y-5 py-5 text-sm leading-relaxed">
           {items.map((item, i) =>

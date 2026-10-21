@@ -1,5 +1,19 @@
 import { expect, test } from "bun:test";
-import { turnInput } from "./codex";
+import { planEvents, turnInput } from "./codex";
+import { readAgentPlan } from "../../shared/agentPlan";
+
+test("Codex plan notifications become saved, completed tool snapshots", () => {
+  const input = { turnId: "turn-1", explanation: null, plan: [{ step: "Implement", status: "inProgress" }] };
+  const events = planEvents(input);
+  expect(events).toHaveLength(2);
+  expect(events[0]).toMatchObject({ type: "tool_call", name: "update_plan", input });
+  expect(events[1]).toMatchObject({ type: "tool_result", isError: false });
+  if (events[0]?.type !== "tool_call" || events[1]?.type !== "tool_result") throw new Error("Missing plan events");
+  expect(events[1].id).toBe(events[0].id);
+  expect(readAgentPlan(events[0].name, events[0].input)?.steps[0]?.status).toBe("in_progress");
+  expect(planEvents(input)[0]).not.toEqual(events[0]);
+  expect(planEvents({ plan: [{ step: "Missing status" }] })).toEqual([]);
+});
 
 const skills = new Map([["code-review", "/skills/code-review/SKILL.md"]]);
 

@@ -1,9 +1,10 @@
-import { useEffect, useId, useState } from "react";
-import { ChevronRight, LoaderCircle } from "lucide-react";
-import { cn } from "@/shared/utils";
+import { useEffect, useState } from "react";
 import type { Block, TurnActivity } from "../../../shared/bee";
+import { RunActivity, type RunActivityEntry } from "@/shared/assistant-ui/run-activity";
 import { Markdown } from "@/shared/Markdown";
-import { ToolCard, ToolGroup, type ToolBlock } from "./ToolCard";
+import { ToolCard, ToolGroup, groupSummary, type ToolBlock } from "./ToolCard";
+import { latestAgentPlan } from "../../../shared/agentPlan";
+import { AgentPlan } from "@/shared/assistant-ui/agent-plan";
 
 type Props = {
   work: Block[]; // the turn's tool calls and in-between text, in order
@@ -12,11 +13,10 @@ type Props = {
   model?: string;
 };
 
-// A collapsible activity rail connects commentary and tool runs in order.
+// A collapsible activity group keeps commentary and tool runs in order.
 // Saved timing belongs to the response, so reopening it never restarts the clock.
 export function Thinking({ work, live, activity, model = "Model" }: Props) {
   const [open, setOpen] = useState(true);
-  const contentId = useId();
   const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
@@ -29,48 +29,22 @@ export function Thinking({ work, live, activity, model = "Model" }: Props) {
   const end = activity?.finishedAt ?? (live ? now : undefined);
   const seconds = activity && end !== undefined ? Math.max(0, Math.floor((end - activity.startedAt) / 1000)) : undefined;
   const duration = seconds === undefined ? "" : seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-  const label = `${model} ${live ? "working" : "worked"}${duration ? ` for ${duration}` : ""}`;
+  const statusLabel = `${model} ${live ? "working" : "worked"}${duration ? " for" : ""}`;
+  const entries: RunActivityEntry[] = groupRuns(work).map((item, i) => ({
+    id: Array.isArray(item) ? item[0].id : `commentary-${i}`,
+    kind: Array.isArray(item) ? "tool" : "commentary",
+    label: Array.isArray(item) ? groupSummary(item) : item.kind === "text" ? item.text.split("\n")[0] : "",
+    content: Array.isArray(item) ? (
+      item.length === 1 ? <ToolCard block={item[0]} compact /> : <ToolGroup blocks={item} compact />
+    ) : (
+      <div className="hive-activity-commentary px-2 py-0.5 text-[0.8125rem] text-muted-foreground">
+        <Markdown>{item.kind === "text" ? item.text : ""}</Markdown>
+      </div>
+    ),
+  }));
 
-  return (
-    <div className="text-xs">
-      <button
-        type="button"
-        className="flex max-w-full items-center gap-2 rounded-md py-1 text-left text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-        aria-expanded={open}
-        aria-controls={contentId}
-        onClick={() => setOpen(!open)}
-      >
-        <ChevronRight
-          aria-hidden="true"
-          className={cn(
-            "size-3.5 shrink-0 transition-transform motion-reduce:transition-none",
-            open && "rotate-90",
-          )}
-        />
-        <span>{label}</span>
-        {live && <LoaderCircle aria-hidden="true" className="size-3.5 shrink-0 motion-safe:animate-spin" />}
-      </button>
-      {open && (
-        <ol id={contentId} aria-label="Agent activity" className="hive-activity-rail mt-1 ml-[7px] list-none border-l">
-          {groupRuns(work).map((item, i) => (
-            <li key={i} className="hive-activity-step relative min-w-0 pl-3">
-              {Array.isArray(item) ? (
-                item.length === 1 ? (
-                  <ToolCard block={item[0]} compact />
-                ) : (
-                  <ToolGroup blocks={item} compact />
-                )
-              ) : (
-                <div className="hive-activity-commentary px-2 py-0.5 text-[0.8125rem] text-muted-foreground">
-                  <Markdown>{item.kind === "text" ? item.text : ""}</Markdown>
-                </div>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
-  );
+  const plan = latestAgentPlan(work);
+  return <RunActivity status={live ? "running" : "complete"} statusLabel={statusLabel} durationLabel={duration || undefined} entries={entries} open={open} onOpenChange={setOpen} attention={plan && <AgentPlan {...plan} />} />;
 }
 
 // Splits the work into text blocks and runs of tool calls in a row.

@@ -235,27 +235,6 @@ button:active:not(:disabled) {
     transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
-/* Quiet elbows connect each activity to its turn, including nested tool runs. */
-.hive-activity-rail {
-    /* An opaque muted color keeps joined strokes from darkening each other. */
-    --activity-rail-color: color-mix(in srgb, var(--muted-foreground) 20%, var(--background));
-    border-color: var(--activity-rail-color);
-}
-
-.hive-activity-step::before {
-    content: "";
-    position: absolute;
-    /* Draw only the curved elbow; the parent already draws the vertical rail. */
-    top: 7px;
-    left: -1px;
-    width: 10px;
-    height: 6px;
-    border-left: 1px solid var(--activity-rail-color, var(--border));
-    border-bottom: 1px solid var(--activity-rail-color, var(--border));
-    border-bottom-left-radius: 6px;
-    pointer-events: none;
-}
-
 .hive-activity-commentary p {
     margin-bottom: 0.375rem;
     line-height: 1.5;
@@ -263,12 +242,6 @@ button:active:not(:disabled) {
 
 .hive-activity-commentary p:last-child {
     margin-bottom: 0;
-}
-
-@media (prefers-contrast: more) {
-    .hive-activity-rail {
-        --activity-rail-color: var(--muted-foreground);
-    }
 }
 
 .hive-composer:focus-within {
@@ -804,8 +777,9 @@ button:active:not(:disabled) {
 
 /* Respond to the chat pane itself, including when a wide diff is open. */
 .hive-chat-pane {
-    container: chat / size;
-    overflow-y: auto;
+    container: chat / inline-size;
+    /* Only the transcript scrolls; collapsing a plan must not move the composer. */
+    overflow: clip;
 }
 
 .hive-composer {

@@ -10,8 +10,12 @@ import {
   Terminal,
   Wrench,
 } from "lucide-react";
+import { ToolCall } from "@/shared/assistant-ui/tool-call";
 import { cn } from "@/shared/utils";
 import type { Block } from "../../../shared/bee";
+import { toolChanges } from "../../../shared/toolChanges";
+import { CodeDiff } from "@/shared/assistant-ui/code-diff";
+import { TerminalBlock } from "@/shared/assistant-ui/terminal-block";
 
 // The "tool" variant of a transcript block.
 export type ToolBlock = Extract<Block, { kind: "tool" }>;
@@ -57,6 +61,7 @@ function label(name: string): string {
   if (name === "WebFetch") return "Fetched";
   if (name === "WebSearch") return "Searched web";
   if (name === "TodoWrite") return "Todos";
+  if (name === "update_plan") return "Plan";
   if (name.startsWith("mcp__hive__")) return "Hive";
   return name;
 }
@@ -73,6 +78,7 @@ function summarize(name: string, input: unknown): string {
   if (name === "WebFetch") return strField(input, "url") ?? "";
   if (name === "WebSearch") return strField(input, "query") ?? "";
   if (name === "TodoWrite") return "updated the list";
+  if (name === "update_plan") return "updated the plan";
   if (name.startsWith("mcp__hive__")) {
     // Hive's own tools: the action, plus the project or bee it's about.
     const action = name.slice("mcp__hive__".length);
@@ -89,32 +95,12 @@ function toolIcon(name: string) {
   if (["apply_patch", "Read", "Write", "Edit", "MultiEdit"].includes(name)) return FileText;
   if (name === "Glob" || name === "Grep") return Search;
   if (name === "WebFetch" || name === "WebSearch") return Globe;
-  if (name === "TodoWrite") return ListTodo;
+  if (name === "TodoWrite" || name === "update_plan") return ListTodo;
   if (name.startsWith("mcp__hive__")) return Hexagon;
   return Wrench;
 }
 
 const PRE = "max-h-[320px] overflow-auto rounded-md bg-muted/70 p-2.5 font-mono text-[0.6875rem] leading-relaxed whitespace-pre-wrap break-words";
-
-// Colors a unified diff: added lines green, removed lines red.
-function Diff({ text }: { text: string }) {
-  return (
-    <pre className={PRE}>
-      {text.split("\n").map((line, i) => (
-        <div
-          key={i}
-          className={cn(
-            line.startsWith("+") && !line.startsWith("+++") && "text-added",
-            line.startsWith("-") && !line.startsWith("---") && "text-removed",
-            line.startsWith("@@") && "text-muted-foreground",
-          )}
-        >
-          {line || " "}
-        </div>
-      ))}
-    </pre>
-  );
-}
 
 // What an open tool call shows. Shell calls look like a terminal, edits show
 // their diff, and everything else falls back to the raw input and output.
@@ -123,39 +109,17 @@ function Details({ block, running }: { block: ToolBlock; running: boolean }) {
 
   if (isShell(block.name))
     return (
-      <pre className={cn(PRE, block.isError && "text-destructive")}>
-        <span className="text-muted-foreground">$ </span>
-        <span className="text-foreground">{shellCommand(block.input)}</span>
-        {"\n\n"}
-        {output}
-      </pre>
+      <TerminalBlock command={shellCommand(block.input)} output={block.output} cwd={strField(block.input, "cwd")} status={block.isError ? "error" : running ? "running" : "complete"} />
     );
 
-  const changes = patchChanges(block.input).filter((c) => c.diff);
-  if (block.name === "apply_patch" && changes.length > 0)
+  const changes = toolChanges(block.name, block.input);
+  if (changes.length > 0)
     return (
       <div className="space-y-2">
-        {changes.map((c) => (
-          <div key={c.path}>
-            <div className="mb-1 font-mono text-[0.6875rem] text-muted-foreground">{c.path}</div>
-            <Diff text={c.diff!} />
-          </div>
-        ))}
+        {changes.map((c, i) => <CodeDiff key={`${c.path}:${i}`} path={c.path} text={c.diff} />)}
+        {block.isError && <p role="alert" className="text-destructive">{output}</p>}
       </div>
     );
-
-  if (block.name === "Edit") {
-    const minus = (strField(block.input, "old_string") ?? "").replace(/^/gm, "-");
-    const plus = (strField(block.input, "new_string") ?? "").replace(/^/gm, "+");
-    return (
-      <div>
-        <div className="mb-1 font-mono text-[0.6875rem] text-muted-foreground">
-          {strField(block.input, "file_path")}
-        </div>
-        <Diff text={`${minus}\n${plus}`} />
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-2">
@@ -170,48 +134,15 @@ function Details({ block, running }: { block: ToolBlock; running: boolean }) {
 // running, red when the call failed.
 export function ToolCard({ block, compact = false }: { block: ToolBlock; compact?: boolean }) {
   const [open, setOpen] = useState(false);
-  const contentId = useId();
   const Icon = toolIcon(block.name);
   const summary = summarize(block.name, block.input);
   const running = block.output === undefined;
 
   return (
-    <div className="text-xs">
-      <button
-        className={cn(
-          "group flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-muted-foreground outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-          open && "bg-muted/60 text-foreground",
-        )}
-        aria-expanded={open}
-        aria-controls={contentId}
-        onClick={() => setOpen(!open)}
-      >
-        {running ? (
-          <LoaderCircle className="size-3.5 shrink-0 motion-safe:animate-spin" />
-        ) : compact && isShell(block.name) ? null : (
-          <Icon className={cn("size-3.5 shrink-0", block.isError && "text-destructive")} />
-        )}
-        {!(compact && isShell(block.name)) && (
-          <span className={cn("shrink-0", !compact && "font-medium", block.isError && "text-destructive")}>
-            {label(block.name)}
-          </span>
-        )}
-        <span className="min-w-0 flex-1 truncate font-mono text-[0.6875rem]" title={summary}>
-          {summary}
-        </span>
-        <ChevronRight
-          className={cn(
-            "size-3.5 shrink-0 opacity-0 transition group-hover:opacity-100 motion-reduce:transition-none",
-            open && "rotate-90 opacity-100",
-          )}
-        />
-      </button>
-      {open && (
-        <div id={contentId} className="px-2 pt-1 pb-2">
-          <Details block={block} running={running} />
-        </div>
-      )}
-    </div>
+    <ToolCall label={label(block.name)} activeLabel={isShell(block.name) ? "Running" : block.name} query={summary} running={running} failed={block.isError} open={open} onOpenChange={setOpen}
+      icon={compact && isShell(block.name) ? undefined : <Icon aria-hidden="true" className="size-3.5 shrink-0" />}>
+      <Details block={block} running={running} />
+    </ToolCall>
   );
 }
 
@@ -251,10 +182,9 @@ export function groupSummary(blocks: ToolBlock[]): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-// Tool runs start expanded so their individual steps are visible on the rail.
-// The summary can fold them up; raw input and output remain in each ToolCard.
+// Completed tool runs fold into one summary; raw details remain in each ToolCard.
 export function ToolGroup({ blocks, compact = false }: { blocks: ToolBlock[]; compact?: boolean }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const contentId = useId();
   const running = blocks.find((b) => b.output === undefined);
   const failed = blocks.filter((b) => b.isError).length;
@@ -286,9 +216,9 @@ export function ToolGroup({ blocks, compact = false }: { blocks: ToolBlock[]; co
         />
       </button>
       {open && (
-        <div id={contentId} className={cn("mt-0.5 border-l", compact ? "hive-activity-rail ml-[7px]" : "ml-[13px] border-border")}>
+        <div id={contentId} className="mt-1 space-y-1 pl-3">
           {blocks.map((b) => (
-            <div key={b.id} className={cn("hive-activity-step relative min-w-0", compact ? "pl-3" : "pl-5")}>
+            <div key={b.id} className="min-w-0">
               <ToolCard block={b} compact={compact} />
             </div>
           ))}
