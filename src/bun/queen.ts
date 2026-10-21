@@ -8,6 +8,7 @@ import { canMakeWorktree } from "./git";
 import { HIVE_DIR, type Config } from "./home";
 import { addProject } from "./projects";
 import { DEFAULT_MODELS } from "../shared/config";
+import type { AttentionReason } from "./notices";
 
 // The Queen's own instructions file. Hive creates it once and never changes
 // it again, so the user can add their own rules for the Queen there. Codex
@@ -74,9 +75,9 @@ export class Queen {
     return undefined;
   }
 
-  // Tells the Queen about a bee it started: it finished a turn, or it waits
-  // for the user. Bees the user started on their own are not reported.
-  report(bee: Bee, reason: "turn_done" | "permission") {
+  // Tells the Queen about a bee it started: it finished a turn, it waits
+  // for the user, or it failed. Bees the user started on their own are not reported.
+  report(bee: Bee, reason: AttentionReason) {
     if (bee.startedBy !== "queen") return;
     const queen = this.opts.bees.list().find((b) => b.role === "queen");
     if (!queen) return;
@@ -85,6 +86,8 @@ export class Queen {
     const text =
       reason === "permission"
         ? `${who} is waiting for the user to allow: ${bee.permissionRequests.at(-1)?.title}. Tell the user to open its tab.`
+        : reason === "failed"
+        ? `${who} stopped with an error before its turn finished. Its last message:\n${lastText(bee.blocks)}`
         : `${who} finished its turn. Its last message:\n${lastText(bee.blocks)}`;
     this.opts.bees.send(queen.id, text, "report");
   }

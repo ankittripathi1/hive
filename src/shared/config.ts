@@ -57,6 +57,7 @@ export type Config = {
   // Claude accepts 100k to 1M. Applies to sessions started after a change.
   autoCompactTokens: number;
   autoLearnSkills: boolean; // background reflection after substantive worker turns
+  notifications: boolean; // macOS notices when a bee finishes, needs an answer, or fails
   dictationKey: string; // the dictation key, like "Alt+Space"; see lib/shortcut.ts
   dictationMode: DictationMode;
   dictationLanguage: DictationLanguage;

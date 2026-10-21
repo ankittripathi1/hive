@@ -121,7 +121,9 @@ export type HiveRPC = {
       startDictation: { params: { id: string }; response: void };
       stopDictation: { params: {}; response: void };
     };
-    messages: {};
+    messages: {
+      viewingBee: { beeId: string | null }; // the session open in the UI, for skipping notices about it
+    };
   }>;
   webview: RPCSchema<{
     requests: {};

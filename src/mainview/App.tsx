@@ -149,6 +149,16 @@ export default function App() {
     open(path, openChat[path] ?? newDraft(path));
   }, [view, projects.projects]);
 
+  // Tells Bun which session is on screen, so it skips notices about that one.
+  const projectChat = view.kind === "project" ? openChat[view.path] : undefined;
+  const shownBeeId =
+    view.kind === "home" || projectChat?.kind === "queen" ? queen?.id ?? null
+      : projectChat?.kind === "bee" ? projectChat.beeId
+      : null;
+  useEffect(() => {
+    rpc.send.viewingBee({ beeId: shownBeeId });
+  }, [shownBeeId]);
+
   const backForward = (
     <>
       <button aria-label="Go back" title="Go back" disabled={backHistory === history} onClick={() => go(-1)} className="hive-window-button"><ChevronLeft className="size-4" /></button>

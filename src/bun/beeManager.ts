@@ -21,6 +21,7 @@ import { handoffBrief } from "./handoff";
 import type { SkillStore } from "./skills";
 import { learnSkill, learningTurn } from "./skillLearning";
 import { generateSessionTitle } from "./sessionTitle";
+import type { AttentionReason } from "./notices";
 
 type Hooks = {
   generateTitle?: typeof generateSessionTitle;
@@ -30,8 +31,9 @@ type Hooks = {
   onDraft?: (beeId: string, text: string) => void; // text the bee is still writing; "" once it is saved or dropped
   onBeeDeleted: (beeId: string) => void; // a bee was deleted
   onLimits: (limits: PlanLimits) => void; // a provider reported new plan use
-  // A bee finished a turn, or started waiting for a permission answer.
-  onAttention?: (bee: Bee, reason: "turn_done" | "permission") => void;
+  // A bee finished a turn, started waiting for a permission answer, or its
+  // session stopped with an error in the middle of a turn.
+  onAttention?: (bee: Bee, reason: AttentionReason) => void;
   // Extra setup for a bee's session, like the Queen's tools. Asked each time a session starts.
   extrasFor?: (bee: Bee) => SessionExtras | undefined;
   // The context size at which sessions compact, from the settings. Asked each time a session starts.
@@ -717,7 +719,8 @@ export class BeeManager {
       });
       return;
     }
-    const bee = applyEvent(this.get(beeId), e);
+    const before = this.get(beeId);
+    const bee = applyEvent(before, e);
     if (e.type === "turn_done") {
       const stopped = this.interrupted.delete(beeId);
       if (!stopped && !this.manualCompactions.has(beeId)) {
@@ -732,6 +735,9 @@ export class BeeManager {
     // Manual compaction is maintenance, not completed worker work to report.
     if (e.type === "turn_done" && !this.manualCompactions.delete(beeId))
       this.hooks.onAttention?.(bee, "turn_done");
+    // An error exit while a turn runs means the work did not finish.
+    if (e.type === "exited" && e.code !== 0 && before.busy && !this.interrupted.has(beeId))
+      this.hooks.onAttention?.(bee, "failed");
     if (e.type === "turn_done" || e.type === "exited") this.flushReports(beeId);
   }
 

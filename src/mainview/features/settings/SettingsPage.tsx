@@ -481,6 +481,22 @@ export function SettingsPage({
                       </div>
                     )}
                   </Field>
+                  <Field
+                    label="Notify me"
+                    hint="Show a macOS notice when a session finishes, needs your answer, or fails. Hive skips the session you are looking at."
+                  >
+                    {(id, hint) => (
+                      <input
+                        id={id}
+                        type="checkbox"
+                        role="switch"
+                        aria-describedby={hint}
+                        checked={settings.notifications ?? true}
+                        onChange={(e) => void save({ notifications: e.target.checked }, true)}
+                        className="size-4 accent-primary"
+                      />
+                    )}
+                  </Field>
                 </Section>
               </div>
               <div hidden={section !== "workspace"} className="space-y-6">

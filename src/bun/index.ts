@@ -3,6 +3,7 @@ import { which } from "./shellPath";
 import { mergeCommands } from "../shared/commands";
 import { BrowserView, BrowserWindow, Updater, Utils } from "electrobun/main";
 import type { HiveRPC, NotesKind } from "../shared/rpc";
+import type { Bee } from "../shared/bee";
 import { claudeEngine } from "./engines/claude";
 import { codexEngine } from "./engines/codex";
 import { ollamaEngine } from "./engines/ollama";
@@ -27,6 +28,7 @@ import { join } from "node:path";
 import { SkillStore } from "./skills";
 import { applyWindowMaterial } from "./windowMaterial";
 import { linkPreview } from "./linkPreview";
+import { noticeFor, type AttentionReason, type Viewing } from "./notices";
 
 const DEV_SERVER_PORT = 5173;
 const DEV_SERVER_URL = `http://localhost:${DEV_SERVER_PORT}`;
@@ -229,7 +231,9 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
         ),
       stopDictation: () => stopDictation(),
     },
-    messages: {},
+    messages: {
+      viewingBee: ({ beeId }) => { viewing.beeId = beeId; },
+    },
   },
 });
 
@@ -243,6 +247,18 @@ function watched<T>(projects: T): T {
   return projects;
 }
 
+
+// What the user sees, so Hive skips notices for the session already on screen.
+// The window opens focused; the UI reports the open session.
+const viewing: Viewing = { focused: true, beeId: null };
+
+// Shows a macOS notice when a bee finishes, waits for an answer, or fails.
+function notify(bee: Bee, reason: AttentionReason) {
+  if (!config.notifications) return;
+  const notice = noticeFor(bee, reason, viewing);
+  if (notice) Utils.showNotification(notice);
+}
+
 // Bees are saved in ~/.hive/hive.db. Every change is pushed to the UI.
 // The Queen hooks in: its session setup, its free reads, and reports about
 // the bees it started.
@@ -251,7 +267,10 @@ const bees: BeeManager = new BeeManager(engines, new BeeStore(DB_PATH), {
   onDraft: (beeId, text) => rpc.send.beeDraft({ beeId, text }),
   onBeeDeleted: (beeId) => rpc.send.beeDeleted({ beeId }),
   onLimits: (limits) => rpc.send.limitsUpdated(limits),
-  onAttention: (bee, reason) => queen.report(bee, reason),
+  onAttention: (bee, reason) => {
+    queen.report(bee, reason);
+    notify(bee, reason);
+  },
   extrasFor: (bee) => (bee.role === "queen" ? queen.extras() : undefined),
   autoCompactTokens: () => config.autoCompactTokens,
   autoAnswer: (bee, request) => queen.autoAnswer(bee, request),
@@ -289,3 +308,5 @@ const mainWindow = new BrowserWindow({
   frame: { width: 1440, height: 900, x: 120, y: 80 },
 });
 applyWindowMaterial(mainWindow, config);
+mainWindow.on("focus", () => { viewing.focused = true; });
+mainWindow.on("blur", () => { viewing.focused = false; });

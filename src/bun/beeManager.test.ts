@@ -404,3 +404,19 @@ test("a late title cannot overwrite a manual rename", async () => {
   await Bun.sleep(0);
   expect(f.manager.find(f.bee.id)!.title).toBe("Keep this name");
 });
+
+test("attention covers finished turns and error exits, but not a stop the user asked for", () => {
+  const f = fixture();
+  const reasons: string[] = [];
+  const manager = new BeeManager({ claude: f.engine, codex: f.engine, ollama: f.engine, opencode: f.engine }, f.store, {
+    onBee: () => {}, onBeeDeleted: () => {}, onLimits: () => {}, onAttention: (_, reason) => reasons.push(reason),
+  });
+  manager.send(f.bee.id, "first");
+  f.starts.at(-1)!.onEvent({ type: "turn_done", usage: emptyUsage, costUsd: 0 });
+  manager.send(f.bee.id, "second");
+  f.starts.at(-1)!.onEvent({ type: "exited", code: 1 });
+  manager.send(f.bee.id, "third");
+  manager.interrupt(f.bee.id);
+  f.starts.at(-1)!.onEvent({ type: "exited", code: 1 });
+  expect(reasons).toEqual(["turn_done", "failed"]);
+});
