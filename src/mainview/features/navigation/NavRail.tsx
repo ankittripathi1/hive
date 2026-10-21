@@ -1,11 +1,13 @@
-import type { ReactNode } from "react";
-import { Crown, FileText, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { ChevronRight, Crown, FileText, Folder, FolderOpen, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings } from "lucide-react";
 import { Tooltip } from "radix-ui";
 import { cn } from "@/shared/utils";
 import type { Bee, PlanLimits, Project } from "../../../shared/bee";
-import type { View } from "@/view";
+import { newDraft, type Selection, type View } from "@/view";
+import { IconButton, ProjectMenu, ProjectSessions } from "@/features/projects/ProjectSessions";
 import { PlanUsage } from "./PlanUsage";
 import { ProjectBadge } from "@/shared/ProjectBadge";
+import { SessionRail } from "@/features/projects/SessionRail";
 import { StatusDot } from "@/shared/StatusDot";
 import { SidebarTooltip } from "@/shared/ui/sidebar-tooltip";
 
@@ -21,6 +23,9 @@ type Props = {
   projects: Project[];
   bees: Bee[];
   onOpenProject: (path: string) => void;
+  onOpenSession: (path: string, selection: Selection) => void;
+  onRemoveProject: (path: string) => void;
+  selected?: Selection;
   limits: PlanLimits[];
   onAddProject: () => void;
 };
@@ -29,7 +34,7 @@ type Props = {
 // Open, its top row holds the traffic lights, back/forward and the collapse
 // button. Collapsed, the window bar takes that row and the expand button
 // becomes the rail's first icon.
-export function NavRail({ collapsed, onToggle, windowControls, view, onView, queen, queenOpen, onOpenQueen, projects, bees, onOpenProject, limits, onAddProject }: Props) {
+export function NavRail({ collapsed, onToggle, windowControls, view, onView, queen, queenOpen, onOpenQueen, projects, bees, onOpenProject, onOpenSession, onRemoveProject, selected, limits, onAddProject }: Props) {
   const activePath = view.kind === "project" ? view.path : null;
   const working = (path: string) =>
     bees.find((b) => b.role === "worker" && b.cwd === path && !b.archived && (b.busy || b.permissionRequests.length > 0));
@@ -76,13 +81,21 @@ export function NavRail({ collapsed, onToggle, windowControls, view, onView, que
           {!collapsed && projects.length === 0 && (
             <button className="w-full rounded-md px-2.5 py-2 text-left text-xs text-muted-foreground hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring" onClick={onAddProject}>Add your first project</button>
           )}
-          <div className="space-y-0.5">
+          <div className={cn(collapsed ? "space-y-0.5" : "space-y-2")}>
             {projects.map((project) => {
               const bee = working(project.path);
               return (
-                <NavItem key={project.path} label={project.name} tooltip={`${project.name} · ${project.path}`} collapsed={collapsed} active={activePath === project.path} onClick={() => onOpenProject(project.path)} status={bee && <StatusDot bee={bee} />}>
+                collapsed ? <NavItem key={project.path} label={project.name} tooltip={`${project.name} · ${project.path}`} collapsed active={activePath === project.path} onClick={() => onOpenProject(project.path)} status={bee && <StatusDot bee={bee} />}>
                   <ProjectBadge name={project.name} path={project.path} className="size-5" />
-                </NavItem>
+                </NavItem> : <ProjectTree
+                  key={project.path}
+                  project={project}
+                  bees={bees.filter((b) => b.role === "worker" && b.cwd === project.path)}
+                  selected={activePath === project.path ? selected ?? null : null}
+                  onOpen={() => onOpenProject(project.path)}
+                  onSession={(session) => onOpenSession(project.path, session)}
+                  onRemove={() => onRemoveProject(project.path)}
+                />
               );
             })}
           </div>
@@ -131,11 +144,38 @@ function NavItem({ active, collapsed, label, tooltip = label, onClick, children,
           active ? "bg-sidebar-accent text-sidebar-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
         )}
       >
-        {active && <span aria-hidden="true" className="absolute top-2.5 bottom-2.5 left-0 w-0.5 rounded-full bg-primary" />}
         {children}
         {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
         {status && <span className={collapsed ? "absolute top-0.5 right-0.5 rounded-full bg-sidebar p-0.5" : "ml-auto flex shrink-0"}>{status}</span>}
       </button>
     </SidebarTooltip>
   );
+}
+
+// Sessions stay attached to their project, including when another project is open.
+function ProjectTree({ project, bees, selected, onOpen, onSession, onRemove }: {
+  project: Project; bees: Bee[]; selected: Selection | null;
+  onOpen: () => void; onSession: (selection: Selection) => void; onRemove: () => void;
+}) {
+  const [expanded, setExpanded] = useState(true);
+  const [showArchived, setShowArchived] = useState(false);
+  const attention = bees.find((bee) => !bee.archived && bee.permissionRequests.length > 0)
+    ?? bees.find((bee) => !bee.archived && (bee.busy || bee.compacting));
+  const FolderIcon = expanded ? FolderOpen : Folder;
+  return <section aria-label={`${project.name} sessions`}>
+    <div className={cn("hive-project-heading relative flex h-9 min-w-0 items-center gap-1 rounded-md", selected ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/50")}>
+      <button type="button" onClick={onOpen} title={project.path} aria-label={`Open ${project.name}`} className="absolute inset-0 rounded-md focus-visible:outline-2 focus-visible:outline-ring" />
+      <button type="button" aria-label={`${expanded ? "Collapse" : "Expand"} ${project.name}`} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)} className="relative grid size-[1.875rem] shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><ChevronRight className={cn("hive-disclosure-icon size-3", expanded && "rotate-90")} /></button>
+      <span className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-2 px-1 py-1.5 text-left text-xs font-medium"><FolderIcon className="size-4 shrink-0 text-muted-foreground" /><span className="truncate">{project.name}</span></span>
+      {!expanded && attention && <span className="pointer-events-none relative"><StatusDot bee={attention} /></span>}
+      <div className="relative flex shrink-0 items-center gap-1">
+        <IconButton title={`New session in ${project.name}`} onClick={() => { setExpanded(true); onSession(newDraft(project.path)); }}><Plus /></IconButton>
+        <ProjectMenu project={project} archivedCount={bees.filter((bee) => bee.archived).length} showArchived={showArchived} onToggleArchived={() => { setShowArchived((value) => !value); setExpanded(true); }} onOpen={onSession} onRemove={onRemove} />
+      </div>
+    </div>
+    <SessionRail hidden={!expanded}>
+      {selected?.kind === "new" && <button type="button" aria-current="page" className="hive-session-hook relative mb-1 flex h-8 w-full items-center gap-2 rounded-md bg-sidebar-accent px-2 text-left text-xs" onClick={() => onSession(selected)}><Plus aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />New session</button>}
+      <ProjectSessions path={project.path} bees={bees} selected={selected} showArchived={showArchived} onOpen={onSession} />
+    </SessionRail>
+  </section>;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, ExternalLink, FileText, GitBranch, Minus, Plus, Undo2, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, ExternalLink, FileText, GitBranch, Minus, Plus, Undo2 } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
 import type { FileDiff } from "../../../shared/files";
@@ -379,12 +379,12 @@ export function ChangeDetail({ cwd, change, list, reloadKey, onChanged, onClose,
   return (
     <aside aria-label={`Diff of ${change.path}`} className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <div className="electrobun-webkit-app-region-drag flex h-12 shrink-0 items-center gap-2 border-b border-border/60 pr-2 pl-3">
+        <Button variant="ghost" size="icon-sm" className="electrobun-webkit-app-region-no-drag" title="Back to changes" aria-label="Back to changes" onClick={onClose}><ArrowLeft /></Button>
         <FileIcon path={change.path} />
         <span title={change.path} className="min-w-0 truncate rounded-md bg-muted/50 px-3 py-2 text-sm">
           <span className="font-medium">{change.path.slice(slash + 1)}</span>
           {slash > 0 && <span className="ml-1.5 text-xs text-muted-foreground">{change.path.slice(0, slash)}</span>}
         </span>
-        <Button variant="ghost" size="icon-sm" className="electrobun-webkit-app-region-no-drag ml-auto shrink-0" title="Close diff" aria-label="Close diff" onClick={onClose}><X /></Button>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border/60 px-3 py-2">
         <span className="shrink-0 rounded bg-muted px-1.5 text-[0.6875rem] leading-5 text-muted-foreground">{LIST_LABELS[list]}</span>

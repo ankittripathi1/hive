@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, SquareTerminal } from "lucide-react";
+import { TerminalPane } from "@/features/terminal/TerminalPane";
 import { travel, visit, type Destination, type Navigation } from "@/features/navigation/navigation";
 import { CHAT_MIN_WIDTH, PREVIEW_MIN_WIDTH, previewLayout } from "@/features/files/previewLayout";
 import { DEFAULT_MODELS } from "../shared/config";
@@ -29,9 +30,8 @@ import type { Access, Bee, Project, ProviderInfo } from "../shared/bee";
 import { onBeeDeleted, onProjectChanged, rpc } from "./rpc";
 import { newDraft, type Selection, type View } from "./view";
 
-// The whole window: the nav rail on the left, with the projects, and the main
-// area for whatever the nav rail picked. A project brings its own sidebar,
-// and its tab bar can hold a Queen tab next to its sessions.
+// The project/session tree stays on the left; each project keeps its chat
+// and right inspector mounted while another project is showing.
 export default function App() {
   const providers = useProviders();
   const projects = useProjects();
@@ -190,7 +190,7 @@ export default function App() {
         </header>
       )}
       <div className={view.kind === "settings" ? "hidden" : "flex min-h-0 flex-1"}>
-        <SidebarLayout storageKey="hive.navWidth" label="main sidebar" defaultWidth={192} minWidth={176} maxWidth={288} collapsed={sidebarCollapsed} sidebar={
+        <SidebarLayout storageKey="hive.navWidth" label="main sidebar" defaultWidth={272} minWidth={224} maxWidth={400} collapsed={sidebarCollapsed} sidebar={
             <NavRail
               collapsed={sidebarCollapsed}
               onToggle={toggleSidebar}
@@ -205,6 +205,9 @@ export default function App() {
               onOpenProject={(path) => open(path, openChat[path] ?? newDraft(path))}
               limits={limits}
               onAddProject={projects.add}
+              onOpenSession={open}
+              onRemoveProject={projects.remove}
+              selected={projectChat}
             />
         }>
           {view.kind === "home" && queen && (
@@ -238,7 +241,6 @@ export default function App() {
                   toolbar={view.kind === "project" && view.path === project.path ? toolbar : null}
                   project={project}
                   queen={queen}
-                  onRemove={() => projects.remove(project.path)}
                   active={view.kind === "project" && view.path === project.path}
                   workers={workers.filter((b) => b.cwd === project.path)}
                   providers={providers}
@@ -290,7 +292,6 @@ type ProjectViewProps = {
   toolbar: HTMLDivElement | null;
   project: Project;
   queen?: Bee;
-  onRemove: () => void; // removes the project from Hive
   workers: Bee[];
   providers: ProviderInfo[];
   selection: Selection;
@@ -304,15 +305,12 @@ type SessionPreview = { cwd: string } & (
   | { kind: "diff"; change: OpenChange }
 );
 
-// One project: its sidebar with sessions, tasks and changes, then either the
-// open task or the session tabs with the open chat, and the diff pane on the
-// right when a changed file is open.
+// Chat stays mounted in the center. Tasks, changes and files share the right pane.
 function ProjectView({
   active,
   toolbar,
   project,
   queen,
-  onRemove,
   workers,
   providers,
   selection,
@@ -321,43 +319,57 @@ function ProjectView({
   defaultAccess,
 }: ProjectViewProps) {
   const path = project.path;
-  const [sidebarTab, setSidebarTab] = useState<SidebarTab>(
-    () => (localStorage.getItem("hive.projectSidebarTab") as SidebarTab | null) ?? "sessions",
-  );
+  const [sidebarTab, setSidebarTab] = useState<SidebarTab>(null);
   function pickSidebarTab(tab: SidebarTab) {
+    setSidebarHidden(false);
+    localStorage.setItem(`hive.inspectorCollapsed:${path}`, "false");
     setSidebarTab(tab);
-    localStorage.setItem("hive.projectSidebarTab", tab);
   }
 
-  // A task (by taskKey) shown in place of the chat. Opening any session closes it.
+  // Task details stay beside the chat until the user returns to the list.
   const [openTask, setOpenTask] = useState<string | null>(null);
-  const [sidebarHidden, setSidebarHidden] = useState(() => localStorage.getItem(`hive.projectSidebarCollapsed:${path}`) === "true");
-  const container = useRef<HTMLDivElement>(null);
+  const [sidebarHidden, setSidebarHidden] = useState(() => localStorage.getItem(`hive.inspectorCollapsed:${path}`) === "true");
   const workspace = useRef<HTMLDivElement>(null);
   const [workspaceWidth, setWorkspaceWidth] = useState(0);
-  const [availableWidth, setAvailableWidth] = useState(1200);
   useEffect(() => {
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
         // Hidden projects keep their last dimensions until they are shown again.
         if (entry.contentRect.width <= 0) continue;
-        if (entry.target === container.current) setAvailableWidth(entry.contentRect.width);
         if (entry.target === workspace.current) setWorkspaceWidth(entry.contentRect.width);
       }
     });
-    if (container.current) observer.observe(container.current);
     if (workspace.current) observer.observe(workspace.current);
     return () => observer.disconnect();
   }, []);
   function toggleProjectSidebar() {
     setSidebarHidden((hidden) => {
-      localStorage.setItem(`hive.projectSidebarCollapsed:${path}`, String(!hidden));
+      localStorage.setItem(`hive.inspectorCollapsed:${path}`, String(!hidden));
       return !hidden;
     });
   }
   const selectedBee = selection.kind === "bee" ? workers.find((b) => b.id === selection.beeId) : undefined;
   const worktree = selectedBee?.worktree;
   const gitCwd = worktree?.path ?? path;
+  const [terminalOpen, setTerminalOpen] = useState(false);
+  const [terminalFolders, setTerminalFolders] = useState<string[]>([]);
+  const terminalPanel = usePanelRef();
+  useEffect(() => {
+    terminalPanel.current?.resize(terminalOpen ? "35%" : 0);
+    if (terminalOpen) setTerminalFolders((folders) => folders.includes(gitCwd) ? folders : [...folders, gitCwd]);
+  }, [terminalOpen, gitCwd]);
+  useEffect(() => {
+    if (!active) return;
+    const keydown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.code === "Backquote") {
+        event.preventDefault();
+        event.stopPropagation();
+        setTerminalOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", keydown, true);
+    return () => window.removeEventListener("keydown", keydown, true);
+  }, [active]);
   const selectedKey = sessionKey(selection);
   // Each session owns its preview. Switching tabs restores it without leaking
   // another session's file, even when both sessions use the same folder.
@@ -378,18 +390,16 @@ function ProjectView({
     else setPreviews((prev) => ({ ...prev, [selectedKey]: { cwd: gitCwd, kind: "diff", change } }));
   }
   const diffPanel = usePanelRef();
-  const hasPreview = !openTask && !!preview;
-  const sidebarCollapsed = sidebarHidden || (hasPreview && availableWidth < 1100);
+  const inspectorOpen = !sidebarHidden;
   const { stacked: stackedPreview, size: previewSize } = previewLayout(workspaceWidth, Number(localStorage.getItem("hive.diffPaneWidth")));
-  // A saved pixel width is a horizontal preference, not a vertical height.
-  // Resizing the split leaves mounted chats and their composer drafts intact.
-  useEffect(() => {
-    if (hasPreview) diffPanel.current?.resize(previewSize);
-  }, [hasPreview, stackedPreview]);
+  // A fresh inspector gets its default size after the group registers it.
+  // Only the inspector remounts on an axis change; chat and drafts stay mounted.
   function showFile(file: OpenFile) {
+    pickSidebarTab("files");
     setPreviews((prev) => ({ ...prev, [selectedKey]: { cwd: gitCwd, kind: "file", file } }));
   }
   function showDiff(change: OpenChange) {
+    pickSidebarTab("changes");
     setOpenDiff(change);
   }
 
@@ -407,7 +417,7 @@ function ProjectView({
     [path],
   );
   // GitHub issues change elsewhere, so they're polled while the tasks show.
-  const tasksShown = active && (sidebarTab === "tasks" || openTask !== null);
+  const tasksShown = active && inspectorOpen && sidebarTab === "tasks";
   useEffect(() => {
     if (!tasksShown) return;
     setTaskReloads((n) => n + 1);
@@ -418,7 +428,7 @@ function ProjectView({
   const tasks = useTasks(path, taskReloads);
   const task = openTask ? tasks.sources?.flatMap((s) => s.tasks).find((t) => taskKey(t) === openTask) : undefined;
 
-  // The Changes tab follows the open session: a worktree bee's own folder and
+  // The Changes panel follows the open session: a worktree bee's own folder and
   // branch, or else the project folder. Worktrees live outside the watched
   // project, so theirs also reloads when the bee finishes a turn.
   const idleMark = selectedBee && !selectedBee.busy ? selectedBee.updatedAt : 0;
@@ -435,17 +445,20 @@ function ProjectView({
     const other = openDiff.list === "staged" ? "unstaged" : openDiff.list === "unstaged" ? "staged" : null;
     setOpenDiff(other && lists[other]?.some((c) => c.path === openDiff.path) ? { ...openDiff, list: other } : null);
   }, [git.status, git.branch, selectedKey, openDiff]);
-  useEffect(() => setOpenTask(null), [sessionKey(selection)]);
 
   function openSession(next: Selection) {
-    setOpenTask(null);
     onSelect(next);
   }
 
   // The tabs go in the window bar when it shows, else on top of this column.
   function placeTabs(tabs: React.ReactNode) {
-    if (toolbar) return createPortal(tabs, toolbar);
-    return <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center border-b border-sidebar-border"><div className="electrobun-webkit-app-region-no-drag flex min-w-0 flex-1">{tabs}</div></div>;
+    const contents = <div className="electrobun-webkit-app-region-no-drag flex min-w-0 flex-1 items-center">
+      <div className="min-w-0 flex-1">{tabs}</div>
+      <button type="button" aria-label={sidebarHidden ? "Open project inspector" : "Close project inspector"} aria-expanded={!sidebarHidden} title="Toggle project inspector" className="hive-window-button" onClick={toggleProjectSidebar}>{sidebarHidden ? <PanelRightOpen size={16} /> : <PanelRightClose size={16} />}</button>
+      <button type="button" aria-label="Toggle terminal" aria-pressed={terminalOpen} title="Toggle terminal (⌘` / Ctrl+`)" className="hive-window-button mx-1 aria-pressed:bg-muted aria-pressed:text-foreground" onClick={() => setTerminalOpen((open) => !open)}><SquareTerminal size={16} /></button>
+    </div>;
+    if (toolbar) return createPortal(contents, toolbar);
+    return <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center border-b border-sidebar-border">{contents}</div>;
   }
 
   const [tabs, setTabs] = useState<Selection[]>([selection]);
@@ -500,6 +513,7 @@ function ProjectView({
   const sessionTabs = (
     <SessionTabs
       selections={shown}
+      activeKey={sessionKey(selection)}
       workers={workers}
       queen={queen}
       onMove={(from, to) =>
@@ -521,42 +535,9 @@ function ProjectView({
 
   return (
     <OpenFileContext.Provider value={showFile}>
-    <div ref={container} className="flex h-full min-h-0 min-w-0 flex-1">
-    <SidebarLayout collapsed={sidebarCollapsed} storageKey={`hive.projectSidebarWidth:${path}`} label="project sidebar" defaultWidth={240} minWidth={240} maxWidth={400} sidebar={
-        <ProjectSidebar
-          collapsed={sidebarCollapsed}
-          onToggle={() => {
-            if (sidebarCollapsed) {
-              setSidebarHidden(false);
-              localStorage.setItem(`hive.projectSidebarCollapsed:${path}`, "false");
-              if (hasPreview && availableWidth < 1100) { closePreview(); }
-            } else toggleProjectSidebar();
-          }}
-          project={project}
-          bees={workers}
-          providers={providers}
-          selected={task ? null : selection}
-          onOpen={openSession}
-          onRemove={onRemove}
-          tab={sidebarTab}
-          onTab={pickSidebarTab}
-          tasks={tasks.sources}
-          tasksLoading={tasks.loading}
-          tasksError={tasks.error}
-          openTask={task ? taskKey(task) : null}
-          onOpenTask={(t) => setOpenTask(taskKey(t))}
-          projectBranch={projectGit.status?.branch ?? null}
-          gitCwd={gitCwd}
-          git={git.status}
-          gitLog={git.log}
-          gitBranch={git.branch}
-          gitBase={worktree?.base}
-          openChange={change ? openDiff : null}
-          onOpenChange={showDiff}
-          onGitChanged={git.reload}
-        />
-      }>
       <div ref={workspace} className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <Group orientation="vertical" className="min-h-0 flex-1">
+          <Panel id="workspace" minSize="25%" className="flex min-h-0 flex-col">
           <Tabs.Root
             value={sessionKey(selection)}
             onValueChange={(key) => {
@@ -565,96 +546,86 @@ function ProjectView({
             }}
             className="flex min-h-0 min-w-0 flex-1 flex-col"
           >
-          {task && (
-            <div className="hive-surface flex min-h-0 min-w-0 flex-1 flex-col">
-              {placeTabs(sessionTabs)}
-              <TaskDetail
-                task={task}
-                cwd={path}
-                onStart={(prompt) => openSession(newDraft(path, prompt))}
-                onClose={() => setOpenTask(null)}
-              />
-            </div>
-          )}
-      <div className={task ? "hidden" : "flex min-h-0 min-w-0 flex-1"}>
-      <Group
-        orientation={hasPreview && stackedPreview ? "vertical" : "horizontal"}
-        className="h-full min-h-0 min-w-0 flex-1"
-        onLayoutChanged={(_, { isUserInteraction }) => {
-          const width = diffPanel.current?.getSize().inPixels;
-          if (isUserInteraction && width && !stackedPreview) localStorage.setItem("hive.diffPaneWidth", String(Math.round(width)));
-        }}
-      >
-        <Panel id="main" minSize={!hasPreview ? 0 : stackedPreview ? "25%" : CHAT_MIN_WIDTH} className="hive-surface flex min-h-0 min-w-0 flex-col">
-            {!task && placeTabs(sessionTabs)}
-            {shown.map((tab) => {
-              const bee = tab.kind === "queen" ? queen : tab.kind === "bee" ? workers.find((b) => b.id === tab.beeId) : undefined;
-              if (tab.kind === "queen" && !bee) return null;
-              return (
-                <Tabs.Content
-                  forceMount
-                  value={sessionKey(tab)}
-                  key={sessionKey(tab)}
-                  className="hive-view flex min-h-0 min-w-0 flex-1 outline-none data-[state=inactive]:hidden"
-                >
-                  <ChatPane
-                    active={active && !task && sessionKey(tab) === sessionKey(selection)}
-                    bee={bee}
-                    cwd={bee?.role === "queen" ? bee.cwd : path}
-                    providers={providers}
-                    canWorktree={!!project.git && tab.kind !== "queen"}
-                    onCreated={(created) => {
-                      const next: Selection = { kind: "bee", beeId: created.id };
-                      if (tab.kind === "new") setPreviews((prev) => {
-                        const draftKey = sessionKey(tab);
-                        const draftPreview = prev[draftKey];
-                        if (!draftPreview) return prev;
-                        const moved = { ...prev, [sessionKey(next)]: draftPreview };
-                        delete moved[draftKey];
-                        return moved;
-                      });
-                      setTabs((prev) => tab.kind === "new"
-                        ? prev.map((s) => (sessionKey(s) === sessionKey(tab) ? next : s))
-                        : prev.some((s) => sessionKey(s) === sessionKey(next)) ? prev : [...prev, next]);
-                      onSelect(next);
-                    }}
-                    onClose={() => close(tab)}
-                    onShowChanges={() => pickSidebarTab("changes")}
-                    defaultModel={defaultModel}
-                    defaultAccess={defaultAccess}
-                    initialPrompt={tab.kind === "new" ? tab.prompt : undefined}
-                  />
-                </Tabs.Content>
-              );
-            })}
-        </Panel>
-        {(openFile || (openDiff && change)) && (
-          <>
-            <Separator
-              aria-label="Resize file pane"
-              data-axis={stackedPreview ? "vertical" : "horizontal"}
-              className="hive-separator"
-            />
-            <Panel id="diff" panelRef={diffPanel} defaultSize={previewSize} minSize={stackedPreview ? "25%" : PREVIEW_MIN_WIDTH} maxSize={stackedPreview ? "75%" : Math.max(PREVIEW_MIN_WIDTH, workspaceWidth - CHAT_MIN_WIDTH)} className="hive-surface flex min-h-0 min-w-0">
-              {openFile ? <FilePreview key={`${gitCwd}:${openFile.path}`} cwd={gitCwd} file={openFile} reloadKey={`${fileReloads}:${idleMark}`} onClose={() => closePreview()} /> : openDiff && change ? <ChangeDetail
-                key={`${gitCwd}:${openDiff.list}:${change.path}`}
-                onOpenFile={() => showFile({ path: change.path })}
-                cwd={gitCwd}
-                change={change}
-                list={openDiff.list}
-                reloadKey={`${fileReloads}:${idleMark}`}
-                onChanged={git.reload}
-                onClose={() => closePreview()}
-              /> : null}
-            </Panel>
-          </>
-        )}
-      </Group>
-      </div>
+            <Group
+              orientation={inspectorOpen && stackedPreview ? "vertical" : "horizontal"}
+              className="h-full min-h-0 min-w-0 flex-1"
+              onLayoutChanged={(_, { isUserInteraction }) => {
+                const width = diffPanel.current?.getSize().inPixels;
+                if (isUserInteraction && width && !stackedPreview) localStorage.setItem("hive.diffPaneWidth", String(Math.round(width)));
+              }}
+            >
+              <Panel id="main" minSize={!inspectorOpen ? 0 : stackedPreview ? "25%" : CHAT_MIN_WIDTH} className="hive-surface flex min-h-0 min-w-0 flex-col">
+                  {placeTabs(sessionTabs)}
+                  {shown.map((tab) => {
+                    const bee = tab.kind === "queen" ? queen : tab.kind === "bee" ? workers.find((b) => b.id === tab.beeId) : undefined;
+                    if (tab.kind === "queen" && !bee) return null;
+                    return (
+                      <Tabs.Content
+                        forceMount
+                        value={sessionKey(tab)}
+                        key={sessionKey(tab)}
+                        className="hive-view flex min-h-0 min-w-0 flex-1 outline-none data-[state=inactive]:hidden"
+                      >
+                        <ChatPane
+                          draftKey={sessionKey(tab)}
+                          active={active && sessionKey(tab) === sessionKey(selection)}
+                          bee={bee}
+                          cwd={bee?.role === "queen" ? bee.cwd : path}
+                          providers={providers}
+                          canWorktree={!!project.git && tab.kind !== "queen"}
+                          onCreated={(created) => {
+                            const next: Selection = { kind: "bee", beeId: created.id };
+                            if (tab.kind === "new") setPreviews((prev) => {
+                              const draftKey = sessionKey(tab);
+                              const draftPreview = prev[draftKey];
+                              if (!draftPreview) return prev;
+                              const moved = { ...prev, [sessionKey(next)]: draftPreview };
+                              delete moved[draftKey];
+                              return moved;
+                            });
+                            setTabs((prev) => tab.kind === "new"
+                              ? prev.map((s) => (sessionKey(s) === sessionKey(tab) ? next : s))
+                              : prev.some((s) => sessionKey(s) === sessionKey(next)) ? prev : [...prev, next]);
+                            onSelect(next);
+                          }}
+                          onClose={() => close(tab)}
+                          onShowChanges={() => pickSidebarTab("changes")}
+                          defaultModel={defaultModel}
+                          defaultAccess={defaultAccess}
+                          initialPrompt={tab.kind === "new" ? tab.prompt : undefined}
+                        />
+                      </Tabs.Content>
+                    );
+                  })}
+              </Panel>
+              {inspectorOpen && (
+                <>
+                  <Separator aria-label="Resize project inspector" data-axis={stackedPreview ? "vertical" : "horizontal"} className="hive-separator" />
+                  <Panel key={stackedPreview ? "stacked-inspector" : "side-inspector"} id="inspector" panelRef={diffPanel} defaultSize={previewSize} minSize={stackedPreview ? "25%" : PREVIEW_MIN_WIDTH} maxSize={stackedPreview ? "75%" : Math.max(PREVIEW_MIN_WIDTH, workspaceWidth - CHAT_MIN_WIDTH)} className="hive-surface flex min-h-0 min-w-0">
+                    <ProjectSidebar
+                      project={project} tab={sidebarTab} onTab={pickSidebarTab} onToggle={toggleProjectSidebar}
+                      tasks={tasks.sources} tasksLoading={tasks.loading} tasksError={tasks.error}
+                      openTask={task ? taskKey(task) : null} onOpenTask={(t) => setOpenTask(taskKey(t))}
+                      gitCwd={gitCwd} git={git.status} gitLog={git.log} gitBranch={git.branch} gitBase={worktree?.base}
+                      openChange={change ? openDiff : null} onOpenChange={showDiff} onGitChanged={git.reload}
+                      taskDetail={task ? <TaskDetail task={task} cwd={path} onStart={(prompt) => openSession(newDraft(path, prompt))} onClose={() => setOpenTask(null)} /> : null}
+                      fileDetail={openFile ? <FilePreview key={`${gitCwd}:${openFile.path}`} cwd={gitCwd} file={openFile} reloadKey={`${fileReloads}:${idleMark}`} onClose={() => closePreview()} /> : null}
+                      changeDetail={openDiff && change ? <ChangeDetail key={`${gitCwd}:${openDiff.list}:${change.path}`} onOpenFile={() => showFile({ path: change.path })} cwd={gitCwd} change={change} list={openDiff.list} reloadKey={`${fileReloads}:${idleMark}`} onChanged={git.reload} onClose={() => closePreview()} /> : null}
+                    />
+                  </Panel>
+                </>
+              )}
+            </Group>
           </Tabs.Root>
+        </Panel>
+        {terminalOpen && <Separator aria-label="Resize terminal" data-axis="vertical" className="hive-separator" />}
+        <Panel id="terminal" panelRef={terminalPanel} defaultSize={0} minSize={0} maxSize="75%" className="overflow-hidden">
+          {terminalFolders.map((cwd) => <div key={cwd} className={terminalOpen && cwd === gitCwd ? "h-full min-h-0" : "hidden"}>
+            <TerminalPane cwd={cwd} active={active && terminalOpen && cwd === gitCwd} onHide={() => setTerminalOpen(false)} />
+          </div>)}
+        </Panel>
+        </Group>
       </div>
-    </SidebarLayout>
-    </div>
     </OpenFileContext.Provider>
   );
 }

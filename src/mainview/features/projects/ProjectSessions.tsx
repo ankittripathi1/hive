@@ -6,7 +6,6 @@ import {
   Code,
   Crown,
   Download,
-  GitBranch,
   MoreHorizontal,
   Terminal,
   Trash2,
@@ -24,8 +23,8 @@ import {
 } from "@/shared/ui/dropdown-menu";
 import { useTerminalSessions } from "./useTerminalSessions";
 import { cn } from "@/shared/utils";
-import type { Bee, Project, ProviderInfo } from "../../../shared/bee";
-import { modelName, timeAgo } from "@/shared/format";
+import type { Bee, Project } from "../../../shared/bee";
+import { timeAgo } from "@/shared/format";
 import { rpc } from "@/rpc";
 import { newDraft, type Selection } from "@/view";
 import { ProviderIcon } from "@/shared/ProviderIcon";
@@ -36,15 +35,13 @@ type Props = {
   bees: Bee[]; // the project's worker bees
   selected: Selection | null; // the open session, highlighted in the list
   showArchived: boolean;
-  providers: ProviderInfo[]; // for the model names on the cards
-  branch: string | null; // the project folder's branch
   onOpen: (selection: Selection) => void;
 };
 
 // A project's sessions as cards, newest first. The ones the Queen started
 // fold under one "Queen workers" row. Archived sessions show only when asked
 // for, or while one is open. Hovering a card shows its "..." menu.
-export function ProjectSessions({ path, bees, selected, showArchived, providers, branch, onOpen }: Props) {
+export function ProjectSessions({ path, bees, selected, showArchived, onOpen }: Props) {
   useNow(30_000); // keeps the "5m" labels fresh
   const [queenExpanded, setQueenExpanded] = useStoredSet("hive.expandedQueenWorkers");
   const queenOpen = queenExpanded.has(path);
@@ -70,14 +67,12 @@ export function ProjectSessions({ path, bees, selected, showArchived, providers,
       <SessionList
         bees={userBees}
         activeId={activeId}
-        providers={providers}
-        branch={branch}
         onOpen={(beeId) => onOpen({ kind: "bee", beeId })}
       />
       {queenBees.length > 0 && (
-        <div className="mt-1">
+        <div className="mt-2">
           <button
-            className="mb-1 flex h-7 w-full items-center gap-1.5 rounded-md pr-2 pl-3 text-left text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            className="hive-session-hook relative mb-1 flex h-7 w-full items-center gap-1.5 rounded-md pr-2 pl-3 text-left text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             aria-expanded={queenOpen}
             onClick={() => setQueenExpanded(path, !queenOpen)}
           >
@@ -90,8 +85,6 @@ export function ProjectSessions({ path, bees, selected, showArchived, providers,
           <SessionList
             bees={shownQueenBees}
             activeId={activeId}
-            providers={providers}
-            branch={branch}
             onOpen={(beeId) => onOpen({ kind: "bee", beeId })}
           />
         </div>
@@ -106,13 +99,11 @@ const SHOWN = 6;
 type ListProps = {
   bees: Bee[];
   activeId: string | null;
-  providers: ProviderInfo[];
-  branch: string | null;
   onOpen: (beeId: string) => void;
 };
 
 // Each origin gets its own limit, so Queen activity can't crowd out user sessions.
-function SessionList({ bees, activeId, providers, branch, onOpen }: ListProps) {
+function SessionList({ bees, activeId, onOpen }: ListProps) {
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? [...bees] : bees.slice(0, SHOWN);
   const selectedBee = bees.find((b) => b.id === activeId);
@@ -120,14 +111,12 @@ function SessionList({ bees, activeId, providers, branch, onOpen }: ListProps) {
   const hiddenCount = bees.length - shown.length;
   return (
     <>
-      <div className="flex flex-col gap-0.5">
+      <div className="flex flex-col gap-1">
         {shown.map((bee) => (
           <SessionCard
             key={bee.id}
             bee={bee}
             active={bee.id === activeId}
-            model={modelName(providers, bee.provider, bee.model)}
-            branch={branch}
             onClick={() => onOpen(bee.id)}
           />
         ))}
@@ -223,49 +212,39 @@ export function ProjectMenu({ project, archivedCount, showArchived, onToggleArch
 type CardProps = {
   bee: Bee;
   active: boolean;
-  model: string; // the model's display name
-  branch: string | null; // the project's branch, for sessions in the main folder
   onClick: () => void;
 };
 
-// Two lines per session: title and age/status, then model and branch.
-// On hover the age makes way for a "..." menu with Export, Archive and Delete.
-function SessionCard({ bee, active, model, branch, onClick }: CardProps) {
+// One compact row: provider icon, title, then age or live status.
+// Model and branch details remain available in the session itself.
+function SessionCard({ bee, active, onClick }: CardProps) {
   const [armed, setArmed] = useState(false); // Delete was clicked once
   const attention = bee.busy || bee.permissionRequests.length > 0;
-  const where = bee.worktree?.branch ?? branch;
 
   return (
     <div
       className={cn(
-        "group/row relative rounded-md px-2 py-1.5 transition-colors",
+        "hive-session-hook group/row relative rounded-md px-2 py-1.5 transition-colors",
         active ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/50",
         bee.archived && "opacity-60",
       )}
     >
       {/* The whole card is one button; the text on top lets clicks through. */}
       <button
-        title={`${bee.title}, ${bee.startedBy === "queen" ? "started by Queen Bee" : "started by you"}, ${bee.worktree ? `on branch ${bee.worktree.branch}` : "in the main folder"}`}
+        title={`${bee.title} (${bee.provider}), ${bee.startedBy === "queen" ? "started by Queen Bee" : "started by you"}, ${bee.worktree ? `on branch ${bee.worktree.branch}` : "in the main folder"}`}
         aria-label={bee.title}
         aria-current={active ? "page" : undefined}
         onClick={onClick}
         className="absolute inset-0 rounded-md focus-visible:outline-2 focus-visible:outline-ring"
       />
-      <div className="pointer-events-none relative flex h-5 items-center gap-2 text-xs text-muted-foreground">
+      <div className="pointer-events-none relative flex h-5 min-w-0 items-center gap-2 text-xs text-muted-foreground">
+        <ProviderIcon provider={bee.provider} className="size-3.5 shrink-0" />
         <span className={cn("min-w-0 flex-1 truncate text-[0.8125rem]", active ? "text-foreground" : "text-foreground/85")}>{bee.title}</span>
-        <span className="ml-auto min-w-6 shrink-0 text-right group-hover/row:invisible group-focus-within/row:invisible group-has-[[data-state=open]]/row:invisible">
-          {attention ? <StatusDot bee={bee} /> : <span className="tabular-nums">{timeAgo(bee.updatedAt)}</span>}
+        <span className="w-6 shrink-0 text-right text-[0.625rem] tabular-nums group-hover/row:invisible group-focus-within/row:invisible group-has-[[data-state=open]]/row:invisible">
+          {attention ? <StatusDot bee={bee} /> : timeAgo(bee.updatedAt)}
         </span>
       </div>
-      <div className="pointer-events-none relative flex h-4 min-w-0 items-center gap-1 text-[0.6875rem] text-muted-foreground">
-        <ProviderIcon provider={bee.provider} className="size-3 shrink-0" />
-        <span className="min-w-0 truncate" title={model}>{model}</span>
-        {where && <>
-          <GitBranch className="ml-1 size-3 shrink-0" />
-          <span className="min-w-0 truncate" title={where}>{where}</span>
-        </>}
-      </div>
-      <span className="absolute top-1.5 right-1.5 hidden group-hover/row:flex group-focus-within/row:flex has-[[data-state=open]]:flex">
+      <span className="absolute top-1 right-1.5 hidden group-hover/row:flex group-focus-within/row:flex has-[[data-state=open]]:flex">
         <DropdownMenu onOpenChange={(o) => !o && setArmed(false)}>
           <DropdownMenuTrigger asChild>
             <IconButton title="More">

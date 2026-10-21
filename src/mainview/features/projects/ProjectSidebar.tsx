@@ -1,36 +1,28 @@
-import { useState } from "react";
-import { Tabs } from "radix-ui";
-import { Plus, PanelLeftClose, PanelLeftOpen, MessageSquare, ListTodo, GitBranch } from "lucide-react";
-import { cn } from "@/shared/utils";
-import type { Bee, Project, ProviderInfo } from "../../../shared/bee";
+import type { ReactNode } from "react";
+import { ArrowLeft, ChevronRight, PanelRightClose, Files, GitBranch, ListTodo, type LucideIcon } from "lucide-react";
+import type { Project } from "../../../shared/bee";
 import type { GitChange, GitCommit, GitStatus } from "../../../shared/git";
 import type { Task, TaskSourceResult } from "../../../shared/tasks";
-import { newDraft, type Selection } from "@/view";
-import { IconButton, ProjectMenu, ProjectSessions } from "./ProjectSessions";
+import { IconButton } from "./ProjectSessions";
 import { changedFiles, SourceControl, type OpenChange } from "@/features/changes/Changes";
-import { ProjectBadge } from "@/shared/ProjectBadge";
 import { TaskList } from "@/features/tasks/Tasks";
 
-export type SidebarTab = "sessions" | "tasks" | "changes";
+export type SidebarTab = "changes" | "tasks" | "files" | null;
 
 type Props = {
-  collapsed: boolean;
   onToggle: () => void;
   project: Project;
-  bees: Bee[]; // the project's worker bees
-  providers: ProviderInfo[];
-  selected: Selection | null; // the open session; null while a task is open
-  onOpen: (selection: Selection) => void;
-  onRemove: () => void;
+  taskDetail: ReactNode;
+  changeDetail: ReactNode;
+  fileDetail: ReactNode;
   tab: SidebarTab;
   onTab: (tab: SidebarTab) => void;
   tasks: TaskSourceResult[] | null;
   tasksLoading: boolean;
   tasksError: string;
-  openTask: string | null; // the taskKey of the task in the main area
+  openTask: string | null; // the taskKey of the task in the inspector
   onOpenTask: (task: Task) => void;
-  projectBranch: string | null; // the project folder's branch, for its sessions
-  gitCwd: string; // where the Changes tab works: the project, or the open session's worktree
+  gitCwd: string; // where the Changes panel works: the project, or the open session's worktree
   git: GitStatus | null; // gitCwd's git status
   gitLog: GitCommit[];
   gitBranch: GitChange[]; // a worktree's commits since gitBase
@@ -40,153 +32,85 @@ type Props = {
   onGitChanged: () => void;
 };
 
-// The column between the nav rail and the chat: the project's name with
-// "new session" and its "..." menu, then tabs for its sessions, its tasks,
-// and its source control.
+// The right inspector owns both the lists and their details; chat remains alongside.
 export function ProjectSidebar({
-  collapsed,
-  onToggle,
-  project,
-  bees,
-  providers,
-  selected,
-  onOpen,
-  onRemove,
-  tab,
-  onTab,
-  tasks,
-  tasksLoading,
-  tasksError,
-  openTask,
-  onOpenTask,
-  projectBranch,
-  gitCwd,
-  git,
-  gitLog,
-  gitBranch,
-  gitBase,
-  openChange,
-  onOpenChange,
-  onGitChanged,
+  onToggle, project, tab, onTab, tasks, tasksLoading, tasksError, openTask, onOpenTask,
+  gitCwd, git, gitLog, gitBranch, gitBase, openChange, onOpenChange, onGitChanged,
+  taskDetail, changeDetail, fileDetail,
 }: Props) {
-  const [showArchived, setShowArchived] = useState(false);
-  const archivedCount = bees.filter((b) => b.archived).length;
   const openCount = (tasks ?? []).reduce((n, s) => n + s.tasks.filter((t) => t.open).length, 0);
 
-  if (collapsed) return (
-    <aside aria-label={`${project.name} sidebar`} className="flex h-full flex-col items-center gap-3 bg-sidebar pb-3">
-      <div className="electrobun-webkit-app-region-drag grid h-11 w-full shrink-0 place-items-center border-b border-sidebar-border">
-        <span className="electrobun-webkit-app-region-no-drag"><IconButton title="Expand project sidebar" onClick={onToggle}><PanelLeftOpen /></IconButton></span>
-      </div>
-      <ProjectBadge name={project.name} path={project.path} />
-      {([
-        ["sessions", "Sessions", MessageSquare],
-        ["tasks", "Tasks", ListTodo],
-        ["changes", "Changes", GitBranch],
-      ] as const).map(([value, label, Icon]) => (
-        <button key={value} title={label} aria-label={label} aria-pressed={tab === value} onClick={() => { onTab(value); onToggle(); }} className={cn("grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring", tab === value && "bg-sidebar-accent text-foreground")}><Icon className="size-4" /></button>
-      ))}
-      <IconButton title="New session" onClick={() => onOpen(newDraft(project.path))}><Plus /></IconButton>
-    </aside>
-  );
-
   return (
-    <aside aria-label={`${project.name} sidebar`} className="flex h-full min-w-0 flex-col bg-sidebar">
-      <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-2 border-b border-sidebar-border pr-2 pl-3">
-        <ProjectBadge name={project.name} path={project.path} />
-        <span title={project.path} className="min-w-0 flex-1 truncate text-[0.8125rem]">
-          {project.name}
-        </span>
-        <span className="electrobun-webkit-app-region-no-drag flex items-center gap-0.5">
-          <IconButton title="Collapse project sidebar" onClick={onToggle}><PanelLeftClose /></IconButton>
-          <IconButton title="New session" onClick={() => onOpen(newDraft(project.path))}>
-            <Plus />
-          </IconButton>
-          <ProjectMenu
-            project={project}
-            archivedCount={archivedCount}
-            showArchived={showArchived}
-            onToggleArchived={() => setShowArchived((s) => !s)}
-            onOpen={onOpen}
-            onRemove={onRemove}
-          />
-        </span>
+    <aside aria-label={`${project.name} inspector`} className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-sidebar">
+      <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-2 border-b border-sidebar-border px-3">
+        <span title={gitCwd} className="min-w-0 flex-1 truncate text-xs font-medium">{project.name}</span>
+        <span className="electrobun-webkit-app-region-no-drag"><IconButton title="Close project inspector" onClick={onToggle}><PanelRightClose /></IconButton></span>
       </div>
-
-      <Tabs.Root value={tab} onValueChange={(value) => {
-        if (value === "sessions" || value === "tasks" || value === "changes") onTab(value);
-      }} className="flex min-h-0 flex-1 flex-col">
-        <Tabs.List aria-label="Sidebar" className="flex h-9 shrink-0 items-center border-b border-border/60 px-2">
-          <div className="hive-sidebar-tabs relative grid h-7 w-full grid-cols-3 gap-1" data-active={tab}>
-            <span aria-hidden="true" className="hive-sidebar-tab-indicator pointer-events-none absolute inset-y-0 left-0 rounded-md bg-sidebar-accent" />
-            <TabButton value="sessions" label="Sessions" />
-            <TabButton
-              value="tasks"
-              label="Tasks"
-              count={openCount}
-              countClassName="text-emerald-600 dark:text-emerald-400"
-            />
-            <TabButton
-              value="changes"
-              label="Changes"
-              count={changedFiles(git, gitBranch)}
-              countClassName="text-sky-600 dark:text-sky-400"
-            />
+      {tab === null ? (
+        <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto px-6 py-8">
+          <div className="mx-auto w-full max-w-72">
+            <h2 className="mb-4 text-center text-sm font-medium">Open a panel</h2>
+            <div className="space-y-1">
+              <PanelButton label="Changes" icon={GitBranch} count={changedFiles(git, gitBranch)} onClick={() => onTab("changes")} />
+              <PanelButton label="Tasks" icon={ListTodo} count={openCount} onClick={() => onTab("tasks")} />
+              <PanelButton label="Files" icon={Files} onClick={() => onTab("files")} />
+            </div>
           </div>
-        </Tabs.List>
-
-        <Tabs.Content value="sessions" className="min-h-0 flex-1 overflow-y-auto px-2 py-1.5 outline-none">
-          <ProjectSessions
-            path={project.path}
-            bees={bees}
-            selected={selected}
-            showArchived={showArchived}
-            providers={providers}
-            branch={projectBranch}
-            onOpen={onOpen}
-          />
-        </Tabs.Content>
-        <Tabs.Content value="changes" className="min-h-0 flex-1 overflow-hidden outline-none">
-          <SourceControl
-            cwd={gitCwd}
-            status={git}
-            log={gitLog}
-            branch={gitBranch}
-            base={gitBase}
-            open={openChange}
-            onOpen={onOpenChange}
-            onChanged={onGitChanged}
-          />
-        </Tabs.Content>
-        <Tabs.Content value="tasks" className="min-h-0 flex-1 overflow-hidden outline-none">
-          <TaskList
-            cwd={project.path}
-            sources={tasks}
-            loading={tasksLoading}
-            error={tasksError}
-            selected={openTask}
-            onSelect={onOpenTask}
-          />
-        </Tabs.Content>
-      </Tabs.Root>
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex h-10 shrink-0 items-center gap-2 border-b border-sidebar-border px-3">
+            <IconButton title="Back to panels" onClick={() => onTab(null)}><ArrowLeft /></IconButton>
+            <h2 className="text-xs font-medium">{tab === "changes" ? "Changes" : tab === "tasks" ? "Tasks" : "Files"}</h2>
+          </div>
+          {tab === "files" && <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            {fileDetail ?? <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 py-8 text-center">
+              <Files aria-hidden="true" className="size-6 text-muted-foreground" />
+              <p className="text-sm font-medium">No file open</p>
+              <p className="max-w-56 text-xs leading-relaxed text-muted-foreground">Open a file from the chat or Changes to read it here.</p>
+            </div>}
+          </div>}
+          {tab === "changes" && <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            {changeDetail ?? <SourceControl
+              cwd={gitCwd}
+              status={git}
+              log={gitLog}
+              branch={gitBranch}
+              base={gitBase}
+              open={openChange}
+              onOpen={onOpenChange}
+              onChanged={onGitChanged}
+            />}
+          </div>}
+          {tab === "tasks" && <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            {taskDetail ?? <TaskList
+              cwd={project.path}
+              sources={tasks}
+              loading={tasksLoading}
+              error={tasksError}
+              selected={openTask}
+              onSelect={onOpenTask}
+            />}
+          </div>}
+        </div>
+      )}
     </aside>
   );
 }
 
-type TabProps = { value: SidebarTab; label: string; count?: number; countClassName?: string };
+type PanelButtonProps = { label: string; icon: LucideIcon; count?: number; onClick: () => void };
 
-// Keep all three labels visible in the sidebar at its minimum width, even with large counts.
-function TabButton({ value, label, count, countClassName }: TabProps) {
-  const description = count ? `${label} (${count})` : label;
+function PanelButton({ label, icon: Icon, count, onClick }: PanelButtonProps) {
   return (
-    <Tabs.Trigger
-      value={value}
-      aria-label={description}
-      title={description}
-      className="relative flex h-7 min-w-0 items-center justify-center gap-1 rounded-md px-0.5 text-xs whitespace-nowrap text-muted-foreground transition-colors outline-none hover:bg-sidebar-accent/50 hover:text-foreground data-[state=active]:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:text-foreground"
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
     >
-      {label}
-      {!!count && <span aria-hidden="true" className={cn("shrink-0 text-[0.6875rem] tabular-nums", countClassName)}>{count > 99 ? "99+" : count}</span>}
-    </Tabs.Trigger>
+      <Icon aria-hidden="true" className="size-4 shrink-0" />
+      <span className="flex-1">{label}</span>
+      {!!count && <span className="text-xs tabular-nums">{count}</span>}
+      <ChevronRight aria-hidden="true" className="size-3.5 text-muted-foreground/60" />
+    </button>
   );
 }

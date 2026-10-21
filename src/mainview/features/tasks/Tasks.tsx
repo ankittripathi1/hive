@@ -1,12 +1,13 @@
 import { TASK_DRAG_TYPE, taskAttachment, taskPrompt } from "./taskAttachment";
-import { useState } from "react";
-import { Ban, Bot, Bug, ChevronRight, CircleCheck, CircleDot, CircleHelp, ExternalLink, FileText, ListTodo, LoaderCircle, Search, Sparkles, Tag, UserRound, Play, X, type LucideIcon } from "lucide-react";
+import { useContext, useState } from "react";
+import { Ban, Bot, Bug, ChevronRight, CircleCheck, CircleDot, CircleHelp, ExternalLink, FileText, ListTodo, LoaderCircle, Search, Sparkles, Tag, UserRound, Play, ArrowLeft, type LucideIcon } from "lucide-react";
 import { Chip } from "@/shared/ui/chip";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
 import type { Task, TaskSourceResult } from "../../../shared/tasks";
 import { rpc } from "@/rpc";
 import { SidebarFooterSection } from "@/shared/ui/sidebar-footer-section";
+import { OpenFileContext } from "@/features/files/FilePreview";
 import { Markdown } from "@/shared/Markdown";
 
 type ListProps = {
@@ -19,8 +20,8 @@ type ListProps = {
 };
 
 // A project's tasks in its sidebar: an Open section, then a Closed one that
-// starts folded. Each lists every source. Picking a task opens it in the main
-// area. The list reloads by itself, so there's no refresh button.
+// starts folded. Each lists every source. Picking a task opens it in the
+// right inspector. The list reloads by itself, so there's no refresh button.
 export function TaskList({ cwd, sources, loading, error, selected, onSelect }: ListProps) {
   const all = (sources ?? []).flatMap((s) => s.tasks);
   const openCount = all.filter((t) => t.open).length;
@@ -187,13 +188,15 @@ type DetailProps = {
   onClose: () => void;
 };
 
-// The open task in the main area, read like a note page, with buttons to open
+// The open task in the right inspector, with buttons to open
 // it at its source and to start a session on it.
 export function TaskDetail({ task, cwd, onStart, onClose }: DetailProps) {
+  const openFile = useContext(OpenFileContext);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-2 border-b px-4">
-        <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+      <div className="electrobun-webkit-app-region-drag flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
+        <Button variant="ghost" size="icon-sm" title="Back to tasks" aria-label="Back to tasks" className="electrobun-webkit-app-region-no-drag" onClick={onClose}><ArrowLeft /></Button>
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
           {task.source === "github" ? `Issue #${task.id}` : task.id}
         </span>
         <div className="electrobun-webkit-app-region-no-drag flex items-center gap-1">
@@ -202,21 +205,18 @@ export function TaskDetail({ task, cwd, onStart, onClose }: DetailProps) {
               <ExternalLink /> Open on GitHub
             </Button>
           ) : (
-            <Button variant="ghost" size="sm" onClick={() => rpc.request.openInEditor({ path: tatrFile(cwd, task) })}>
+            <Button variant="ghost" size="sm" onClick={() => openFile ? openFile({ path: tatrFile(cwd, task) }) : rpc.request.openInEditor({ path: tatrFile(cwd, task) })}>
               <FileText /> Open file
             </Button>
           )}
           <Button size="sm" title="Open a new session in this project with the task as its first message" onClick={() => onStart(taskPrompt(cwd, task))}>
             <Play /> Start session
           </Button>
-          <Button variant="ghost" size="icon-sm" title="Close task" aria-label="Close task" onClick={onClose}>
-            <X />
-          </Button>
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <article className="mx-auto max-w-3xl px-8 py-10">
-          <h1 className="font-heading text-3xl leading-tight font-semibold">{task.title}</h1>
+        <article className="mx-auto max-w-3xl break-words px-5 py-6">
+          <h1 className="font-heading text-2xl leading-tight font-semibold">{task.title}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span
               className={cn(

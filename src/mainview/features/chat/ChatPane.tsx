@@ -371,7 +371,9 @@ function EmptyChat({ isQueen, cwd, onPrompt, children }: EmptyProps) {
     <section aria-label="Start a session" className="hive-session-start w-full max-w-[46rem]">
       <div className="mb-4 flex flex-col items-center text-center">
         <div aria-hidden="true" className="hive-session-mark mb-3 flex size-9 items-center justify-center rounded-lg">
-          <span className="hex flex size-6 items-center justify-center bg-primary"><span className="hex size-2.5 bg-background" /></span>
+          <svg viewBox="0 0 32 32" className="size-7 shrink-0 text-primary" fill="currentColor">
+            <path fillRule="evenodd" d="M16 2 28.124 9v14L16 30 3.876 23V9L16 2Zm0 8-5.196 3v6L16 22l5.196-3v-6L16 10Z" />
+          </svg>
         </div>
         <h1 className="text-2xl leading-tight font-medium tracking-tight">Start something new</h1>
         <p className="mt-1 text-[0.8125rem] leading-relaxed text-muted-foreground">A question, an idea, a fix. Start here.</p>
