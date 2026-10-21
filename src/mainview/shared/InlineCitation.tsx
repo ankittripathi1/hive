@@ -3,6 +3,7 @@ import { HoverCard } from "radix-ui";
 import { ArrowLeft, ArrowRight, Globe } from "lucide-react";
 import type { LinkPreview } from "../../shared/linkPreview";
 import { rpc } from "@/rpc";
+import { Button } from "@/shared/ui/button";
 import { siteLabel, type Source } from "./citations";
 
 // A pill after a sentence naming its source, with "+2" when it cites more.
@@ -78,9 +79,9 @@ function SourceCard({ source, onOpen }: { source: Source; onOpen: () => void }) 
 
 function PageButton({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="grid size-6 place-items-center rounded-md hover:bg-muted hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent [&>svg]:size-3.5">
+    <Button type="button" variant="quiet" size="icon-xs" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
       {children}
-    </button>
+    </Button>
   );
 }
 

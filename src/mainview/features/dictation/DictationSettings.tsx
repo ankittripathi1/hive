@@ -160,10 +160,10 @@ export function DictationSettings({ settings, onSave }: {
             {settings.dictationWords.map((w) => (
               <li key={w} className="flex items-center gap-1 rounded-md border bg-secondary/40 py-0.5 pr-1 pl-2 text-sm">
                 {w}
-                <button aria-label={`Remove ${w}`} className="rounded p-0.5 text-muted-foreground hover:text-foreground"
+                <Button type="button" variant="quiet" size="icon-xs" className="size-5" aria-label={`Remove ${w}`}
                   onClick={() => onSave({ dictationWords: settings.dictationWords.filter((x) => x !== w) })}>
                   <X className="size-3" />
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
