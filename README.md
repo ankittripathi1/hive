@@ -32,6 +32,10 @@ When you run `hutch run dev` (without HMR):
 1. Electrobun starts and loads from `views://mainview/index.html`
 2. Vite rebuilds the bundled assets before Electrobun starts
 
+Neither mode watches `src/bun`. Hive edits its own code when you use it to work
+on Hive, and a watcher would restart the app on every save and kill the running
+bee. Restart Hive yourself to pick up main-process changes.
+
 ## Project Structure
 
 ```
