@@ -1,36 +1,57 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
-import { ArrowUpRight } from "lucide-react"
 import { Slot } from "radix-ui"
 import { cn } from "@/shared/utils"
 
-// ChaiUI's buttons (ui.chaicode.com), drawn with Hive's palette colors.
+// Raised look, after Kobra's button (kobra.systems). Four layers:
+// a darker edge, a light rim along the top, a soft top-to-bottom shade,
+// and a soft shadow under the button. Pressing moves it down 1px.
+const raised = {
+  // Edge: a see-through black border darkens whatever fill sits under it.
+  edge: "border border-black/30",
+  // Shade: a light-to-clear gradient on top of the bg color.
+  shade: "bg-linear-to-b from-white/12 to-transparent",
+  // Rim + lift: inset top highlight, faint inner ring, then two drop shadows.
+  shadow:
+    "shadow-[inset_0_1px_0_rgb(255_255_255/0.16),inset_0_0_0_1px_rgb(255_255_255/0.04),0_1px_2px_rgb(0_0_0/0.18),0_4px_12px_-4px_rgb(0_0_0/0.28)]",
+  press: "motion-safe:active:translate-y-px active:shadow-[inset_0_1px_0_rgb(255_255_255/0.1),0_1px_1px_rgb(0_0_0/0.2)]",
+}
+const raisedFill = cn(raised.edge, raised.shade, raised.shadow, raised.press)
+
+// Light version for buttons on the page color: a normal border and a small shadow.
+const raisedLight =
+  "border border-border bg-background shadow-[inset_0_1px_0_rgb(255_255_255/0.5),0_1px_2px_rgb(0_0_0/0.06)] motion-safe:active:translate-y-px active:shadow-none"
+
+// Variants:
 // - `soft` is the default: the primary color, for normal actions.
-// - `solid` has asymmetric corners. Use it once per screen, for the main
-//   action. It carries ArrowUpRight unless `iconRight={null}`.
-// - `outline` mirrors those corners and sits beside `solid`.
-// - `muted` is a quiet filled button; `ghost` has no fill until hover.
+// - `solid` is the dark Kobra button. Use it once per screen, for the main action.
+// - `outline` sits beside a filled button. `muted` is a quiet filled button.
+// - `ghost` has no fill until hover, and never looks raised. Use it for icons in toolbars and rows.
 // - `danger` is only for confirming something that can't be undone.
+// Pass `flat` to drop the raised look, and `rounded` for a pill shape.
 const buttonVariants = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 text-sm font-medium whitespace-nowrap transition-colors duration-200 outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg text-sm font-medium whitespace-nowrap transition-[color,background-color,box-shadow,translate] duration-150 outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        soft: "rounded-md bg-primary font-semibold text-primary-foreground hover:bg-primary/90",
-        solid: "btn-asym bg-foreground text-background hover:bg-foreground/85",
-        outline: "btn-asym-mirror border border-border bg-transparent text-foreground hover:bg-accent aria-expanded:bg-accent",
-        muted: "rounded-md bg-secondary font-montserrat text-secondary-foreground hover:bg-accent aria-expanded:bg-accent",
-        ghost: "rounded-md text-foreground hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent dark:hover:bg-accent/50",
-        danger: "rounded-md bg-red-600 font-semibold text-white hover:bg-red-600/90 dark:bg-red-500 dark:hover:bg-red-500/90",
+        soft: cn(raisedFill, "bg-primary font-semibold text-primary-foreground hover:bg-primary/90"),
+        solid: cn(raisedFill, "bg-foreground text-background hover:bg-foreground/90"),
+        outline: cn(raisedLight, "text-foreground hover:bg-accent aria-expanded:bg-accent"),
+        muted: cn(raisedLight, "bg-secondary font-montserrat text-secondary-foreground hover:bg-accent aria-expanded:bg-accent"),
+        ghost: "text-foreground hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent dark:hover:bg-accent/50",
+        danger: cn(raisedFill, "bg-red-600 font-semibold text-white hover:bg-red-600/90 dark:bg-red-500 dark:hover:bg-red-500/90"),
       },
       size: {
-        xs: "h-6 gap-1 px-2 text-xs [&_svg:not([class*='size-'])]:size-3",
+        xs: "h-6 gap-1 rounded-md px-2 text-xs [&_svg:not([class*='size-'])]:size-3",
         sm: "h-8 gap-1.5 px-3",
         md: "h-9 px-4",
         lg: "h-10 px-6",
         icon: "size-9",
         "icon-sm": "size-8",
       },
+      // Later classes win in cn(), so these override the variant's layers.
+      flat: { true: "bg-none shadow-none active:translate-y-0 active:shadow-none" },
+      rounded: { true: "rounded-full" },
     },
     defaultVariants: {
       variant: "soft",
@@ -42,22 +63,17 @@ const buttonVariants = cva(
 type ButtonProps = React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
-    // An icon after the label. `solid` defaults to ArrowUpRight; pass null to drop it.
-    iconRight?: React.ReactNode
   }
 
-function Button({ className, variant, size, asChild = false, iconRight, children, ...props }: ButtonProps) {
+function Button({ className, variant, size, flat, rounded, asChild = false, ...props }: ButtonProps) {
   const Comp = asChild ? Slot.Root : "button"
-  const icon = iconRight === undefined && variant === "solid" && size !== "icon" && size !== "icon-sm" ? <ArrowUpRight /> : iconRight
   return (
-    <Comp data-slot="button" data-variant={variant ?? "soft"} className={cn(buttonVariants({ variant, size }), className)} {...props}>
-      <Slot.Slottable>{children}</Slot.Slottable>
-      {icon ? (
-        <span aria-hidden="true" className="-ml-1 inline-flex">
-          {icon}
-        </span>
-      ) : null}
-    </Comp>
+    <Comp
+      data-slot="button"
+      data-variant={variant ?? "soft"}
+      className={cn(buttonVariants({ variant, size, flat, rounded }), className)}
+      {...props}
+    />
   )
 }
 

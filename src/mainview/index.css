@@ -208,15 +208,6 @@ button:active:not(:disabled) {
     filter: brightness(0.88);
 }
 
-/* ChaiUI's asymmetric button corners: solid, and outline mirrored. */
-@utility btn-asym {
-    border-radius: 0 var(--radius) 0 var(--radius);
-}
-
-@utility btn-asym-mirror {
-    border-radius: var(--radius) 0 var(--radius) 0;
-}
-
 @keyframes chai-fade {
     from {
         opacity: 0;
