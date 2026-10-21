@@ -3,6 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { RotateCcw, SquareTerminal, Trash2, X } from "lucide-react";
 import { onTerminalEvent, rpc } from "@/rpc";
+import { Button } from "@/shared/ui/button";
 import "@xterm/xterm/css/xterm.css";
 
 export function TerminalPane({ cwd, active, onHide }: { cwd: string; active: boolean; onHide: () => void }) {
@@ -105,9 +106,9 @@ export function TerminalPane({ cwd, active, onHide }: { cwd: string; active: boo
       <span className="font-medium">Terminal</span>
       <span title={cwd} className="min-w-0 flex-1 truncate text-muted-foreground">{cwd}</span>
       <span role="status" className="max-w-[40%] truncate text-muted-foreground" title={status}>{status}</span>
-      {!running && <button type="button" className="rounded p-1 hover:bg-muted" aria-label="Start new shell" title="Start new shell" onClick={() => setGeneration((n) => n + 1)}><RotateCcw size={14} /></button>}
-      {running && <button type="button" className="rounded p-1 hover:bg-muted" aria-label="Close terminal shell" title="Close shell and its running command" onClick={() => close.current()}><Trash2 size={14} /></button>}
-      <button type="button" className="rounded p-1 hover:bg-muted" aria-label="Hide terminal" title="Hide terminal (keeps shell running)" onClick={onHide}><X size={14} /></button>
+      {!running && <Button type="button" variant="quiet" size="icon-xs" aria-label="Start new shell" title="Start new shell" onClick={() => setGeneration((n) => n + 1)}><RotateCcw size={14} /></Button>}
+      {running && <Button type="button" variant="quiet" size="icon-xs" aria-label="Close terminal shell" title="Close shell and its running command" onClick={() => close.current()}><Trash2 size={14} /></Button>}
+      <Button type="button" variant="quiet" size="icon-xs" aria-label="Hide terminal" title="Hide terminal (keeps shell running)" onClick={onHide}><X size={14} /></Button>
     </div>
     <div ref={host} className="min-h-0 flex-1 overflow-hidden p-2" />
   </section>;

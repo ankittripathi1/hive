@@ -246,21 +246,20 @@ function ChangeRow({ change, active, onOpen, children }: RowProps) {
 // A small icon button in a row or section header.
 function RowAction({ title, onClick, className, children }: { title: string; onClick: () => void; className?: string; children: React.ReactNode }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="quiet"
+      size="icon-xs"
       title={title}
       aria-label={title}
       onClick={(e) => {
         e.stopPropagation();
         onClick();
       }}
-      className={cn(
-        "grid size-6 place-items-center rounded text-muted-foreground outline-none hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5",
-        className,
-      )}
+      className={cn("hover:bg-background/70 [&_svg]:size-3.5", className)}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 

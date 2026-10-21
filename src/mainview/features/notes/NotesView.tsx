@@ -129,17 +129,17 @@ export function NotesView(props: Props) {
               </span>
               {dirty && <span className="text-xs text-muted-foreground">Unsaved</span>}
               {mode === "edit" && (
-                <button
+                <Button
+                  type="button"
+                  variant="quiet"
+                  size="xs"
                   title="Vim keys in the editor. :w saves."
                   aria-pressed={vimMode}
-                  className={cn(
-                    "electrobun-webkit-app-region-no-drag rounded-md border px-2 py-0.5 text-xs",
-                    vimMode ? "bg-muted" : "text-muted-foreground",
-                  )}
+                  className="electrobun-webkit-app-region-no-drag border font-normal"
                   onClick={() => setVimMode(!vimMode)}
                 >
                   Vim
-                </button>
+                </Button>
               )}
               <div className="electrobun-webkit-app-region-no-drag flex gap-0.5 rounded-md border p-0.5">
                 <button
@@ -365,15 +365,18 @@ const RowButton = forwardRef<HTMLButtonElement, React.ComponentProps<"button">>(
   ref,
 ) {
   return (
-    <button
+    <Button
       ref={ref}
+      type="button"
+      variant="quiet"
+      size="icon-xs"
       title={title}
       aria-label={title}
-      className="grid size-5 place-items-center rounded hover:bg-background/70 hover:text-foreground [&_svg]:size-3.5"
+      className="size-5 hover:bg-background/70 data-[state=open]:bg-background/70 [&_svg]:size-3.5"
       {...rest}
     >
       {children}
-    </button>
+    </Button>
   );
 });
 
