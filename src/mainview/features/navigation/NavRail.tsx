@@ -163,18 +163,23 @@ function ProjectTree({ project, bees, selected, onOpen, onSession, onRemove }: {
     ?? bees.find((bee) => !bee.archived && (bee.busy || bee.compacting));
   const FolderIcon = expanded ? FolderOpen : Folder;
   return <Collapsible.Root asChild open={expanded} onOpenChange={setExpanded}><section aria-label={`${project.name} sessions`}>
-    <div className={cn("hive-project-heading relative flex h-9 min-w-0 items-center gap-1 rounded-md", selected ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/50")}>
-      <button type="button" onClick={onOpen} title={project.path} aria-label={`Open ${project.name}`} className="absolute inset-0 rounded-md focus-visible:outline-2 focus-visible:outline-ring" />
-      <Collapsible.Trigger aria-label={`${expanded ? "Collapse" : "Expand"} ${project.name}`} className="relative grid size-[1.875rem] shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><ChevronRight className={cn("hive-disclosure-icon size-3", expanded && "rotate-90")} /></Collapsible.Trigger>
-      <span className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-2 px-1 py-1.5 text-left text-xs font-medium"><FolderIcon className="size-4 shrink-0 text-muted-foreground" /><span className="truncate">{project.name}</span></span>
+    <div className={cn("hive-project-heading group/project relative flex h-8 min-w-0 items-center gap-1 rounded-md", selected ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/50")}>
+      <SidebarTooltip label={project.path}><button type="button" onClick={onOpen} aria-label={`Open ${project.name}`} className="absolute inset-0 rounded-md focus-visible:outline-2 focus-visible:outline-ring" /></SidebarTooltip>
+      <Collapsible.Trigger aria-label={`${expanded ? "Collapse" : "Expand"} ${project.name}`} className="relative grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+        {/* One icon: the folder, which turns into the chevron on hover or focus. */}
+        <FolderIcon className="col-start-1 row-start-1 size-4 group-hover/project:invisible group-focus-within/project:invisible" />
+        <ChevronRight className={cn("hive-disclosure-icon invisible col-start-1 row-start-1 size-3.5 group-hover/project:visible group-focus-within/project:visible", expanded && "rotate-90")} />
+      </Collapsible.Trigger>
+      <span className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-2 px-1 py-1.5 text-left text-[0.8125rem] font-medium"><span className="truncate">{project.name}</span></span>
       {!expanded && attention && <span className="pointer-events-none relative"><StatusDot bee={attention} /></span>}
-      <div className="relative flex shrink-0 items-center gap-1">
+      {/* Actions show on hover or focus, and stay while the menu is open. */}
+      <div className="relative hidden shrink-0 items-center gap-1 group-hover/project:flex group-focus-within/project:flex has-[[data-state=open]]:flex">
         <IconButton title={`New session in ${project.name}`} onClick={() => { setExpanded(true); onSession(newDraft(project.path)); }}><Plus /></IconButton>
         <ProjectMenu project={project} archivedCount={bees.filter((bee) => bee.archived).length} showArchived={showArchived} onToggleArchived={() => { setShowArchived((value) => !value); setExpanded(true); }} onOpen={onSession} onRemove={onRemove} />
       </div>
     </div>
     <Collapsible.Content className="hive-collapse"><SessionRail>
-      {selected?.kind === "new" && <button type="button" aria-current="page" className="hive-session-hook relative mb-1 flex h-8 w-full items-center gap-2 rounded-md bg-sidebar-accent px-2 text-left text-xs" onClick={() => onSession(selected)}><Plus aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />New session</button>}
+      {selected?.kind === "new" && <button type="button" aria-current="page" className="hive-session-hook relative mb-1 flex h-8 w-full items-center gap-2 rounded-md bg-sidebar-accent px-2 text-left text-[0.8125rem]" onClick={() => onSession(selected)}><Plus aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />New session</button>}
       <ProjectSessions path={project.path} bees={bees} selected={selected} showArchived={showArchived} onOpen={onSession} />
     </SessionRail></Collapsible.Content>
   </section></Collapsible.Root>;

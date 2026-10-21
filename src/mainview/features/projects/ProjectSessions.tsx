@@ -60,7 +60,7 @@ export function ProjectSessions({ path, bees, selected, showArchived, onOpen }: 
     <div>
       {visible.length === 0 && (
         <button
-          className="w-full px-2 py-1 text-left text-xs text-muted-foreground hover:text-foreground"
+          className="flex h-8 w-full items-center px-2 text-left text-[0.8125rem] text-muted-foreground hover:text-foreground"
           onClick={() => onOpen(newDraft(path))}
         >
           No sessions yet. Start one
@@ -73,7 +73,7 @@ export function ProjectSessions({ path, bees, selected, showArchived, onOpen }: 
       />
       {queenBees.length > 0 && (
         <Collapsible.Root className="mt-2" open={queenOpen} onOpenChange={(open) => setQueenExpanded(path, open)}>
-          <Collapsible.Trigger className="hive-session-hook relative mb-1 flex h-7 w-full items-center gap-1.5 rounded-md pr-2 pl-3 text-left text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+          <Collapsible.Trigger className="hive-session-hook relative mb-1 flex h-8 w-full items-center gap-1.5 rounded-md pr-2 pl-3 text-left text-[0.8125rem] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
             <ChevronRight className={cn("hive-disclosure-icon size-3 shrink-0", queenOpen && "rotate-90")} />
             <Crown className="size-3 shrink-0 text-primary" />
             <span className="flex-1">Queen workers</span>
@@ -124,7 +124,7 @@ function SessionList({ bees, activeId, onOpen }: ListProps) {
       </Collapsible.Content>
       {pinned && <div className="flex flex-col gap-1 pt-1">{card(pinned)}</div>}
       {rest.length > 0 && (
-        <Collapsible.Trigger className="flex h-7 items-center gap-1 rounded px-3 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+        <Collapsible.Trigger className="flex h-8 items-center gap-1 rounded px-3 text-[0.8125rem] text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
           {showAll ? "Show less" : `Show ${hiddenCount} more`}
         </Collapsible.Trigger>
       )}
@@ -246,7 +246,7 @@ function SessionCard({ bee, active, onClick }: CardProps) {
           {attention ? <StatusDot bee={bee} /> : timeAgo(bee.updatedAt)}
         </span>
       </div>
-      <span className="absolute top-1 right-1.5 hidden group-hover/row:flex group-focus-within/row:flex has-[[data-state=open]]:flex">
+      <span className="absolute top-0.5 right-1 hidden group-hover/row:flex group-focus-within/row:flex has-[[data-state=open]]:flex">
         <DropdownMenu onOpenChange={(o) => !o && setArmed(false)}>
           <DropdownMenuTrigger asChild>
             <IconButton title="More">
@@ -304,7 +304,7 @@ export const IconButton = forwardRef<HTMLButtonElement, React.ComponentProps<"bu
       ref={ref}
       title={title}
       aria-label={title}
-      className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-background/70 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3.5"
+      className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-background/70 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3.5"
       onClick={(e) => {
         e.stopPropagation();
         onClick?.(e);
