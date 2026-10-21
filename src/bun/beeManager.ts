@@ -12,7 +12,7 @@ import {
   type ProviderId,
   type SlashCommand,
 } from "../shared/bee";
-import { applyEvent, finishActivity } from "./applyEvent";
+import { applyEvent, closeTools, finishActivity } from "./applyEvent";
 import { DEFAULT_EFFORT, DEFAULT_MODELS } from "../shared/config";
 import type { BeeStore } from "./beeStore";
 import type { Engine, EngineEvent, Runtime, SessionExtras } from "./engines/types";
@@ -93,7 +93,8 @@ export class BeeManager {
         createdAt: saved.createdAt ?? Date.now(),
         updatedAt: saved.updatedAt ?? Date.now(),
       };
-      this.bees.set(bee.id, { ...bee, busy: false, compacting: false, permissionRequests: [] });
+      // No turn survives a restart, so a tool call still open was cut off.
+      this.bees.set(bee.id, { ...bee, busy: false, compacting: false, permissionRequests: [], blocks: closeTools(bee.blocks) });
     }
   }
 

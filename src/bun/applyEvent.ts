@@ -89,9 +89,9 @@ export function finishActivity(blocks: Block[], finishedAt = Date.now()): Block[
 }
 
 // Once a turn is over no tool is still running. A call that never got its
-// result (the turn was stopped or a call was rejected) is marked as stopped,
-// so the transcript doesn't spin on it forever.
-function closeTools(blocks: Block[]): Block[] {
+// result (the turn was stopped, a call was rejected, or Hive quit mid-turn)
+// is marked as stopped, so the transcript doesn't spin on it forever.
+export function closeTools(blocks: Block[]): Block[] {
   if (!blocks.some((b) => b.kind === "tool" && b.output === undefined)) return blocks;
   return blocks.map((b) =>
     b.kind === "tool" && b.output === undefined

@@ -102,6 +102,19 @@ test("response duration includes tool execution and remains exact after reopenin
   }
 });
 
+test("a tool call cut off by an app restart shows as stopped, not running", () => {
+  const f = fixture();
+  f.manager.send(f.bee.id, "apply the patch");
+  f.starts[0].onEvent({ type: "tool_call", id: "apply", name: "Bash", input: { command: "git apply fix.patch" } });
+  // Hive quits here, so no turn_done or exited event ever arrives.
+  const reopened = new BeeManager({ claude: f.engine, codex: f.engine, ollama: f.engine, opencode: f.engine }, f.store, {
+    onBee: () => {}, onBeeDeleted: () => {}, onLimits: () => {},
+  });
+  const bee = reopened.find(f.bee.id)!;
+  expect(bee.busy).toBe(false);
+  expect(bee.blocks.at(-1)).toMatchObject({ kind: "tool", id: "apply", output: "Stopped before it finished.", isError: true });
+});
+
 for (const provider of ["codex", "claude", "ollama"] as const) {
   test(`${provider} /clear starts fresh context and preserves saved history`, async () => {
     const f = fixture(provider);
