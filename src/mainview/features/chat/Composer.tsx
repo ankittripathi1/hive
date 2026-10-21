@@ -51,8 +51,8 @@ type Props = {
   draft?: { text: string; images: ImageUpload[] }; // replaces the box's content when it changes, like after a rewind
   suggestion?: { text: string }; // adds a starting prompt without discarding a draft or attachments
   onStop: () => void;
-  children?: React.ReactNode; // pickers shown on the left of the footer
-  trailing?: React.ReactNode; // shown on the right, just before Send (the model picker)
+  children?: React.ReactNode; // permission, workspace and context controls
+  trailing?: React.ReactNode; // model picker, shown first in the controls
   commandProvider: ProviderId;
   commandMenuRequest?: number;
   loadCommands: () => Promise<SlashCommand[]>;
@@ -69,8 +69,7 @@ type Pending = ImageUpload & { preview: string };
 // on it, or picked with the paperclip; they show as thumbnails until sent.
 // A task dragged from the task list goes in at the caret as its highlighted
 // title. On send, the title is swapped for the task's file path or issue URL.
-// The footer holds attach and pickers on the left, and the trailing picker
-// plus Send (or Stop) on the right. Typing "/" at the start of a word opens
+// Controls scroll as one row when space is tight; attachment and Send stay pinned. Typing "/" at the start of a word opens
 // the command menu above, for the word under the caret. The mic button and
 // the dictation key type speech in at the caret, with unsure words in grey.
 // While dictating, the mic button shows an orb that reacts to your voice.
@@ -477,17 +476,7 @@ export function Composer({
             </div>
           )}
         </div>
-        <div className="hive-composer-footer flex flex-wrap items-center gap-2 px-3 pb-3">
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            className="rounded-md text-muted-foreground"
-            title="Attach images"
-            aria-label="Attach images"
-            onClick={() => picker.current?.click()}
-          >
-            <Plus />
-          </Button>
+        <div className="hive-composer-footer flex items-center gap-2 px-3 pb-3">
           <input
             ref={picker}
             type="file"
@@ -499,14 +488,21 @@ export function Composer({
               e.target.value = ""; // so picking the same file again still works
             }}
           />
-          <div className="hive-composer-options flex min-w-0 flex-1 flex-wrap items-center gap-1">{children}</div>
+          <div className="hive-composer-controls" role="group" aria-label="Model and session controls" tabIndex={0}>
+            <div className="hive-composer-model flex items-center">{trailing}</div>
+            <div className="hive-composer-options flex items-center">{children}</div>
+          </div>
           <div className="hive-composer-actions ml-auto flex min-w-0 max-w-full items-center gap-1">
-            <div className="hive-composer-model flex min-w-0 items-center">{trailing}</div>
-            {dictating && (
-              <span role="status" className="px-1 text-xs text-muted-foreground">
-                {DICTATION_LABELS[dictation.phase]}
-              </span>
-            )}
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            className="rounded-md text-muted-foreground"
+            title="Attach images"
+            aria-label="Attach images"
+            onClick={() => picker.current?.click()}
+          >
+            <Plus />
+          </Button>
             <Button
               size="icon-sm"
               variant="ghost"
@@ -544,6 +540,7 @@ export function Composer({
           </div>
         </div>
       </div>
+      {dictating && <p role="status" className="mt-1 px-3 text-xs text-muted-foreground">{DICTATION_LABELS[dictation.phase]}</p>}
       {error && (
         <p role="alert" className="mt-2 px-2 text-xs text-destructive">
           {error}

@@ -786,39 +786,39 @@ button:active:not(:disabled) {
     container: composer / inline-size;
 }
 
-.hive-composer-options>* {
-    max-width: 100%;
-    white-space: nowrap;
+/* T3-style toolbar: one scrollable controls group, with pinned primary actions. */
+.hive-composer-controls {
+    display: flex;
+    flex: 1 1 0%;
+    min-width: 0;
+    align-items: center;
+    gap: 0.25rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    padding: 0.125rem;
+    border-radius: 0.375rem;
 }
 
-.hive-composer-actions>button {
+.hive-composer-controls:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+}
+
+.hive-composer-model,
+.hive-composer-options,
+.hive-composer-options>* {
     flex-shrink: 0;
 }
 
-@container composer (max-width: 580px) {
-    .hive-composer-footer {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-    }
+.hive-composer-model { max-width: 12rem; }
+.hive-composer-options { gap: 0.25rem; }
+.hive-composer-options:empty { display: none; }
+.hive-composer-options .hive-picker-label { display: none; }
 
-    .hive-composer-options {
-        grid-column: 1 / -1;
-        grid-row: 1;
-    }
-
-    .hive-composer-footer>button {
-        grid-column: 1;
-        grid-row: 2;
-    }
-
-    .hive-composer-actions {
-        grid-column: 2;
-        grid-row: 2;
-    }
-
-    .hive-picker-label {
-        display: none;
-    }
+.hive-composer-actions,
+.hive-composer-actions>button {
+    flex-shrink: 0;
 }
 
 @container chat (max-width: 480px) {
