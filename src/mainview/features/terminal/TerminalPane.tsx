@@ -1,0 +1,114 @@
+import { useEffect, useRef, useState } from "react";
+import { Terminal } from "@xterm/xterm";
+import { FitAddon } from "@xterm/addon-fit";
+import { RotateCcw, SquareTerminal, Trash2, X } from "lucide-react";
+import { onTerminalEvent, rpc } from "@/rpc";
+import "@xterm/xterm/css/xterm.css";
+
+export function TerminalPane({ cwd, active, onHide }: { cwd: string; active: boolean; onHide: () => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  const terminal = useRef<Terminal>();
+  const [generation, setGeneration] = useState(0);
+  const [status, setStatus] = useState("Starting shell…");
+  const [running, setRunning] = useState(false);
+  const close = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    const element = host.current!;
+    const id = crypto.randomUUID();
+    const term = new Terminal({ cursorBlink: true, fontSize: 13, scrollback: 5000, allowProposedApi: false, disableStdin: true });
+    terminal.current = term;
+    const fit = new FitAddon();
+    term.loadAddon(fit);
+    term.open(element);
+    let disposed = false;
+    let ready = false;
+    let stopped = false;
+    setStatus("Starting shell…");
+    setRunning(false);
+    const error = (reason: unknown) => {
+      if (!disposed) setStatus(reason instanceof Error ? reason.message : String(reason));
+    };
+    const theme = () => {
+      const css = getComputedStyle(element);
+      const foreground = css.getPropertyValue("--foreground").trim();
+      term.options.theme = {
+        background: css.getPropertyValue("--background").trim(), foreground,
+        cursor: foreground, selectionBackground: css.getPropertyValue("--muted").trim(),
+      };
+      term.options.fontFamily = css.getPropertyValue("--font-mono").trim() || "monospace";
+    };
+    theme();
+    const themes = new MutationObserver(theme);
+    themes.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+    const resize = () => {
+      if (!element.clientWidth || !element.clientHeight) return;
+      fit.fit();
+      if (ready && !stopped) void rpc.request.terminalResize({ id, cols: term.cols, rows: term.rows }).catch(error);
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(element);
+    resize();
+    const unsubscribe = onTerminalEvent((event) => {
+      if (event.id !== id) return;
+      if (event.kind === "data") term.write(event.data);
+      else {
+        stopped = true;
+        setRunning(false);
+        term.options.disableStdin = true;
+        setStatus(`Shell exited (${event.code})`);
+      }
+    });
+    const input = term.onData((data) => {
+      if (ready && !stopped) void rpc.request.terminalWrite({ id, data }).catch(error);
+    });
+    close.current = () => {
+      stopped = true;
+      term.options.disableStdin = true;
+      setRunning(false);
+      setStatus("Terminal closed");
+      void rpc.request.terminalClose({ id }).catch(error);
+    };
+    void rpc.request.terminalOpen({ id, cwd, cols: term.cols, rows: term.rows }).then(() => {
+      ready = true;
+      if (disposed) { void rpc.request.terminalClose({ id }).catch(() => {}); return; }
+      if (!stopped) {
+        term.options.disableStdin = false;
+        setRunning(true);
+        setStatus("");
+        resize();
+        if (element.clientHeight) term.focus();
+      }
+    }).catch(error);
+    return () => {
+      disposed = true;
+      themes.disconnect();
+      observer.disconnect();
+      unsubscribe();
+      input.dispose();
+      term.dispose();
+      terminal.current = undefined;
+      if (ready) void rpc.request.terminalClose({ id }).catch(() => {});
+    };
+  }, [cwd, generation]);
+
+  useEffect(() => {
+    if (active) {
+      const frame = requestAnimationFrame(() => terminal.current?.focus());
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [active]);
+
+  return <section aria-label="Interactive terminal" className="flex h-full min-h-0 flex-col bg-background text-foreground">
+    <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-3 text-xs">
+      <SquareTerminal size={14} />
+      <span className="font-medium">Terminal</span>
+      <span title={cwd} className="min-w-0 flex-1 truncate text-muted-foreground">{cwd}</span>
+      <span role="status" className="max-w-[40%] truncate text-muted-foreground" title={status}>{status}</span>
+      {!running && <button type="button" className="rounded p-1 hover:bg-muted" aria-label="Start new shell" title="Start new shell" onClick={() => setGeneration((n) => n + 1)}><RotateCcw size={14} /></button>}
+      {running && <button type="button" className="rounded p-1 hover:bg-muted" aria-label="Close terminal shell" title="Close shell and its running command" onClick={() => close.current()}><Trash2 size={14} /></button>}
+      <button type="button" className="rounded p-1 hover:bg-muted" aria-label="Hide terminal" title="Hide terminal (keeps shell running)" onClick={onHide}><X size={14} /></button>
+    </div>
+    <div ref={host} className="min-h-0 flex-1 overflow-hidden p-2" />
+  </section>;
+}

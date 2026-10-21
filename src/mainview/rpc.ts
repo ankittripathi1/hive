@@ -1,9 +1,16 @@
 import { Electroview } from "electrobun/view";
+import type { TerminalEvent } from "../shared/terminal";
 import type { Bee, PlanLimits, Project, ProviderInfo } from "../shared/bee";
 import type { DictationEvent, DictationLanguage } from "../shared/config";
 import type { HiveRPC } from "../shared/rpc";
 
 const beeListeners = new Set<(bee: Bee) => void>();
+const terminalListeners = new Set<(event: TerminalEvent) => void>();
+
+export function onTerminalEvent(listener: (event: TerminalEvent) => void) {
+  terminalListeners.add(listener);
+  return () => { terminalListeners.delete(listener); };
+}
 const deletedListeners = new Set<(beeId: string) => void>();
 const draftListeners = new Set<(beeId: string, text: string) => void>();
 const limitsListeners = new Set<(limits: PlanLimits) => void>();
@@ -19,6 +26,7 @@ export const rpc = Electroview.defineRPC<HiveRPC>({
   handlers: {
     requests: {},
     messages: {
+      terminalEvent: (event) => terminalListeners.forEach((listener) => listener(event)),
       beeUpdated: (bee) => beeListeners.forEach((l) => l(bee)),
       beeDraft: ({ beeId, text }) => draftListeners.forEach((l) => l(beeId, text)),
       beeDeleted: ({ beeId }) => deletedListeners.forEach((l) => l(beeId)),

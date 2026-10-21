@@ -1,5 +1,6 @@
 import "./log";
 import { which } from "./shellPath";
+import { Terminals } from "./terminal";
 import { mergeCommands } from "../shared/commands";
 import { BrowserView, BrowserWindow, Updater, Utils } from "electrobun/main";
 import type { HiveRPC, NotesKind } from "../shared/rpc";
@@ -88,6 +89,10 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
   maxRequestTime: Infinity,
   handlers: {
     requests: {
+      terminalOpen: ({ id, cwd, cols, rows }) => terminals.open(id, gitFolder(cwd).cwd, { cols, rows }),
+      terminalWrite: ({ id, data }) => terminals.write(id, data),
+      terminalResize: ({ id, cols, rows }) => terminals.resize(id, { cols, rows }),
+      terminalClose: ({ id }) => terminals.close(id),
       // Each provider with the models the user's account can use.
       // Logs what it found, so an empty model picker is easy to debug.
       listProviders: async () => {
@@ -248,6 +253,8 @@ function watched<T>(projects: T): T {
   return projects;
 }
 
+const terminals = new Terminals((event) => rpc.send.terminalEvent(event));
+process.on("exit", () => terminals.closeAll());
 
 // What the user sees, so Hive skips notices for the session already on screen.
 // The window opens focused; the UI reports the open session.
@@ -309,5 +316,6 @@ const mainWindow = new BrowserWindow({
   frame: { width: 1440, height: 900, x: 120, y: 80 },
 });
 applyWindowMaterial(mainWindow, config);
+mainWindow.on("close", () => terminals.closeAll());
 mainWindow.on("focus", () => { viewing.focused = true; });
 mainWindow.on("blur", () => { viewing.focused = false; });

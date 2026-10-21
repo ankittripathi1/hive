@@ -1,4 +1,5 @@
 import type { CommandResult } from "./commands";
+import type { TerminalEvent, TerminalSize } from "./terminal";
 import type { RPCSchema } from "electrobun/view";
 import type {
   Access,
@@ -30,6 +31,10 @@ export type NotesKind = "notes" | "docs";
 export type HiveRPC = {
   bun: RPCSchema<{
     requests: {
+      terminalOpen: { params: { id: string; cwd: string } & TerminalSize; response: void };
+      terminalWrite: { params: { id: string; data: string }; response: void };
+      terminalResize: { params: { id: string } & TerminalSize; response: void };
+      terminalClose: { params: { id: string }; response: void };
       listProviders: { params: {}; response: ProviderInfo[] };
       listProjects: { params: {}; response: Project[] };
       getSettings: { params: {}; response: Config };
@@ -132,6 +137,7 @@ export type HiveRPC = {
     requests: {};
     messages: {
       beeUpdated: Bee;
+      terminalEvent: TerminalEvent;
       beeDraft: { beeId: string; text: string }; // the reply so far, before it is saved; "" when done
       beeDeleted: { beeId: string };
       limitsUpdated: PlanLimits;
