@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 // One continuous rail points to the selected session; hover/focus previews another.
-export function SessionRail({ children, hidden }: { children: ReactNode; hidden: boolean }) {
+export function SessionRail({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const [activeY, setActiveY] = useState<number | null>(null);
   const [previewY, setPreviewY] = useState<number | null>(null);
@@ -25,7 +25,7 @@ export function SessionRail({ children, hidden }: { children: ReactNode; hidden:
     const mutation = new MutationObserver(measure);
     mutation.observe(list, { subtree: true, attributes: true, attributeFilter: ['aria-current'] });
     return () => { resize.disconnect(); mutation.disconnect(); };
-  }, [children, hidden]);
+  }, [children]);
 
   function preview(target: EventTarget | null) {
     const row = target instanceof Element ? target.closest('.hive-session-hook') : null;
@@ -33,7 +33,7 @@ export function SessionRail({ children, hidden }: { children: ReactNode; hidden:
   }
 
   return (
-    <div ref={root} hidden={hidden} className="hive-session-tree relative mt-1.5 ml-3 pl-3 pb-1"
+    <div ref={root} className="hive-session-tree relative mt-1.5 ml-3 pl-3 pb-1"
       onPointerOver={(event) => preview(event.target)} onPointerLeave={() => setPreviewY(null)}
       onFocusCapture={(event) => preview(event.target)} onBlurCapture={() => setPreviewY(null)}>
       {activeY !== null && <span aria-hidden="true" className="hive-session-rail text-primary/70" style={{ height: activeY }} />}

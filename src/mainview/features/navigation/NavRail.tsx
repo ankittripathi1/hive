@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ChevronRight, Crown, FileText, Folder, FolderOpen, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings } from "lucide-react";
-import { Tooltip } from "radix-ui";
+import { Collapsible, Tooltip } from "radix-ui";
 import { cn } from "@/shared/utils";
 import type { Bee, PlanLimits, Project } from "../../../shared/bee";
 import { newDraft, type Selection, type View } from "@/view";
@@ -162,10 +162,10 @@ function ProjectTree({ project, bees, selected, onOpen, onSession, onRemove }: {
   const attention = bees.find((bee) => !bee.archived && bee.permissionRequests.length > 0)
     ?? bees.find((bee) => !bee.archived && (bee.busy || bee.compacting));
   const FolderIcon = expanded ? FolderOpen : Folder;
-  return <section aria-label={`${project.name} sessions`}>
+  return <Collapsible.Root asChild open={expanded} onOpenChange={setExpanded}><section aria-label={`${project.name} sessions`}>
     <div className={cn("hive-project-heading relative flex h-9 min-w-0 items-center gap-1 rounded-md", selected ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/50")}>
       <button type="button" onClick={onOpen} title={project.path} aria-label={`Open ${project.name}`} className="absolute inset-0 rounded-md focus-visible:outline-2 focus-visible:outline-ring" />
-      <button type="button" aria-label={`${expanded ? "Collapse" : "Expand"} ${project.name}`} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)} className="relative grid size-[1.875rem] shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><ChevronRight className={cn("hive-disclosure-icon size-3", expanded && "rotate-90")} /></button>
+      <Collapsible.Trigger aria-label={`${expanded ? "Collapse" : "Expand"} ${project.name}`} className="relative grid size-[1.875rem] shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><ChevronRight className={cn("hive-disclosure-icon size-3", expanded && "rotate-90")} /></Collapsible.Trigger>
       <span className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-2 px-1 py-1.5 text-left text-xs font-medium"><FolderIcon className="size-4 shrink-0 text-muted-foreground" /><span className="truncate">{project.name}</span></span>
       {!expanded && attention && <span className="pointer-events-none relative"><StatusDot bee={attention} /></span>}
       <div className="relative flex shrink-0 items-center gap-1">
@@ -173,9 +173,9 @@ function ProjectTree({ project, bees, selected, onOpen, onSession, onRemove }: {
         <ProjectMenu project={project} archivedCount={bees.filter((bee) => bee.archived).length} showArchived={showArchived} onToggleArchived={() => { setShowArchived((value) => !value); setExpanded(true); }} onOpen={onSession} onRemove={onRemove} />
       </div>
     </div>
-    <SessionRail hidden={!expanded}>
+    <Collapsible.Content className="hive-collapse"><SessionRail>
       {selected?.kind === "new" && <button type="button" aria-current="page" className="hive-session-hook relative mb-1 flex h-8 w-full items-center gap-2 rounded-md bg-sidebar-accent px-2 text-left text-xs" onClick={() => onSession(selected)}><Plus aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />New session</button>}
       <ProjectSessions path={project.path} bees={bees} selected={selected} showArchived={showArchived} onOpen={onSession} />
-    </SessionRail>
-  </section>;
+    </SessionRail></Collapsible.Content>
+  </section></Collapsible.Root>;
 }

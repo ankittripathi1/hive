@@ -828,6 +828,36 @@ button:active:not(:disabled) {
     .hive-session-rail { transition: none; }
 }
 
+/* Radix Collapsible.Content that grows and shrinks to its measured height.
+   The 2px padding, canceled by the margin, keeps focus outlines from being clipped. */
+.hive-collapse {
+    overflow: hidden;
+    margin: -2px;
+    padding: 2px;
+}
+
+.hive-collapse[data-state="open"] {
+    animation: hive-collapse-open 200ms var(--ease-out);
+}
+
+.hive-collapse[data-state="closed"] {
+    animation: hive-collapse-close 160ms var(--ease-out);
+}
+
+@keyframes hive-collapse-open {
+    from { height: 0; opacity: 0; }
+    to { height: var(--radix-collapsible-content-height); opacity: 1; }
+}
+
+@keyframes hive-collapse-close {
+    from { height: var(--radix-collapsible-content-height); opacity: 1; }
+    to { height: 0; opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hive-collapse[data-state] { animation: none; }
+}
+
 /* Repeated controls respond quickly; layout changes stay immediate. */
 .hive-window-button,
 .hive-project-heading,

@@ -21,6 +21,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
+import { Collapsible } from "radix-ui";
 import { useTerminalSessions } from "./useTerminalSessions";
 import { cn } from "@/shared/utils";
 import type { Bee, Project } from "../../../shared/bee";
@@ -51,7 +52,8 @@ export function ProjectSessions({ path, bees, selected, showArchived, onOpen }: 
   const userBees = visible.filter((b) => b.startedBy !== "queen");
   const queenBees = visible.filter((b) => b.startedBy === "queen");
   const activeId = selected?.kind === "bee" ? selected.beeId : null;
-  const shownQueenBees = queenOpen ? queenBees : queenBees.filter((b) => b.id === activeId);
+  // While folded, the open Queen session stays visible under the header.
+  const pinnedQueenBee = queenOpen ? undefined : queenBees.find((b) => b.id === activeId);
   const queenWorking = queenBees.find((b) => b.busy || b.permissionRequests.length > 0);
 
   return (
@@ -70,24 +72,25 @@ export function ProjectSessions({ path, bees, selected, showArchived, onOpen }: 
         onOpen={(beeId) => onOpen({ kind: "bee", beeId })}
       />
       {queenBees.length > 0 && (
-        <div className="mt-2">
-          <button
-            className="hive-session-hook relative mb-1 flex h-7 w-full items-center gap-1.5 rounded-md pr-2 pl-3 text-left text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-            aria-expanded={queenOpen}
-            onClick={() => setQueenExpanded(path, !queenOpen)}
-          >
-            <ChevronRight className={cn("size-3 shrink-0", queenOpen && "rotate-90")} />
+        <Collapsible.Root className="mt-2" open={queenOpen} onOpenChange={(open) => setQueenExpanded(path, open)}>
+          <Collapsible.Trigger className="hive-session-hook relative mb-1 flex h-7 w-full items-center gap-1.5 rounded-md pr-2 pl-3 text-left text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+            <ChevronRight className={cn("hive-disclosure-icon size-3 shrink-0", queenOpen && "rotate-90")} />
             <Crown className="size-3 shrink-0 text-primary" />
             <span className="flex-1">Queen workers</span>
             <span className="tabular-nums">{queenBees.length}</span>
             {!queenOpen && queenWorking && <StatusDot bee={queenWorking} />}
-          </button>
-          <SessionList
-            bees={shownQueenBees}
-            activeId={activeId}
-            onOpen={(beeId) => onOpen({ kind: "bee", beeId })}
-          />
-        </div>
+          </Collapsible.Trigger>
+          <Collapsible.Content className="hive-collapse">
+            <SessionList
+              bees={queenBees}
+              activeId={activeId}
+              onOpen={(beeId) => onOpen({ kind: "bee", beeId })}
+            />
+          </Collapsible.Content>
+          {pinnedQueenBee && (
+            <SessionCard bee={pinnedQueenBee} active onClick={() => onOpen({ kind: "bee", beeId: pinnedQueenBee.id })} />
+          )}
+        </Collapsible.Root>
       )}
     </div>
   );
@@ -105,28 +108,27 @@ type ListProps = {
 // Each origin gets its own limit, so Queen activity can't crowd out user sessions.
 function SessionList({ bees, activeId, onOpen }: ListProps) {
   const [showAll, setShowAll] = useState(false);
-  const shown = showAll ? [...bees] : bees.slice(0, SHOWN);
-  const selectedBee = bees.find((b) => b.id === activeId);
-  if (selectedBee && !shown.includes(selectedBee)) shown.push(selectedBee);
-  const hiddenCount = bees.length - shown.length;
+  const first = bees.slice(0, SHOWN);
+  const rest = bees.slice(SHOWN);
+  // While folded, an open session from the hidden part stays visible.
+  const pinned = showAll ? undefined : rest.find((b) => b.id === activeId);
+  const hiddenCount = rest.length - (pinned ? 1 : 0);
+  const card = (bee: Bee) => (
+    <SessionCard key={bee.id} bee={bee} active={bee.id === activeId} onClick={() => onOpen(bee.id)} />
+  );
   return (
-    <>
-      <div className="flex flex-col gap-1">
-        {shown.map((bee) => (
-          <SessionCard
-            key={bee.id}
-            bee={bee}
-            active={bee.id === activeId}
-            onClick={() => onOpen(bee.id)}
-          />
-        ))}
-      </div>
-      {bees.length > SHOWN && (
-        <button className="flex h-7 items-center gap-1 rounded px-3 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring" onClick={() => setShowAll((s) => !s)}>
+    <Collapsible.Root open={showAll} onOpenChange={setShowAll}>
+      <div className="flex flex-col gap-1">{first.map(card)}</div>
+      <Collapsible.Content className="hive-collapse">
+        <div className="flex flex-col gap-1 pt-1">{rest.map(card)}</div>
+      </Collapsible.Content>
+      {pinned && <div className="flex flex-col gap-1 pt-1">{card(pinned)}</div>}
+      {rest.length > 0 && (
+        <Collapsible.Trigger className="flex h-7 items-center gap-1 rounded px-3 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
           {showAll ? "Show less" : `Show ${hiddenCount} more`}
-        </button>
+        </Collapsible.Trigger>
       )}
-    </>
+    </Collapsible.Root>
   );
 }
 
