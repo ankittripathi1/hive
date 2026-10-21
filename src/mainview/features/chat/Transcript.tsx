@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, Check, Copy, Pencil, Undo2 } from "lucide-react";
 import type { Block, ProviderInfo, TurnActivity } from "../../../shared/bee";
 import { modelName } from "@/shared/format";
+import { Button } from "@/shared/ui/button";
+import { cn } from "@/shared/utils";
 import { BlockRow } from "./BlockRow";
 import { ChatMinimap } from "./ChatMinimap";
 import { Thinking } from "./Thinking";
@@ -128,9 +130,9 @@ export function Transcript({ blocks, busy, draft, empty, providers = [], session
       </div>
       <ChatMinimap viewport={viewport} labels={labels} />
       <div data-visible={newActivity} aria-hidden={!newActivity} className="hive-new-activity pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
-          <button disabled={!newActivity} tabIndex={newActivity ? 0 : -1} onClick={jumpToLatest} className={`${newActivity ? "pointer-events-auto" : "pointer-events-none"} flex items-center gap-2 rounded-full border bg-popover px-3 py-2 text-xs font-medium shadow-md focus-visible:outline-2 focus-visible:outline-ring`}>
+          <Button variant="outline" size="sm" rounded disabled={!newActivity} tabIndex={newActivity ? 0 : -1} onClick={jumpToLatest} className={cn(newActivity ? "pointer-events-auto" : "pointer-events-none", "bg-popover text-xs shadow-md")}>
             New activity <ArrowDown aria-hidden className="size-3.5" />
-          </button>
+          </Button>
       </div>
     </div>
   );
@@ -195,12 +197,12 @@ function UserMessage({ block, index, onRewind, onEdit }: UserProps) {
         ) : (
           <span className="mr-auto text-xs text-muted-foreground">Everything after this message is removed. Changed files stay.</span>
         )}
-        <button type="button" disabled={sending} onClick={() => setEditing(null)} className="h-7 rounded-md px-2.5 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+        <Button type="button" variant="ghost" size="xs" className="h-7 px-2.5" disabled={sending} onClick={() => setEditing(null)}>
           Cancel
-        </button>
-        <button type="button" disabled={sending || !editing.trim()} onClick={() => void send()} className="h-7 rounded-md bg-primary px-2.5 text-xs text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50">
+        </Button>
+        <Button type="button" size="xs" className="h-7 px-2.5" disabled={sending || !editing.trim()} onClick={() => void send()}>
           {sending ? "Sending…" : "Send"}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -225,28 +227,31 @@ function MessageActions({ block, onRewind, onEdit }: ActionsProps) {
     return () => clearTimeout(timer);
   }, [copied]);
 
-  const button = "flex h-6 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
   return (
     <div className={`flex items-center gap-0.5 ${block.kind === "user" ? "justify-end" : ""}`}>
       <div className={`flex items-center gap-0.5 ${confirming || error ? "" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"}`}>
-        <button
+        <Button
           type="button"
-          className={button}
+          variant="quiet"
+          size="xs"
+          className="px-1.5"
           aria-label="Copy message"
           title="Copy"
           onClick={() => navigator.clipboard.writeText(block.text).then(() => setCopied(true))}
         >
           {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-        </button>
+        </Button>
         {onEdit && (
-          <button type="button" className={button} aria-label="Edit message" title="Edit and send again" onClick={onEdit}>
+          <Button type="button" variant="quiet" size="xs" className="px-1.5" aria-label="Edit message" title="Edit and send again" onClick={onEdit}>
             <Pencil className="size-3.5" />
-          </button>
+          </Button>
         )}
         {onRewind && (
-          <button
+          <Button
             type="button"
-            className={`${button} ${confirming ? "bg-destructive/10 text-destructive hover:bg-destructive/15 hover:text-destructive" : ""}`}
+            variant="quiet"
+            size="xs"
+            className={cn("px-1.5", confirming && "bg-destructive/10 text-destructive hover:bg-destructive/15 hover:text-destructive")}
             title="Remove this message and everything after it, then edit it in the composer. Changed files stay as they are."
             onBlur={() => setConfirming(false)}
             onClick={async () => {
@@ -262,7 +267,7 @@ function MessageActions({ block, onRewind, onEdit }: ActionsProps) {
           >
             <Undo2 className="size-3.5" />
             {confirming ? "Rewind to here?" : "Rewind"}
-          </button>
+          </Button>
         )}
       </div>
       {error && <span role="alert" className="text-xs text-destructive">{error}</span>}

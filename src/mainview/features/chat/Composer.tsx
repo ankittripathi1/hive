@@ -567,9 +567,9 @@ export function Composer({
               Open Privacy Settings
             </Button>
           )}
-          <button className="ml-auto text-muted-foreground hover:text-foreground" aria-label="Dismiss" onClick={dictation.clearError}>
+          <Button variant="quiet" size="icon-xs" className="ml-auto size-5" aria-label="Dismiss" onClick={dictation.clearError}>
             <X className="size-3" />
-          </button>
+          </Button>
         </p>
       )}
     </div>

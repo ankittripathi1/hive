@@ -7,6 +7,7 @@ import remarkGfm from "remark-gfm";
 import { CITATION_TAG, remarkCitations } from "./citations";
 import { InlineCitation } from "./InlineCitation";
 import { rpc } from "@/rpc";
+import { Button } from "@/shared/ui/button";
 
 // Shared document typography with room between paragraphs and sections.
 const components: Components = {
@@ -53,11 +54,13 @@ function CodeBlock({ children }: React.ComponentProps<"pre">) {
   return (
     <div className="mb-2 min-w-0 rounded-md bg-muted last:mb-0">
       <div className="flex justify-end px-2 pt-1.5">
-        <button
+        <Button
           type="button"
+          variant="quiet"
+          size="xs"
           aria-label="Copy code block"
           title="Copy code block"
-          className="flex h-6 items-center gap-1 rounded px-1.5 text-xs text-muted-foreground hover:bg-background/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          className="px-1.5 font-normal hover:bg-background/60"
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(code.current?.textContent ?? "");
@@ -69,7 +72,7 @@ function CodeBlock({ children }: React.ComponentProps<"pre">) {
         >
           {status === "copied" ? <Check aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}
           <span role="status">{status === "copied" ? "Copied" : status === "error" ? "Couldn't copy. Try again" : "Copy"}</span>
-        </button>
+        </Button>
       </div>
       <pre ref={code} className="overflow-x-auto px-4 pt-1 pb-4 font-mono text-xs">{children}</pre>
     </div>

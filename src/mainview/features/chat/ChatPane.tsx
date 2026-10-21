@@ -278,9 +278,9 @@ export function ChatPane({
   return (
     <main className="hive-chat-pane relative flex min-h-0 min-w-0 flex-1 flex-col">
       {!!bee?.transcriptStart && (
-        <button type="button" onClick={() => setShowHistory((v) => !v)} className="mx-auto mt-2 rounded-md px-3 py-1 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+        <Button type="button" variant="quiet" size="xs" className="mx-auto mt-2 px-3 font-normal" onClick={() => setShowHistory((v) => !v)}>
           {showHistory ? "Hide earlier messages" : "Show saved messages from before /clear"}
-        </button>
+        </Button>
       )}
       <Transcript
         providers={providers}

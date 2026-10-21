@@ -5,6 +5,7 @@ import type { ProviderId, ProviderInfo } from "../../../shared/bee";
 import { ProviderIcon } from "@/shared/ProviderIcon";
 import { modelSelectionBlockedReason } from "./modelSelection";
 import { cn } from "@/shared/utils";
+import { Button } from "@/shared/ui/button";
 import { refreshProviders } from "@/rpc";
 
 type Props = {
@@ -214,10 +215,9 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
                         }}
                         className="h-7 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
                       />
-                      <button type="button" aria-label="Refresh models" title="Refresh models" disabled={refreshing}
-                        onClick={refresh} className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+                      <Button type="button" variant="quiet" size="icon-xs" aria-label="Refresh models" title="Refresh models" disabled={refreshing} onClick={refresh}>
                         <RefreshCw aria-hidden="true" className={cn("size-3.5", refreshing && "motion-safe:animate-spin")} />
-                      </button>
+                      </Button>
                     </div>
                     <div
                       ref={modelList}
