@@ -30,8 +30,11 @@ import { Composer } from "./Composer";
 import { PermissionPrompt } from "./PermissionPrompt";
 import { Transcript } from "./Transcript";
 import { useBeeDraft } from "./useBees";
+import { ConversationTodos } from "./ConversationTodos";
+import { changeTodos, conversationTodosSchema, type ConversationTodo, type TodoChange } from "../../../shared/conversationTodos";
 
 type Props = {
+  draftKey?: string;
   active?: boolean;
   bee?: Bee; // undefined for a new session that hasn't started yet
   cwd: string; // the project folder, or ~/.hive for the Queen
@@ -49,6 +52,7 @@ type Props = {
 // start. The first message of a new session creates the bee with the
 // provider, model and workspace picked in the composer.
 export function ChatPane({
+  draftKey,
   active = true,
   bee,
   cwd,
@@ -84,6 +88,17 @@ export function ChatPane({
     initialPrompt ? { text: initialPrompt, images: [] } : undefined,
   );
   const [suggestion, setSuggestion] = useState<{ text: string }>();
+  const todoDraftKey = `hive-discussion-draft:${cwd}:${draftKey ?? "new"}`;
+  const [draftTodos, setDraftTodos] = useState<ConversationTodo[]>(() => {
+    try { return conversationTodosSchema.parse(JSON.parse(localStorage.getItem(todoDraftKey) ?? "[]")); }
+    catch { return []; }
+  });
+  async function updateTodo(change: TodoChange) {
+    if (bee) { await rpc.request.updateTodos({ beeId: bee.id, change }); return; }
+    const next = changeTodos(draftTodos, change);
+    localStorage.setItem(todoDraftKey, JSON.stringify(next));
+    setDraftTodos(next);
+  }
   useEffect(() => setShowHistory(false), [bee?.id, bee?.transcriptStart]);
   const isQueen = bee?.role === "queen";
   const loadCommands = useCallback(
@@ -132,7 +147,8 @@ export function ChatPane({
     }
     if (/^\s*\/compact(?:\s|$)/.test(text))
       throw new Error("Send a message before compacting this session.");
-    const created = await rpc.request.createBee({ cwd, provider, model, effort, access, worktree });
+    const created = await rpc.request.createBee({ cwd, provider, model, effort, access, worktree, todos: draftTodos });
+    localStorage.removeItem(todoDraftKey);
     onCreated(created);
     await handleCommand(await rpc.request.sendMessage({ beeId: created.id, text, images }));
   }
@@ -260,7 +276,7 @@ export function ChatPane({
   );
 
   return (
-    <main className="hive-chat-pane flex min-h-0 min-w-0 flex-1 flex-col">
+    <main className="hive-chat-pane relative flex min-h-0 min-w-0 flex-1 flex-col">
       {!!bee?.transcriptStart && (
         <button type="button" onClick={() => setShowHistory((v) => !v)} className="mx-auto mt-2 rounded-md px-3 py-1 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
           {showHistory ? "Hide earlier messages" : "Show saved messages from before /clear"}
@@ -295,6 +311,7 @@ export function ChatPane({
         </div>
       )}
 
+      <ConversationTodos sessionKey={bee?.id ?? todoDraftKey} items={bee ? bee.todos ?? [] : draftTodos} active={active} onChange={updateTodo} onDiscuss={(text) => setSuggestion({ text: `Let's discuss this topic: ${text}\nHelp me think it through before implementing anything.` })} />
       {bee && composer}
       <Dialog.Root open={savedSessions !== null} onOpenChange={(open) => { if (!open) setSavedSessions(null); }}>
         <Dialog.Portal>

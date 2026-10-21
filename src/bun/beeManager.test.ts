@@ -405,6 +405,41 @@ test("a late title cannot overwrite a manual rename", async () => {
   expect(f.manager.find(f.bee.id)!.title).toBe("Keep this name");
 });
 
+test("conversation topics persist independently and agent tools are scoped to their own conversation", async () => {
+  const f = fixture();
+  const other = f.manager.create("/private/tmp", "codex", "test-model");
+  f.manager.updateTodos(f.bee.id, { action: "add", text: "  Discuss storage choices  " });
+  f.manager.send(f.bee.id, "Let's discuss the first topic");
+  const tools = f.starts[0].extras!.tools!;
+  const read = tools.find((tool) => tool.name === "read_todos")!;
+  const update = tools.find((tool) => tool.name === "update_todos")!;
+  const [first] = JSON.parse(await read.run({}));
+  expect(first.text).toBe("Discuss storage choices");
+  await update.run({ change: { action: "add", text: "Compare navigation options" } });
+  // A UI addition made between agent reads must survive the agent's next change.
+  f.manager.updateTodos(f.bee.id, { action: "add", text: "Remember keyboard shortcuts" });
+  await update.run({ change: { action: "check", id: first.id, done: true } });
+  const topics = f.manager.find(f.bee.id)!.todos!;
+  expect(topics).toHaveLength(3);
+  expect(topics[0].done).toBe(true);
+  expect(f.manager.find(other.id)!.todos ?? []).toEqual([]);
+  expect(f.store.loadAll().find((bee) => bee.id === f.bee.id)!.todos).toEqual(topics);
+  expect(f.manager.find(f.bee.id)!.blocks[0]).toMatchObject({ text: "Let's discuss the first topic" });
+  expect(f.sent[0]).toContain("Discussion topics".toLowerCase());
+  f.manager.updateTodos(f.bee.id, { action: "edit", id: first.id, text: "Revisit storage" });
+  f.manager.updateTodos(f.bee.id, { action: "remove", id: first.id });
+  expect(() => f.manager.updateTodos(f.bee.id, { action: "check", id: first.id, done: true })).toThrow("removed");
+});
+
+test("draft topics move into a saved conversation and invalid changes leave them intact", () => {
+  const f = fixture();
+  const draft = [{ id: "draft-topic", text: "An undecided idea", done: false }];
+  const bee = f.manager.create("/private/tmp", "claude", "test-model", { todos: draft });
+  expect(f.store.loadAll().find((saved) => saved.id === bee.id)!.todos).toEqual(draft);
+  expect(() => f.manager.updateTodos(bee.id, { action: "add", text: "  " })).toThrow();
+  expect(f.manager.find(bee.id)!.todos).toEqual(draft);
+});
+
 test("attention covers finished turns and error exits, but not a stop the user asked for", () => {
   const f = fixture();
   const reasons: string[] = [];

@@ -151,8 +151,8 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
         return bees.listLimits();
       },
       refreshLimits: () => bees.refreshLimits(true),
-      createBee: ({ cwd, provider, model, effort, access, worktree }) =>
-        bees.create(cwd, provider, model, { effort, access, worktree }),
+      createBee: ({ cwd, provider, model, effort, access, worktree, todos }) =>
+        bees.create(cwd, provider, model, { effort, access, worktree, todos }),
       mergeBee: ({ beeId }) => bees.merge(beeId),
       archiveBee: ({ beeId }) => bees.archive(beeId),
       unarchiveBee: ({ beeId }) => bees.unarchive(beeId),
@@ -196,6 +196,7 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       },
       // Only for projects in the sidebar, since these run git and gh there.
       listTasks: ({ cwd }) => listTasks(project(cwd)),
+      updateTodos: ({ beeId, change }) => bees.updateTodos(beeId, change),
       readProjectFile: ({ cwd, path }) => readProjectFile(gitFolder(cwd).cwd, path),
       gitStatus: ({ cwd }) => gitStatus(gitFolder(cwd).cwd),
       gitBranchChanges: async ({ cwd }) => {

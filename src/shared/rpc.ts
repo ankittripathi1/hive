@@ -20,6 +20,7 @@ import type { ChangeList, GitChange, GitCommit, GitStatus } from "./git";
 import type { NoteEntry } from "./notes";
 import type { HiveSkill, SkillEdit } from "./skills";
 import type { TaskSourceResult } from "./tasks";
+import type { ConversationTodo, TodoChange } from "./conversationTodos";
 
 // Which folder a notes request is about. Bun maps it to the folder in the settings.
 export type NotesKind = "notes" | "docs";
@@ -55,6 +56,7 @@ export type HiveRPC = {
           effort?: string;
           access: Access;
           worktree: boolean;
+          todos?: ConversationTodo[];
         };
         response: Bee;
       };
@@ -93,6 +95,7 @@ export type HiveRPC = {
       openInEditor: { params: { path: string }; response: void }; // a folder or file, in the user's editor
       readProjectFile: { params: { cwd: string; path: string }; response: string }; // bounded text preview within a project or worktree
       listTasks: { params: { cwd: string }; response: TaskSourceResult[] }; // Tatr tasks and GitHub issues; cwd must be a project
+      updateTodos: { params: { beeId: string; change: TodoChange }; response: ConversationTodo[] };
       // Source control for the Changes tab. cwd must be a project or a worktree bee's folder.
       gitStatus: { params: { cwd: string }; response: GitStatus };
       gitBranchChanges: { params: { cwd: string }; response: GitChange[] }; // a worktree's commits since its base

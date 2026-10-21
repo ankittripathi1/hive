@@ -121,6 +121,7 @@ export type Bee = {
   access: Access;
   providerSessionId?: string; // the CLI's own session id, used for --resume
   blocks: Block[];
+  todos?: import("./conversationTodos").ConversationTodo[]; // discussion topics, independent of implementation tasks
   contextStart?: number; // messages before the latest context reset stay out of handoffs
   transcriptStart?: number; // /clear hides earlier blocks without deleting saved history
   busy: boolean; // a turn is running

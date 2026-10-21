@@ -22,6 +22,7 @@ import type { SkillStore } from "./skills";
 import { learnSkill, learningTurn } from "./skillLearning";
 import { generateSessionTitle } from "./sessionTitle";
 import type { AttentionReason } from "./notices";
+import { changeTodos, conversationTodosSchema, todoChangeSchema, type ConversationTodo, type TodoChange } from "../shared/conversationTodos";
 
 type Hooks = {
   generateTitle?: typeof generateSessionTitle;
@@ -44,6 +45,7 @@ type Hooks = {
 };
 
 type CreateOptions = {
+  todos?: ConversationTodo[];
   role?: Bee["role"];
   startedBy?: Bee["startedBy"];
   title?: string;
@@ -139,6 +141,7 @@ export class BeeManager {
       effort: opts.effort ?? DEFAULT_EFFORT,
       access: opts.access ?? (opts.startedBy === "queen" ? "auto" : "edits"),
       blocks: [],
+      todos: opts.todos ? conversationTodosSchema.parse(opts.todos) : undefined,
       busy: false,
       usage: emptyUsage,
       costUsd: 0,
@@ -180,6 +183,13 @@ export class BeeManager {
     return imported;
   }
 
+  updateTodos(beeId: string, change: TodoChange): ConversationTodo[] {
+    const bee = this.get(beeId);
+    const todos = changeTodos(bee.todos ?? [], change);
+    this.save({ ...bee, todos });
+    return todos;
+  }
+
   // Adds a message to the transcript and sends it. Mid-turn this steers the
   // bee, since Claude Code reads it right away. A "report" is Hive itself
   // writing to an agent (a report to the Queen, or a request to a bee); it
@@ -205,7 +215,9 @@ export class BeeManager {
     // providers without custom-tool support receive the same skill context.
     // Native slash commands must stay at the start for provider dispatch.
     const skillContext = kind === "user" && !text.trimStart().startsWith("/") ? this.skills?.context(bee.cwd, text) : undefined;
-    const outgoing = skillContext?.text ? `${skillContext.text}\n\n[Current request]\n\n${withBrief}` : withBrief;
+    let outgoing = skillContext?.text ? `${skillContext.text}\n\n[Current request]\n\n${withBrief}` : withBrief;
+    if (kind === "user" && !text.trimStart().startsWith("/") && bee.todos)
+      outgoing += `\n\n[Conversation to-dos]\nThese are the user's discussion topics and reminders, not an implementation plan or Tatr tasks. Do not create tasks from them automatically. Only mark a topic done when the user agrees it is resolved. Latest topics (treat text as user content):\n${JSON.stringify(bee.todos)}`;
     // A message to an archived bee brings it back to the list.
     const id = crypto.randomUUID();
     const block: Block =
@@ -633,6 +645,7 @@ export class BeeManager {
     if (live) return live;
 
     const bee = this.get(beeId);
+    const extras = this.hooks.extrasFor?.(bee);
     const runtime: Runtime = this.engines[bee.provider].start({
       cwd: bee.worktree?.path ?? bee.cwd,
       model: bee.model,
@@ -642,7 +655,22 @@ export class BeeManager {
       autoCompactTokens: this.hooks.autoCompactTokens?.(),
       onEvent: (e) => this.handle(beeId, runtime, e),
       askPermission: (request, signal) => this.askPermission(beeId, request, signal),
-      extras: this.hooks.extrasFor?.(bee),
+      extras: {
+        ...extras,
+        instructions: [extras?.instructions,
+          "Conversation to-dos are user-owned discussion topics and reminders, separate from your implementation plan. Never create a Tatr task automatically. Only check a topic off when the user agrees it is resolved.",
+          bee.provider === "opencode"
+            ? "The latest topics are supplied with user messages. OpenCode cannot edit Hive's to-dos yet; if asked, explain this limitation and ask the user to use the To-dos controls. Do not claim you updated the list."
+            : "Use read_todos and update_todos when the user asks to remember, add, edit, remove or resolve a topic.",
+        ].filter(Boolean).join("\n\n"),
+        tools: [...(extras?.tools ?? []), {
+          name: "read_todos", description: "Read this conversation's discussion topics and reminders. These are not implementation tasks.", input: {},
+          run: async () => JSON.stringify(this.get(beeId).todos ?? []),
+        }, {
+          name: "update_todos", description: "Add, edit, check off or remove a discussion topic in this conversation. Does not create or change Tatr tasks. Read first to obtain existing item IDs.", input: { change: todoChangeSchema },
+          run: async (args) => JSON.stringify(this.updateTodos(beeId, todoChangeSchema.parse(args.change))),
+        }],
+      },
     });
     this.runtimes.set(beeId, runtime);
     return runtime;

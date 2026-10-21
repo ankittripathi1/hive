@@ -12,3 +12,19 @@ but i want to go deep in the first step and understand how that is done and what
 In this scenario the lists of stps which we want to do goes so much above the chat we have to scroll up to go and get the step2
 
 with this feature the agent can add this in the todos and mark them done when i have dicussed it with agent and implemented the step.
+
+## Agreed behavior — 2026-10-16
+
+These are conversation-owned discussion topics and reminders, not the agent's implementation checklist. Adding a topic never creates a Tatr task. Discussion topics can exist before a feature is finalized, independently of any task selected in the Tasks tab.
+
+- [x] Store discussion topics with each conversation; preserve draft topics before the first message.
+- [x] Show a floating panel at the top right, with a persistent To-dos button to reopen it.
+- [x] Keep the empty panel hidden until opened; reveal newly added topics without moving the composer.
+- [x] Let the user add, edit, delete, discuss, check and uncheck topics.
+- [x] Give Codex, Claude and Ollama conversation-scoped tools to read and update topics, and supply current topics in message context.
+- [x] Stop automatically pinning Tatr tasks or injecting task-closing instructions from this UI.
+- [x] Verify persistence, agent/UI changes, validation and conversation isolation with focused tests.
+- [ ] Add agent editing support in OpenCode (its adapter does not expose Hive's custom tools; manual controls and topic context work).
+- [ ] Verify floating-panel interactions visually in the running desktop app after loading the new Bun backend.
+
+Implementation remains open for the two items above. Existing Tatr task files and their checklists are preserved; they are not automatically imported into discussion topics.
