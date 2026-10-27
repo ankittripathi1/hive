@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { DEFAULT_MODELS, type Config, type SettingsChange } from "../shared/config";
+import { AUTO_SETTLE_MAX_HOURS, AUTO_SETTLE_MIN_HOURS, DEFAULT_MODELS, type Config, type SettingsChange } from "../shared/config";
 
 export type { Config };
 
@@ -29,6 +29,7 @@ const defaults: Config = {
   defaultAccess: "edits",
   autoCompactTokens: 200_000,
   autoLearnSkills: true,
+  autoSettleHours: 72,
   notifications: true,
   dictationKey: "Alt+Space",
   dictationMode: "hold",
@@ -69,6 +70,9 @@ export async function changeSettings(config: Config, change: SettingsChange): Pr
   if (change.windowBlurAmount !== undefined &&
       (!Number.isFinite(change.windowBlurAmount) || change.windowBlurAmount < 0 || change.windowBlurAmount > 100))
     throw new Error("Blur amount must be between 0% and 100%.");
+  const hours = change.autoSettleHours;
+  if (hours != null && !(hours >= AUTO_SETTLE_MIN_HOURS && hours <= AUTO_SETTLE_MAX_HOURS))
+    throw new Error("Settle idle sessions after 1 hour to 90 days.");
   Object.assign(config, change);
   mkdirSync(config.notesDir, { recursive: true });
   mkdirSync(config.docsDir, { recursive: true });

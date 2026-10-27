@@ -468,3 +468,18 @@ test("attention covers finished turns and error exits, but not a stop the user a
   f.starts.at(-1)!.onEvent({ type: "exited", code: 1 });
   expect(reasons).toEqual(["turn_done", "failed"]);
 });
+
+test("the inbox outcome is kept until seen, and marking it seen keeps the session's time", () => {
+  const f = fixture();
+  f.manager.send(f.bee.id, "first");
+  f.starts.at(-1)!.onEvent({ type: "turn_done", usage: emptyUsage, costUsd: 0 });
+  const done = f.manager.find(f.bee.id)!;
+  expect(done.lastTurn).toMatchObject({ outcome: "done" });
+  f.manager.markSeen(f.bee.id);
+  const seen = f.manager.find(f.bee.id)!;
+  expect(seen.seenAt).toBeGreaterThanOrEqual(done.lastTurn!.at);
+  expect(seen.updatedAt).toBe(done.updatedAt);
+  f.manager.send(f.bee.id, "second");
+  f.starts.at(-1)!.onEvent({ type: "exited", code: 1 });
+  expect(f.manager.find(f.bee.id)!.lastTurn).toMatchObject({ outcome: "failed" });
+});

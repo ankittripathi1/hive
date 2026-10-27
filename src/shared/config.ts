@@ -57,6 +57,7 @@ export type Config = {
   // Claude accepts 100k to 1M. Applies to sessions started after a change.
   autoCompactTokens: number;
   autoLearnSkills: boolean; // background reflection after substantive worker turns
+  autoSettleHours: number | null; // idle sessions settle after this many hours; null turns it off
   notifications: boolean; // macOS notices when a bee finishes, needs an answer, or fails
   dictationKey: string; // the dictation key, like "Alt+Space"; see lib/shortcut.ts
   dictationMode: DictationMode;
@@ -80,6 +81,8 @@ export type DictationEvent =
 
 export const AUTO_COMPACT_MIN = 100_000;
 export const AUTO_COMPACT_MAX = 1_000_000;
+export const AUTO_SETTLE_MIN_HOURS = 1;
+export const AUTO_SETTLE_MAX_HOURS = 90 * 24;
 
 // The settings the Settings page can change.
 export type SettingsChange = Partial<Omit<Config, "projects">>;

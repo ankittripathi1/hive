@@ -68,6 +68,9 @@ export type HiveRPC = {
       mergeBee: { params: { beeId: string }; response: string }; // returns what happened, in a sentence
       archiveBee: { params: { beeId: string }; response: void };
       unarchiveBee: { params: { beeId: string }; response: void };
+      settleBee: { params: { beeId: string }; response: void };
+      unsettleBee: { params: { beeId: string }; response: void };
+      pinBee: { params: { beeId: string; pinned: boolean }; response: void };
       exportBee: { params: { beeId: string }; response: string }; // writes Markdown to Downloads, returns the path
       deleteBee: { params: { beeId: string }; response: void };
       sendMessage: {
@@ -131,6 +134,7 @@ export type HiveRPC = {
     };
     messages: {
       viewingBee: { beeId: string | null }; // the session open in the UI, for skipping notices about it
+      markSeen: { beeIds: string[] }; // clears finished and failed turns from the attention inbox
     };
   }>;
   webview: RPCSchema<{

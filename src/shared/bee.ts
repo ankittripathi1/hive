@@ -133,7 +133,15 @@ export type Bee = {
   permissionRequests: PermissionRequest[]; // tool calls waiting for the user's answer
   worktree?: Worktree; // set when the bee works on its own branch instead of in cwd
   handoffBrief?: string; // after a provider switch: a summary sent with the next message
-  archived: boolean; // done, like after its branch was merged; hidden from the sidebar
+  archived: boolean; // put away by hand; hidden from the sidebar unless asked for
+  pinned?: boolean; // stays at the top of its list and never settles by itself
+  // When the session settled: done for now, so it moves to the folded
+  // "Settled" group. It settles by hand, after a merge, or after being idle.
+  // The next message brings it back.
+  settledAt?: number;
+  keepActive?: boolean; // unsettled by hand, so it doesn't settle by itself again until the next message
+  lastTurn?: { outcome: "done" | "failed"; at: number }; // how the latest turn ended; unset while none has
+  seenAt?: number; // when the user last viewed the bee after a turn ended; lastTurn after it is unseen
   createdAt: number; // ms since epoch
   updatedAt: number; // ms since epoch, changes on every update
 };

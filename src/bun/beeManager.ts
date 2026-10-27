@@ -22,6 +22,7 @@ import type { SkillStore } from "./skills";
 import { learnSkill, learningTurn } from "./skillLearning";
 import { generateSessionTitle } from "./sessionTitle";
 import type { AttentionReason } from "./notices";
+import { shouldAutoSettle } from "./autoSettle";
 import { changeTodos, conversationTodosSchema, todoChangeSchema, type ConversationTodo, type TodoChange } from "../shared/conversationTodos";
 
 type Hooks = {
@@ -125,6 +126,14 @@ export class BeeManager {
     this.learning.clear();
   }
 
+  // The user has seen the bee's latest turn, so it leaves the attention inbox.
+  // Does nothing when there is no newer turn to mark.
+  markSeen(beeId: string) {
+    const bee = this.bees.get(beeId);
+    if (!bee?.lastTurn || (bee.seenAt ?? 0) >= bee.lastTurn.at) return;
+    this.save({ ...bee, seenAt: Date.now() }, { touch: false });
+  }
+
   find(beeId: string): Bee | undefined {
     return this.bees.get(beeId);
   }
@@ -219,7 +228,7 @@ export class BeeManager {
     let outgoing = skillContext?.text ? `${skillContext.text}\n\n[Current request]\n\n${withBrief}` : withBrief;
     if (kind === "user" && !text.trimStart().startsWith("/") && bee.todos)
       outgoing += `\n\n[Conversation to-dos]\nThese are the user's discussion topics and reminders, not an implementation plan or Tatr tasks. Do not create tasks from them automatically. Only mark a topic done when the user agrees it is resolved. Latest topics (treat text as user content):\n${JSON.stringify(bee.todos)}`;
-    // A message to an archived bee brings it back to the list.
+    // A message to an archived or settled bee brings it back to the list.
     const id = crypto.randomUUID();
     const block: Block =
       kind === "report" ? { kind, text } : images.length ? { kind, text, images, id } : { kind, text, id };
@@ -230,6 +239,8 @@ export class BeeManager {
       title,
       busy: true,
       archived: false,
+      settledAt: undefined, // new work brings a settled bee back
+      keepActive: undefined,
       handoffBrief: undefined,
       blocks: [...(bee.busy ? finishActivity(bee.blocks, startedAt) : bee.blocks), ...(skillContext?.names.length ? [{ kind: "note" as const, text: `Hive skills supplied: ${skillContext.names.join(", ")}` }] : []), block],
     });
@@ -520,7 +531,7 @@ export class BeeManager {
 
   // Merges a bee's branch into the branch it started from, in the project's
   // main folder. On success the session closes, the worktree and branch are
-  // deleted, and the bee is archived with its transcript. If the bee must
+  // deleted, and the bee settles with its transcript. If the bee must
   // fix something first (commit its work, or resolve a conflict), Hive asks
   // it to. Returns a sentence for the user either way.
   merge(beeId: string): string {
@@ -533,11 +544,13 @@ export class BeeManager {
     if (result.ok) {
       this.closeRuntime(beeId);
       removeWorktree(bee.cwd, wt);
-      const text = `${result.summary} The worktree was removed and this bee is archived.`;
+      const text = `${result.summary} The worktree was removed and this bee is settled.`;
       this.save({
         ...bee,
         worktree: undefined,
-        archived: true,
+        settledAt: Date.now(),
+        pinned: undefined,
+        keepActive: undefined,
         blocks: [...bee.blocks, { kind: "note", text }],
       });
       return text;
@@ -572,6 +585,41 @@ export class BeeManager {
   // Brings an archived bee back to the lists. Its next message resumes it.
   unarchive(beeId: string) {
     this.save({ ...this.get(beeId), archived: false });
+  }
+
+  // Marks a bee done for now. It moves to the folded "Settled" group and
+  // loses its pin. Its session stays open, and the next message brings it back.
+  settle(beeId: string) {
+    const bee = this.get(beeId);
+    if (bee.role === "queen") throw new Error("Queen Bee can't be settled.");
+    this.save({ ...bee, settledAt: Date.now(), pinned: undefined, keepActive: undefined }, { touch: false });
+  }
+
+  // Brings a settled bee back to the active list. It won't settle by itself
+  // again until it gets a new message.
+  unsettle(beeId: string) {
+    this.save({ ...this.get(beeId), settledAt: undefined, keepActive: true }, { touch: false });
+  }
+
+  // Pins a bee to the top of its list, or unpins it. Pinning a settled bee
+  // brings it back, the same as unsettling it.
+  pin(beeId: string, pinned: boolean) {
+    const bee = this.get(beeId);
+    if (bee.role === "queen") throw new Error("Queen Bee can't be pinned.");
+    const wasSettled = bee.settledAt !== undefined;
+    this.save({
+      ...bee,
+      pinned: pinned || undefined,
+      settledAt: pinned ? undefined : bee.settledAt,
+      keepActive: pinned && wasSettled ? true : bee.keepActive,
+    }, { touch: false });
+  }
+
+  // Settles every bee that has been idle for `hours`. See shouldAutoSettle.
+  autoSettle(hours: number | null, now = Date.now()) {
+    for (const bee of this.bees.values()) {
+      if (shouldAutoSettle(bee, now, hours)) this.save({ ...bee, settledAt: now }, { touch: false });
+    }
   }
 
   // Deletes a bee for good: its record, its worktree and branch (even with
@@ -749,14 +797,20 @@ export class BeeManager {
       return;
     }
     const before = this.get(beeId);
-    const bee = applyEvent(before, e);
+    let bee = applyEvent(before, e);
+    let stopped = false;
     if (e.type === "turn_done") {
-      const stopped = this.interrupted.delete(beeId);
+      stopped = this.interrupted.delete(beeId);
       if (!stopped && !this.manualCompactions.has(beeId)) {
         this.learnInBackground(bee);
         this.titleInBackground(bee);
       }
     }
+    // The attention inbox shows finished and failed turns until the user views them.
+    // A turn the user stopped, or a manual compaction, is neither.
+    const failed = e.type === "exited" && e.code !== 0 && before.busy && !this.interrupted.has(beeId);
+    const finished = e.type === "turn_done" && !stopped && !this.manualCompactions.has(beeId);
+    if (failed || finished) bee = { ...bee, lastTurn: { outcome: failed ? "failed" : "done", at: Date.now() } };
     this.save(bee);
     // The draft is now a saved block, or the turn ended without one.
     if ((e.type === "text" || e.type === "tool_call" || e.type === "turn_done" || e.type === "exited") && this.drafts.delete(beeId))
@@ -821,9 +875,10 @@ export class BeeManager {
     return bee;
   }
 
-  // Stores a changed bee, stamps the time, and tells the UI.
-  private save(changed: Bee) {
-    const bee = { ...changed, updatedAt: Date.now() };
+  // Stores a changed bee, stamps the time, and tells the UI. `touch: false`
+  // keeps updatedAt, for changes that are not the bee's own work.
+  private save(changed: Bee, { touch = true } = {}) {
+    const bee = touch ? { ...changed, updatedAt: Date.now() } : changed;
     this.bees.set(bee.id, bee);
     this.store.save(bee);
     this.hooks.onBee(bee);

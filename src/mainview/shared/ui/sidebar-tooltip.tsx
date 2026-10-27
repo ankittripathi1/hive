@@ -3,9 +3,11 @@ import { Tooltip } from "radix-ui";
 
 // Portals keep icon labels visible outside the rail's scrolling region.
 // Inverted colors, like ChaiUI's tooltip.
-export function SidebarTooltip({ label, children, enabled = true }: { label: string; children: ReactElement; enabled?: boolean }) {
+// Pass `delay` (ms) for tooltips on big rows. Each one then waits the full
+// delay, so moving the mouse down a list doesn't pop up every label.
+export function SidebarTooltip({ label, children, enabled = true, delay }: { label: string; children: ReactElement; enabled?: boolean; delay?: number }) {
   if (!enabled) return children;
-  return (
+  const tooltip = (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
       <Tooltip.Portal>
@@ -14,5 +16,11 @@ export function SidebarTooltip({ label, children, enabled = true }: { label: str
         </Tooltip.Content>
       </Tooltip.Portal>
     </Tooltip.Root>
+  );
+  if (delay === undefined) return tooltip;
+  return (
+    <Tooltip.Provider delayDuration={delay} skipDelayDuration={0}>
+      {tooltip}
+    </Tooltip.Provider>
   );
 }

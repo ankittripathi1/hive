@@ -24,19 +24,21 @@ import { cn } from "@/shared/utils";
 import {
   AUTO_COMPACT_MAX,
   AUTO_COMPACT_MIN,
+  AUTO_SETTLE_MAX_HOURS,
+  AUTO_SETTLE_MIN_HOURS,
   type Config,
   type SettingsChange,
   type Theme,
   type UiFont,
   UI_FONTS,
   UI_SIZES,
-} from "../../../shared/config";
-import { paletteFor, PALETTES } from "../../../shared/themes";
+} from "@shared/config";
+import { paletteFor, PALETTES } from "@shared/themes";
 import {
   ACCESS_LABELS,
   type Access,
   type ProviderInfo,
-} from "../../../shared/bee";
+} from "@shared/bee";
 import { rpc } from "@/rpc";
 import { DictationSettings } from "@/features/dictation/DictationSettings";
 import { SkillsSettings } from "./SkillsSettings";
@@ -108,6 +110,14 @@ export function SettingsPage({
       !(compactAt >= AUTO_COMPACT_MIN && compactAt <= AUTO_COMPACT_MAX)
     ) {
       setError("Compact context at must be between 100k and 1000k tokens.");
+      return;
+    }
+    const settleAfter = change.autoSettleHours;
+    if (
+      settleAfter != null &&
+      !(settleAfter >= AUTO_SETTLE_MIN_HOURS && settleAfter <= AUTO_SETTLE_MAX_HOURS)
+    ) {
+      setError("Settle idle sessions after 1 hour to 90 days.");
       return;
     }
     setBusy(true);
@@ -482,6 +492,19 @@ export function SettingsPage({
                     )}
                   </Field>
                   <Field
+                    label="Settle idle sessions after"
+                    hint="Sessions with no activity for this long move to the folded Settled group in the sidebar. Pinned sessions and ones that are working or waiting for you stay. A new message brings a session back. 1 hour to 90 days."
+                  >
+                    {(id, hint) => (
+                      <AutoSettleInput
+                        id={id}
+                        hint={hint}
+                        hours={value.autoSettleHours}
+                        onChange={(hours) => change("autoSettleHours", hours)}
+                      />
+                    )}
+                  </Field>
+                  <Field
                     label="Notify me"
                     hint="Show a macOS notice when a session finishes, needs your answer, or fails. Hive skips the session you are looking at."
                   >
@@ -778,5 +801,60 @@ function FolderField({
         </>
       )}
     </Field>
+  );
+}
+
+type SettleUnit = "hours" | "days" | "off";
+const UNIT_HOURS = { hours: 1, days: 24 } as const;
+
+// The idle time before a session settles: a number in hours or days, or off.
+// `hours` null means off. The unit is kept here, so typing 48 hours doesn't
+// turn into 2 days while you type.
+function AutoSettleInput({ id, hint, hours, onChange }: {
+  id: string;
+  hint: string;
+  hours: number | null;
+  onChange: (hours: number | null) => void;
+}) {
+  const [unit, setUnit] = useState<SettleUnit>(
+    hours === null ? "off" : hours % 24 === 0 ? "days" : "hours",
+  );
+  function pickUnit(next: SettleUnit) {
+    setUnit(next);
+    if (next === "off") return onChange(null);
+    const size = UNIT_HOURS[next];
+    onChange(Math.max(1, Math.round((hours ?? 72) / size)) * size);
+  }
+  return (
+    <div className="flex items-center gap-2">
+      {unit !== "off" && (
+        <Input
+          id={id}
+          aria-describedby={hint}
+          type="number"
+          min={1}
+          max={unit === "days" ? AUTO_SETTLE_MAX_HOURS / 24 : AUTO_SETTLE_MAX_HOURS}
+          step={1}
+          className="w-28 font-mono"
+          value={hours === null ? "" : hours / UNIT_HOURS[unit]}
+          onChange={(e) => onChange(Number(e.target.value) * UNIT_HOURS[unit])}
+        />
+      )}
+      <Select value={unit} onValueChange={(next: SettleUnit) => pickUnit(next)}>
+        <SelectTrigger
+          id={unit === "off" ? id : undefined}
+          aria-label="Unit"
+          aria-describedby={hint}
+          className="w-28"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="hours">hours</SelectItem>
+          <SelectItem value="days">days</SelectItem>
+          <SelectItem value="off">Never</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
   );
 }

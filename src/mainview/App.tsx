@@ -206,6 +206,9 @@ export default function App() {
               onOpenProject={(path) => open(path, openChat[path] ?? newDraft(path))}
               limits={limits}
               onAddProject={projects.add}
+              projectsLoading={projects.loading}
+              projectError={projects.error}
+              onDismissProjectError={projects.dismissError}
               onOpenSession={open}
               onRemoveProject={projects.remove}
               selected={projectChat}

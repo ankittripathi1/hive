@@ -117,6 +117,7 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
         const saved = await changeSettings(config, change);
         applyWindowMaterial(mainWindow, saved);
         if (!saved.autoLearnSkills) bees.stopSkillLearning();
+        settleIdle(); // a shorter idle time applies right away
         return saved;
       },
       listSkills: () => skills.list(),
@@ -161,6 +162,9 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       mergeBee: ({ beeId }) => bees.merge(beeId),
       archiveBee: ({ beeId }) => bees.archive(beeId),
       unarchiveBee: ({ beeId }) => bees.unarchive(beeId),
+      settleBee: ({ beeId }) => bees.settle(beeId),
+      unsettleBee: ({ beeId }) => bees.unsettle(beeId),
+      pinBee: ({ beeId, pinned }) => bees.pin(beeId, pinned),
       // Saves the transcript and shows the file in Finder.
       exportBee: async ({ beeId }) => {
         const bee = bees.find(beeId);
@@ -240,7 +244,11 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
       stopDictation: () => stopDictation(),
     },
     messages: {
-      viewingBee: ({ beeId }) => { viewing.beeId = beeId; },
+      viewingBee: ({ beeId }) => {
+        viewing.beeId = beeId;
+        seeViewed();
+      },
+      markSeen: ({ beeIds }) => beeIds.forEach((id) => bees.markSeen(id)),
     },
   },
 });
@@ -262,6 +270,12 @@ process.on("exit", () => terminals.closeAll());
 // The window opens focused; the UI reports the open session.
 const viewing: Viewing = { focused: true, beeId: null };
 
+// A session on screen in a focused window counts as seen, so its turns
+// leave the attention inbox.
+function seeViewed() {
+  if (viewing.focused && viewing.beeId) bees.markSeen(viewing.beeId);
+}
+
 // Shows a macOS notice when a bee finishes, waits for an answer, or fails.
 function notify(bee: Bee, reason: AttentionReason) {
   if (!config.notifications) return;
@@ -280,6 +294,7 @@ const bees: BeeManager = new BeeManager(engines, new BeeStore(DB_PATH), {
   onAttention: (bee, reason) => {
     queen.report(bee, reason);
     notify(bee, reason);
+    seeViewed();
   },
   extrasFor: (bee) => (bee.role === "queen" ? queen.extras() : undefined),
   autoCompactTokens: () => config.autoCompactTokens,
@@ -290,6 +305,13 @@ const bees: BeeManager = new BeeManager(engines, new BeeStore(DB_PATH), {
 
 // Plan use from other apps on the account: read it once at start.
 void bees.refreshLimits();
+
+// Idle sessions settle by themselves. Check at start, then every five minutes.
+function settleIdle() {
+  bees.autoSettle(config.autoSettleHours);
+}
+settleIdle();
+setInterval(settleIdle, 5 * 60 * 1000);
 
 const queen: Queen = new Queen({
   bees,
@@ -319,5 +341,8 @@ const mainWindow = new BrowserWindow({
 });
 applyWindowMaterial(mainWindow, config);
 mainWindow.on("close", () => terminals.closeAll());
-mainWindow.on("focus", () => { viewing.focused = true; });
+mainWindow.on("focus", () => {
+  viewing.focused = true;
+  seeViewed();
+});
 mainWindow.on("blur", () => { viewing.focused = false; });

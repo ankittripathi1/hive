@@ -78,7 +78,34 @@ function DropdownMenuSeparator({ className, ...props }: React.ComponentProps<typ
   return <DropdownMenuPrimitive.Separator className={cn("-mx-1.5 my-1.5 h-px bg-border", className)} {...props} />
 }
 
+// The parts a list of menu items needs. DropdownMenu and ContextMenu each give
+// a set, so one list of items can render in a "..." menu and a right-click menu.
+type MenuParts = {
+  Item: React.ComponentType<{
+    destructive?: boolean
+    disabled?: boolean
+    title?: string
+    className?: string
+    onSelect?: (event: Event) => void
+    children?: React.ReactNode
+  }>
+  Separator: React.ComponentType
+  Sub: React.ComponentType<{ children?: React.ReactNode }>
+  SubTrigger: React.ComponentType<{ children?: React.ReactNode }>
+  SubContent: React.ComponentType<{ className?: string; onClick?: React.MouseEventHandler; children?: React.ReactNode }>
+}
+
+const dropdownMenuParts: MenuParts = {
+  Item: DropdownMenuItem,
+  Separator: DropdownMenuSeparator,
+  Sub: DropdownMenuSub,
+  SubTrigger: DropdownMenuSubTrigger,
+  SubContent: DropdownMenuSubContent,
+}
+
+export type { MenuParts }
 export {
+  dropdownMenuParts,
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
