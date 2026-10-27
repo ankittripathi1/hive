@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Popover } from "radix-ui";
 import { ChevronRight, Gauge, RefreshCw } from "lucide-react";
 import type { PlanLimits } from "@shared/bee";
+import { PROVIDER_NAMES } from "@shared/bee";
+import { ProviderIcon } from "@/shared/ProviderIcon";
 import { rpc } from "@/rpc";
 import { cn } from "@/shared/utils";
 import { SidebarTooltip } from "@/shared/ui/sidebar-tooltip";
@@ -42,25 +44,25 @@ export function PlanUsage({ limits, collapsed = false }: { limits: PlanLimits[];
           side="right"
           align="end"
           sideOffset={12}
-          className="z-50 w-80 max-w-[calc(100vw-2rem)] rounded-xl border bg-popover text-popover-foreground shadow-lg outline-none"
+          className="hive-picker-card z-50 w-[22rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl bg-popover text-popover-foreground outline-none"
         >
-          <div className="flex items-center justify-between border-b px-4 py-3">
-            <h2 className="text-sm font-medium">Plan usage</h2>
+          <div className="flex items-center justify-between px-4 pt-4 pb-2">
+            <div><h2 className="text-sm font-medium">Plan usage</h2><p className="mt-1 text-[11px] text-muted-foreground">Your connected provider limits</p></div>
             <Button variant="quiet" size="icon-sm" aria-label="Refresh plan usage" disabled={busy} onClick={refresh}>
               <RefreshCw
                 className={cn("size-4", busy && "animate-spin motion-reduce:animate-none")}
               />
             </Button>
           </div>
-          <div className="max-h-[min(26rem,65vh)] space-y-5 overflow-y-auto p-4">
+          <div className="max-h-[min(26rem,65vh)] space-y-3 overflow-y-auto p-3">
             {limits.length === 0 && (
               <p className="text-sm text-muted-foreground">
                 No usage data yet. Refresh to check connected providers.
               </p>
             )}
             {limits.map((l) => (
-              <section key={l.provider} className="space-y-3">
-                <h3 className="text-sm font-medium capitalize">{l.provider}</h3>
+              <section key={l.provider} className="space-y-4 rounded-xl bg-muted/30 p-3">
+                <h3 className="flex items-center gap-2 text-[13px] font-medium"><span className="grid size-7 place-items-center rounded-lg bg-background/60"><ProviderIcon provider={l.provider} className="size-4" /></span>{PROVIDER_NAMES[l.provider]}</h3>
                 <Meter
                   provider={l.provider}
                   label="5 hours"
@@ -81,7 +83,7 @@ export function PlanUsage({ limits, collapsed = false }: { limits: PlanLimits[];
               </p>
             )}
           </div>
-          <p className="border-t px-4 py-3 text-xs text-muted-foreground">
+          <p className="hive-session-tray px-4 py-3 text-[11px] leading-5 text-muted-foreground">
             Account usage across apps, not just Hive.
           </p>
         </Popover.Content>
@@ -113,11 +115,11 @@ function Meter({
         aria-valuenow={percent}
         aria-valuemin={0}
         aria-valuemax={100}
-        className="h-1.5 overflow-hidden rounded-full bg-muted"
+        className="hive-usage-meter h-2 overflow-hidden rounded-full bg-background/70"
       >
         <div
-          className={cn("h-full rounded-full", percent >= 80 ? "bg-destructive" : "bg-primary")}
-          style={{ width: `${percent}%` }}
+          className={cn("h-full origin-left rounded-full motion-safe:transition-transform motion-safe:duration-200", percent >= 80 ? "bg-destructive" : "bg-primary")}
+          style={{ transform: `scaleX(${percent / 100})` }}
         />
       </div>
       {reset && (

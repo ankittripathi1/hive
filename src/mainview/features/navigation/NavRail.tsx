@@ -63,7 +63,7 @@ export function NavRail({ collapsed, onToggle, windowControls, view, onView, que
 
   return (
     <Tooltip.Provider delayDuration={250}>
-      <nav aria-label="Main navigation" className="flex h-full min-w-0 flex-col bg-sidebar text-sidebar-foreground">
+      <nav aria-label="Main navigation" data-collapsed={collapsed || undefined} className="hive-main-navigation flex h-full min-w-0 flex-col bg-sidebar text-sidebar-foreground">
         {!collapsed && (
           <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center pr-2 pl-20 hive-section-header">
             <div className="electrobun-webkit-app-region-no-drag flex items-center gap-0.5">{windowControls}</div>
@@ -222,7 +222,7 @@ function NavItem({ active, collapsed, label, tooltip = label, onClick, children,
         aria-current={active ? "page" : undefined}
         onClick={onClick}
         className={cn(
-          "relative flex shrink-0 items-center rounded-md text-left text-[0.8125rem] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring [&>svg]:shrink-0",
+          "hive-nav-item relative flex shrink-0 items-center rounded-md text-left text-[0.8125rem] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring [&>svg]:shrink-0",
           collapsed ? "mx-auto size-8 justify-center [&>svg]:size-4" : "h-8 w-full gap-2 px-2 [&>svg]:size-4",
           active ? "bg-sidebar-accent text-sidebar-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
         )}

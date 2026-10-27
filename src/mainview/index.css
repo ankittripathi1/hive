@@ -849,6 +849,78 @@ button:active:not(:disabled) {
     }
 }
 
+/* Shared inset surfaces keep the workspace quiet while controls stay distinct. */
+.hive-workspace {
+    padding: 6px 6px 6px 0;
+}
+
+.hive-workspace > .hive-view {
+    overflow: hidden;
+    border-radius: 12px;
+}
+
+.hive-main-navigation:not([data-collapsed]) .hive-nav-item {
+    min-height: 36px;
+    border-radius: 10px;
+    padding-inline: 10px;
+}
+
+.hive-nav-item[aria-current="page"],
+.hive-main-navigation .hive-session-hook:has(> [aria-current="page"]) {
+    background: color-mix(in srgb, var(--card) 70%, var(--sidebar-accent));
+    box-shadow: 0 2px 5px -3px rgb(0 0 0 / 20%);
+}
+
+.hive-main-navigation .hive-project-heading {
+    border-radius: 10px;
+    margin-bottom: 4px;
+}
+
+.hive-main-navigation .hive-session-hook {
+    border-radius: 10px;
+}
+
+.hive-picker-card,
+.hive-command-menu,
+.hive-approval-card {
+    box-shadow: var(--panel-shadow);
+}
+
+.hive-model-trigger {
+    background: color-mix(in srgb, var(--muted) 35%, transparent);
+}
+
+.hive-tool-call {
+    background: color-mix(in srgb, var(--muted) 25%, transparent);
+    transition: background-color 120ms ease;
+}
+
+.hive-tool-call[data-state="open"] {
+    background: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+
+.hive-tool-call[data-failed] {
+    background: color-mix(in srgb, var(--destructive) 5%, var(--background));
+}
+
+.hive-tool-content {
+    overflow: hidden;
+}
+
+.hive-tool-content[data-state="open"] {
+    animation: hive-collapse-open 180ms var(--ease-out);
+}
+
+.hive-tool-content[data-state="closed"] {
+    animation: hive-collapse-close 140ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hive-tool-content[data-state] {
+        animation: none;
+    }
+}
+
 /* T3-style toolbar: one scrollable controls group, with pinned primary actions. */
 .hive-composer-controls {
     display: flex;

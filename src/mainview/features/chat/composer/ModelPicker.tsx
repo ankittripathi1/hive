@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 import { Popover, Tooltip } from "radix-ui";
-import { Check, ChevronDown, ChevronRight, RefreshCw, Search } from "lucide-react";
+import { Brain, Boxes, Check, ChevronDown, ChevronRight, RefreshCw, Search } from "lucide-react";
 import type { ProviderId, ProviderInfo } from "@shared/bee";
 import { ProviderIcon } from "@/shared/ProviderIcon";
 import { modelSelectionBlockedReason } from "./modelSelection";
@@ -112,7 +112,7 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
             disabled={disabled}
             aria-label="Choose provider and model"
             title={current?.name ?? provider}
-            className="flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs outline-none hover:bg-muted data-[state=open]:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            className="hive-model-trigger flex h-7 min-w-0 items-center gap-1.5 rounded-lg px-2 text-xs outline-none hover:bg-muted data-[state=open]:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
           >
             <ProviderIcon provider={provider} className="size-3.5" />
             <span className="min-w-0 max-w-40 truncate">
@@ -129,8 +129,9 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
             sideOffset={8}
             collisionPadding={{ top: 12, right: 12, bottom: 24, left: 12 }}
             onKeyDown={moveFocus}
-            className="hive-popover z-50 w-64 max-w-[calc(100vw-1.5rem)] rounded-lg bg-popover p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none"
+            className="hive-picker-card z-50 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-popover p-1.5 text-popover-foreground outline-none"
           >
+            <p className="px-2.5 py-2 text-[11px] font-medium text-muted-foreground">Model settings</p>
             <Popover.Root open={open && panel === "models"} onOpenChange={(value) => setPanel(value ? "models" : null)}>
               <Popover.Trigger asChild>
                 <button
@@ -142,7 +143,7 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
                   onKeyDown={(event) => { if (event.key === "ArrowRight") { event.preventDefault(); showPanel("models", false); } }}
                   className={cn("flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring", panel === "models" && "bg-muted")}
                 >
-                  <span>Models</span>
+                  <Boxes aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span>Models</span>
                   <span className="ml-auto flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                     <ProviderIcon provider={provider} className="size-3.5" />
                     <span className="max-w-28 truncate">{currentName}</span>
@@ -168,15 +169,15 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
                     setPanel(null);
                     modelsControl.current?.focus();
                   }}
-                  className="hive-popover z-50 flex w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none"
+                  className="hive-picker-card z-50 flex w-96 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl bg-popover text-popover-foreground outline-none"
                   // Keep the rail stationary when different providers have different list lengths.
-                  style={{ height: "min(21rem, var(--radix-popover-content-available-height))" }}
+                  style={{ height: "min(25rem, var(--radix-popover-content-available-height))" }}
                 >
                   <div
                     role="group"
                     aria-label="Providers"
                     onKeyDown={moveFocus}
-                    className="flex w-12 shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-border/60 py-1.5"
+                    className="flex w-20 shrink-0 flex-col items-center gap-1 overflow-y-auto bg-muted/25 p-1.5"
                   >
                     {providers.map((p) => (
                       <PickerHint key={p.id} text={p.name} side="left">
@@ -189,17 +190,18 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
                           onFocus={() => browseProvider(p.id)}
                           onClick={() => browseProvider(p.id)}
                           className={cn(
-                            "group flex size-9 shrink-0 items-center justify-center rounded-md outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
-                            browse === p.id && "bg-muted",
+                            "group flex min-h-12 w-full shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
+                            browse === p.id && "bg-card shadow-sm",
                           )}
                         >
                           <ProviderIcon provider={p.id} className={cn("size-4", browse !== p.id && "opacity-60 group-hover:opacity-100 group-focus-visible:opacity-100")} />
+                          <span className="max-w-full truncate text-[9px] text-muted-foreground">{p.name}</span>
                         </button>
                       </PickerHint>
                     ))}
                   </div>
                   <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                    <div className="flex shrink-0 items-center gap-2 border-b border-border/60 px-3 py-1.5">
+                    <div className="flex shrink-0 items-center gap-2 px-3 py-2">
                       <Search aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
                       <input
                         ref={searchInput}
@@ -219,12 +221,13 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
                         <RefreshCw aria-hidden="true" className={cn("size-3.5", refreshing && "motion-safe:animate-spin")} />
                       </Button>
                     </div>
+                    <div className="flex items-center justify-between gap-2 px-3 pb-2 text-[10px] text-muted-foreground"><span className="min-w-0 truncate">{selected?.name ?? browse}</span><span className="shrink-0 tabular-nums">{models.length} model{models.length === 1 ? "" : "s"}</span></div>
                     <div
                       ref={modelList}
                       role="group"
                       aria-label={`${selected?.name ?? "Provider"} models`}
                       onKeyDown={moveFocus}
-                      className="min-h-0 flex-1 overflow-y-auto p-1"
+                      className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1.5 pb-2"
                     >
                       {models.map((m) => (
                         <PickerHint key={m.id} text={m.description ? `${m.name} — ${m.description}` : m.name}>
@@ -238,11 +241,11 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
                               setOpen(false);
                             }}
                             className={cn(
-                              "flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
-                              provider === browse && model === m.id && "bg-muted font-medium",
+                              "flex min-h-11 w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
+                              provider === browse && model === m.id && "bg-muted/70 font-medium",
                             )}
                           >
-                            <span className="min-w-0 flex-1 truncate">{m.name}</span>
+                            <span className="min-w-0 flex-1"><span className="block truncate text-[13px]">{m.name}</span>{m.description && <span className="mt-0.5 line-clamp-2 text-[11px] font-normal leading-4 text-muted-foreground">{m.description}</span>}</span>
                             {provider === browse && model === m.id && (
                               <Check aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
                             )}
@@ -284,7 +287,7 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
                   onKeyDown={(event) => { if (event.key === "ArrowRight") { event.preventDefault(); showPanel("reasoning", false); } }}
                   className={cn("flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40", panel === "reasoning" && "bg-muted")}
                 >
-                  <span>Reasoning</span>
+                  <Brain aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span>Reasoning</span>
                   <span className="ml-auto text-xs text-muted-foreground">{efforts?.length ? effortLabel(effort ?? "default") : "Unavailable"}</span>
                   <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
                 </button>
@@ -307,7 +310,7 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
                     setPanel(null);
                     reasoningControl.current?.focus();
                   }}
-                  className="hive-popover z-50 w-44 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none"
+                  className="hive-picker-card z-50 w-48 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl bg-popover p-1.5 text-popover-foreground outline-none"
                   style={{ maxHeight: "var(--radix-popover-content-available-height)" }}
                 >
                   <div ref={reasoningList} role="group" aria-label="Reasoning levels" onKeyDown={moveFocus}>
