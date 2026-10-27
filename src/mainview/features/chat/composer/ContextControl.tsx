@@ -5,14 +5,18 @@ import { PROVIDER_NAMES } from "@shared/bee";
 import { rpc } from "@/rpc";
 import { Button } from "@/shared/ui/button";
 import { compactNumber } from "@/shared/format";
-import { CONTEXT_CELLS, contextMeter } from "../contextMeter";
+import { contextField, contextMeter } from "../contextMeter";
+
+const PART_COLORS = ["var(--chart-4)", "var(--chart-3)", "var(--chart-2)", "var(--chart-1)", "var(--chart-5)"];
 
 // Use the provider's current reading, never lifetime usage or invented shares.
 export function ContextControl({ bee }: { bee: Bee }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [highlight, setHighlight] = useState(false);
+  const [highlight, setHighlight] = useState<number | null>(null);
   const meter = contextMeter(bee.context);
+  const field = contextField(bee.context);
+  const hasBreakdown = !!bee.context?.categories?.length || !!bee.context?.details?.length;
   const compacting = bee.compacting || pending;
   useEffect(() => {
     if (!bee.busy && bee.providerSessionId) {
@@ -35,27 +39,26 @@ export function ContextControl({ bee }: { bee: Bee }) {
         <span className="min-w-0 flex-1 text-xs text-muted-foreground">{meter ? `of ${compactNumber(meter.limit)} tokens` : "Waiting for usage"}</span>
         {meter && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] tabular-nums" data-warning={meter.percent >= 80 || undefined}>{meter.percent}%</span>}
       </div>
-      <div className="hive-context-field" data-highlight={highlight || undefined} data-busy={compacting || undefined} aria-hidden="true">
-        {Array.from({ length: CONTEXT_CELLS }, (_, index) => <span key={index} className="hive-context-cell" data-used={meter && index < meter.filled || undefined} style={{ "--cell-index": index } as CSSProperties} />)}
+      <div className="hive-context-field" data-busy={compacting || undefined} aria-hidden="true" onPointerLeave={() => setHighlight(null)}>
+        {field.cells.map((part, index) => <span key={index} className="hive-context-cell" data-used={part !== null && field.parts[part].kind === "used" || undefined} data-reserve={part !== null && field.parts[part].kind === "buffer" || undefined} data-dim={highlight !== null && part !== highlight || undefined} onPointerEnter={(event) => { if (event.pointerType === "mouse") setHighlight(part); }} style={{ "--cell-index": index, "--context-color": part !== null ? PART_COLORS[part % PART_COLORS.length] : undefined } as CSSProperties} />)}
       </div>
       <div className="mt-3 space-y-0.5 text-xs">
-        <div className="flex min-h-9 items-center gap-2 rounded-lg px-2 hover:bg-muted/40" onPointerEnter={() => setHighlight(true)} onPointerLeave={() => setHighlight(false)}>
-          <span className="size-2 shrink-0 rounded-[2px] bg-chart-4" />
-          <span className="flex-1">Session context</span>
-          <span className="tabular-nums text-muted-foreground">{meter ? compactNumber(meter.used) : "Not reported"}</span>
-          <Button size="xs" variant="muted" disabled={bee.busy || compacting || !bee.providerSessionId} onClick={compact}>
-            {compacting ? <LoaderCircle className="size-3 motion-safe:animate-spin" /> : <ArrowDownToLine className="size-3" />}
-            {compacting ? "Compacting…" : "Compact"}
-          </Button>
-        </div>
-        <div className="flex min-h-8 items-center gap-2 px-2 text-muted-foreground">
-          <span className="size-2 shrink-0 rounded-[2px] bg-muted" />
-          <span className="flex-1">Available space</span>
-          <span className="tabular-nums">{meter ? compactNumber(meter.remaining) : "—"}</span>
-        </div>
+        {field.parts.map((part, index) => <div key={`${part.kind}:${part.name}`} className="flex min-h-8 items-center gap-2 rounded-lg px-2 hover:bg-muted/40" onPointerEnter={(event) => { if (event.pointerType === "mouse") setHighlight(index); }} onPointerLeave={() => setHighlight(null)}>
+          <span className="size-2 shrink-0 rounded-[2px]" style={{ background: part.kind === "used" ? PART_COLORS[index % PART_COLORS.length] : "var(--muted-foreground)", opacity: part.kind === "used" ? 1 : 0.4 }} />
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{part.name}</span>
+          {(part.kind === "deferred" || part.kind === "buffer") && <span className="text-[10px] text-muted-foreground">{part.kind === "deferred" ? "Outside window" : "Reserved"}</span>}
+          <span className="shrink-0 tabular-nums text-muted-foreground">{part.tokens.toLocaleString()}</span>
+        </div>)}
       </div>
+      {!!bee.context?.details?.length && <div className="mt-3 space-y-1">
+        <p className="px-2 pb-1 text-[10px] font-medium tracking-wide text-muted-foreground">DETAILS · {bee.context.estimated ? "ESTIMATED TOKENS" : "TOKENS"}</p>
+        {bee.context.details.map((group) => <details key={group.name} className="rounded-lg bg-muted/25 px-2 py-2 text-xs">
+          <summary className="cursor-pointer font-medium">{group.name} <span className="font-normal text-muted-foreground">· {group.items.length}</span></summary>
+          <ul className="mt-2 space-y-2">{group.items.map((item, index) => <li key={`${item.name}:${index}`} className="flex items-start gap-3 pl-2"><span title={item.name} className="min-w-0 flex-1 break-words font-mono text-[10px] leading-5 [overflow-wrap:anywhere]">{item.name}</span><span className="shrink-0 py-0.5 tabular-nums text-muted-foreground">{item.tokens.toLocaleString()}</span></li>)}</ul>
+        </details>)}
+      </div>}
       <p className="mt-3 flex items-start gap-2 text-[11px] leading-5 text-muted-foreground"><CircleHelp className="mt-1 size-3 shrink-0" />
-        <span>{meter ? `${PROVIDER_NAMES[bee.provider]} reports total context${bee.context?.estimated ? " as an estimate" : ""}; a breakdown by files, tools, and messages isn’t available.` : `No context reading from ${PROVIDER_NAMES[bee.provider]} yet. Usage appears when the provider reports it.`}</span>
+        <span>{meter ? hasBreakdown ? `Provider-reported${bee.context?.estimated ? " estimates" : " counts"}. File details cover memory/instruction files; ordinary source-file reads are included in messages. Detail rows expand the totals above.` : `${PROVIDER_NAMES[bee.provider]} currently reports a total only. No per-file breakdown is available for this session.` : `No context reading from ${PROVIDER_NAMES[bee.provider]} yet. Usage appears when the provider reports it.`}</span>
       </p>
       {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
       {bee.handoffBrief && <details className="mt-3 rounded-lg bg-muted/30 p-2 text-xs">
@@ -63,9 +66,13 @@ export function ContextControl({ bee }: { bee: Bee }) {
         <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words font-sans leading-5">{bee.handoffBrief}</pre>
       </details>}
     </div>
-    <div className="hive-session-tray flex items-center gap-2 px-4 py-3 text-[11px] text-muted-foreground" aria-live="polite">
+    <div className="hive-session-tray flex items-center gap-2 px-4 py-3 text-[11px] text-muted-foreground">
       <span className="size-1.5 shrink-0 rounded-full bg-chart-4" />
-      {compacting ? "Summarizing context. Your transcript stays saved." : meter ? `${compactNumber(meter.remaining)} tokens free · Compaction keeps your transcript.` : "Your conversation stays saved in Hive."}
+      <span className="min-w-0 flex-1" aria-live="polite">{compacting ? "Summarizing context…" : meter ? `${compactNumber(meter.remaining)} tokens not in use` : "Your conversation stays saved in Hive."}</span>
+      <Button size="xs" variant="muted" disabled={bee.busy || compacting || !bee.providerSessionId} onClick={compact}>
+        {compacting ? <LoaderCircle className="size-3 motion-safe:animate-spin" /> : <ArrowDownToLine className="size-3" />}
+        {compacting ? "Compacting…" : "Compact"}
+      </Button>
     </div>
   </div>;
 }

@@ -802,11 +802,15 @@ button:active:not(:disabled) {
 }
 
 .hive-context-cell[data-used] {
-    background: var(--chart-4);
+    background: var(--context-color, var(--chart-4));
 }
 
-.hive-context-field[data-highlight] .hive-context-cell:not([data-used]) {
-    opacity: 0.45;
+.hive-context-cell[data-reserve] {
+    background: color-mix(in srgb, var(--muted-foreground) 28%, var(--popover));
+}
+
+.hive-context-cell[data-dim] {
+    opacity: 0.25;
 }
 
 .hive-context-field[data-busy] .hive-context-cell[data-used] {

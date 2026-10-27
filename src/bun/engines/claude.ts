@@ -20,6 +20,7 @@ import { emptyUsage } from "../../shared/bee";
 import type { Access, ImageRef, ModelInfo, Usage } from "../../shared/bee";
 import { readImageBase64 } from "../attachments";
 import { findPrompt } from "./prompts";
+import { claudeContext } from "./claudeContext";
 import { which } from "../shellPath";
 import type {
   Engine,
@@ -133,12 +134,7 @@ export function startClaudeSession(
       ) {
         opts.onEvent({
           type: "context",
-          context: {
-            used: info.totalTokens,
-            window: info.rawMaxTokens,
-            estimated: true,
-            measuredAt: Date.now(),
-          },
+          context: claudeContext(info),
         });
       }
     } catch {

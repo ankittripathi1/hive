@@ -21,6 +21,9 @@ export type ContextUsage = {
   window: number;
   estimated?: boolean; // Claude’s summary includes local estimates
   measuredAt: number;
+  categories?: { name: string; tokens: number; kind: "used" | "free" | "buffer" | "deferred" }[];
+  // These expand the category totals; they are not additional context usage.
+  details?: { name: string; items: { name: string; tokens: number }[] }[];
 };
 
 export type Usage = {
