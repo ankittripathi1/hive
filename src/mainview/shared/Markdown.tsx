@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { isValidElement, useContext, useEffect, useId, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { OpenFileContext } from "@/features/files/FilePreview";
 import type { Components } from "react-markdown";
@@ -40,8 +40,45 @@ const components: Components = {
   ),
 };
 
+// Draws mermaid fences as diagrams. Every other block gets the copyable code box.
+function CodeBlock(props: React.ComponentProps<"pre">) {
+  const child = props.children;
+  if (isValidElement<{ className?: string; children?: React.ReactNode }>(child)
+    && child.props.className?.includes("language-mermaid")) {
+    return <MermaidDiagram source={String(child.props.children ?? "")} fallback={<CopyableCode {...props} />} />;
+  }
+  return <CopyableCode {...props} />;
+}
+
+// Renders mermaid source to SVG. Shows the fallback while loading and when the source does not parse,
+// for example while a chat reply is still streaming the diagram in.
+function MermaidDiagram({ source, fallback }: { source: string; fallback: React.ReactNode }) {
+  const id = "mermaid-" + useId().replace(/[^a-zA-Z0-9-]/g, "");
+  const [svg, setSvg] = useState<string>();
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { default: mermaid } = await import("mermaid");
+      const dark = document.documentElement.classList.contains("dark");
+      mermaid.initialize({ startOnLoad: false, securityLevel: "strict", suppressErrorRendering: true, theme: dark ? "dark" : "default" });
+      try {
+        if (!(await mermaid.parse(source, { suppressErrors: true }))) throw new Error("Invalid mermaid");
+        const result = await mermaid.render(id, source);
+        if (!cancelled) setSvg(result.svg);
+      } catch {
+        if (!cancelled) setSvg(undefined);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [id, source]);
+
+  if (!svg) return fallback;
+  return <div className="mb-2 flex justify-center overflow-x-auto last:mb-0" dangerouslySetInnerHTML={{ __html: svg }} />;
+}
+
 // Copy the rendered code's text, keeping whitespace and excluding the toolbar.
-function CodeBlock({ children }: React.ComponentProps<"pre">) {
+function CopyableCode({ children }: React.ComponentProps<"pre">) {
   const code = useRef<HTMLPreElement>(null);
   const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
 
