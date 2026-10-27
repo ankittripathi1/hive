@@ -12,8 +12,8 @@ import {
 } from "lucide-react";
 import { ToolCall } from "@/shared/assistant-ui/tool-call";
 import { cn } from "@/shared/utils";
-import type { Block } from "../../../shared/bee";
-import { toolChanges } from "../../../shared/toolChanges";
+import type { Block } from "@shared/bee";
+import { toolChanges } from "@shared/toolChanges";
 import { CodeDiff } from "@/shared/assistant-ui/code-diff";
 import { TerminalBlock } from "@/shared/assistant-ui/terminal-block";
 

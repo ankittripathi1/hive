@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 import { Popover, Tooltip } from "radix-ui";
 import { Check, ChevronDown, ChevronRight, RefreshCw, Search } from "lucide-react";
-import type { ProviderId, ProviderInfo } from "../../../shared/bee";
+import type { ProviderId, ProviderInfo } from "@shared/bee";
 import { ProviderIcon } from "@/shared/ProviderIcon";
 import { modelSelectionBlockedReason } from "./modelSelection";
 import { cn } from "@/shared/utils";

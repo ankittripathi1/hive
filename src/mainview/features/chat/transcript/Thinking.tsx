@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import type { Block, TurnActivity } from "../../../shared/bee";
+import type { Block, TurnActivity } from "@shared/bee";
 import { RunActivity, type RunActivityEntry } from "@/shared/assistant-ui/run-activity";
 import { Markdown } from "@/shared/Markdown";
 import { ToolCard, ToolGroup, groupSummary, type ToolBlock } from "./ToolCard";
-import { latestAgentPlan } from "../../../shared/agentPlan";
+import { latestAgentPlan } from "@shared/agentPlan";
 import { AgentPlan } from "@/shared/assistant-ui/agent-plan";
 
 type Props = {

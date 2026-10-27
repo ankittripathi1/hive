@@ -1,4 +1,4 @@
-import type { ProviderId } from "../../../shared/bee";
+import type { ProviderId } from "@shared/bee";
 
 // Mirrors the runtime restrictions: cloud model changes apply on the next turn,
 // while provider handoffs and local subprocess restarts must wait until idle.

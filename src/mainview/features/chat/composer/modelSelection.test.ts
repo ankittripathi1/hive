@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { modelSelectionBlockedReason } from "./modelSelection";
-import type { ProviderId } from "../../../shared/bee";
+import type { ProviderId } from "@shared/bee";
 
 const providers: ProviderId[] = ["claude", "codex", "ollama", "opencode"];
 

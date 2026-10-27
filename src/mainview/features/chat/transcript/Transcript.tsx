@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, Check, Copy, Pencil, Undo2 } from "lucide-react";
-import type { Block, ProviderInfo, TurnActivity } from "../../../shared/bee";
+import type { Block, ProviderInfo, TurnActivity } from "@shared/bee";
 import { modelName } from "@/shared/format";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
@@ -8,8 +8,10 @@ import { BlockRow } from "./BlockRow";
 import { ChatMinimap } from "./ChatMinimap";
 import { Thinking } from "./Thinking";
 import { observeTranscriptScroll } from "./transcriptScroll";
+import { SHOW_TURN_EVENT, type ShowTurn } from "@/features/attention/attention";
 
 type Props = {
+  beeId?: string; // lets the attention inbox scroll this transcript to a turn
   blocks: Block[];
   busy: boolean; // a turn is running, so the last turn is still live
   draft?: string; // text the agent is still writing, shown as the live turn's answer
@@ -55,7 +57,7 @@ function toTurns(blocks: Block[], busy: boolean, draft = ""): (Block | Turn)[] {
 }
 
 // Follow output while reading the latest messages; leave older messages in place.
-export function Transcript({ blocks, busy, draft, empty, providers = [], sessionModel, onRewind, onEdit }: Props) {
+export function Transcript({ beeId, blocks, busy, draft, empty, providers = [], sessionModel, onRewind, onEdit }: Props) {
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const follower = useRef<ReturnType<typeof observeTranscriptScroll> | null>(null);
@@ -82,6 +84,21 @@ export function Transcript({ blocks, busy, draft, empty, providers = [], session
     if (follower.current?.following) jumpToLatest();
     else if (follower.current) setNewActivity(true);
   }, [blocks.length, blocks.at(-1), busy, draft]);
+
+  // The attention inbox opened this session: show the start of the latest
+  // turn, or the bottom when a permission prompt waits there.
+  useEffect(() => {
+    if (!beeId) return;
+    function show(event: Event) {
+      const { detail } = event as CustomEvent<ShowTurn>;
+      if (detail.beeId !== beeId) return;
+      const turn = detail.to === "turn" ? [...(viewport.current?.querySelectorAll("[data-minimap]") ?? [])].at(-1) : undefined;
+      if (turn) turn.scrollIntoView({ block: "start" });
+      else jumpToLatest();
+    }
+    window.addEventListener(SHOW_TURN_EVENT, show);
+    return () => window.removeEventListener(SHOW_TURN_EVENT, show);
+  }, [beeId]);
 
   const items = toTurns(blocks, busy, draft);
   const userIndex = new Map<Block | Turn, number>();

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import type { Block, ImageRef } from "../../../shared/bee";
-import { PROVIDER_NAMES } from "../../../shared/bee";
+import type { Block, ImageRef } from "@shared/bee";
+import { PROVIDER_NAMES } from "@shared/bee";
 import { rpc } from "@/rpc";
-import { ZoomableImage } from "./ImageLightbox";
+import { ZoomableImage } from "@/features/chat/ImageLightbox";
 import { Markdown } from "@/shared/Markdown";
 import { ProviderIcon } from "@/shared/ProviderIcon";
 import { ToolCard } from "./ToolCard";

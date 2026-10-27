@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Popover } from "radix-ui";
 import { Gauge, LoaderCircle } from "lucide-react";
-import type { Bee } from "../../../shared/bee";
-import { PROVIDER_NAMES } from "../../../shared/bee";
+import type { Bee } from "@shared/bee";
+import { PROVIDER_NAMES } from "@shared/bee";
 import { rpc } from "@/rpc";
 import { Button } from "@/shared/ui/button";
 

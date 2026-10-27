@@ -476,15 +476,9 @@ button:active:not(:disabled) {
     box-shadow: 0 2px 4px rgb(0 0 0 / 3%), 0 12px 32px -12px rgb(0 0 0 / 12%);
 }
 
-.hive-welcome-composer textarea {
+.hive-welcome-composer .hive-prompt-editor .cm-content {
     min-height: 4rem;
-}
-
-/* The text overlay must match the box exactly, or the caret drifts from the words. */
-.hive-welcome-composer textarea,
-.hive-welcome-composer .hive-composer-mirror {
     padding: 0.75rem;
-    font-size: 0.875rem;
 }
 
 .hive-session-starter {
@@ -770,7 +764,8 @@ button:active:not(:disabled) {
 }
 
 /* Keep long drafts from taking over a short chat above a stacked preview. */
-.hive-chat-pane textarea {
+.hive-chat-pane textarea,
+.hive-chat-pane .hive-prompt-editor .cm-scroller {
     max-height: clamp(2.625rem, 35cqh, 260px);
 }
 

@@ -1,10 +1,11 @@
 import { Button } from "@/shared/ui/button";
-import type { PermissionAnswer, PermissionRequest } from "../../../shared/bee";
+import type { PermissionAnswer, PermissionRequest } from "@shared/bee";
 import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
-import { toolChanges } from "../../../shared/toolChanges";
+import { toolChanges } from "@shared/toolChanges";
 import { CodeDiff } from "@/shared/assistant-ui/code-diff";
 import { TerminalBlock } from "@/shared/assistant-ui/terminal-block";
+import { QuestionPrompt, parseQuestions } from "./QuestionPrompt";
 
 type Props = {
   request: PermissionRequest;
@@ -13,7 +14,14 @@ type Props = {
 
 // Asks the user whether the bee may use a tool. The bee waits until they answer.
 // Shows the command for shell calls, and the raw input for other tools.
+// Claude's AskUserQuestion shows as a question form instead.
 export function PermissionPrompt({ request, onAnswer }: Props) {
+  const questions = request.toolName === "AskUserQuestion" ? parseQuestions(request.input) : null;
+  if (questions) return <QuestionPrompt questions={questions} onAnswer={onAnswer} />;
+  return <ApprovalCard request={request} onAnswer={onAnswer} />;
+}
+
+function ApprovalCard({ request, onAnswer }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const input = request.input as Record<string, unknown>;
