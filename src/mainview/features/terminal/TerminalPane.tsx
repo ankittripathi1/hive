@@ -101,7 +101,7 @@ export function TerminalPane({ cwd, active, onHide }: { cwd: string; active: boo
   }, [active]);
 
   return <section aria-label="Interactive terminal" className="flex h-full min-h-0 flex-col bg-background text-foreground">
-    <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-3 text-xs">
+    <div className="flex h-9 shrink-0 items-center gap-2 hive-section-header px-3 text-xs">
       <SquareTerminal size={14} />
       <span className="font-medium">Terminal</span>
       <span title={cwd} className="min-w-0 flex-1 truncate text-muted-foreground">{cwd}</span>

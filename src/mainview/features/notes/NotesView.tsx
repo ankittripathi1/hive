@@ -80,8 +80,8 @@ export function NotesView(props: Props) {
 
   return (
     <div className="flex h-full min-h-0 min-w-0">
-      <aside className="bg-sidebar flex w-60 shrink-0 flex-col border-r">
-        <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center justify-between border-b px-3">
+      <aside className="bg-sidebar mr-1.5 flex w-60 shrink-0 flex-col">
+        <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center justify-between hive-section-header px-3">
           <span className="text-sm font-medium">{title}</span>
           <div className="electrobun-webkit-app-region-no-drag flex items-center">
             <Button variant="ghost" size="sm" onClick={() => startAdding("note", "")}>
@@ -122,7 +122,7 @@ export function NotesView(props: Props) {
           </div>
         ) : (
           <>
-            <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-2 border-b px-4">
+            <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-2 hive-section-header px-4">
               <span className="min-w-0 flex-1 truncate text-sm" title={openPath}>
                 {folderOf(openPath) && <span className="text-muted-foreground">{folderOf(openPath)} / </span>}
                 <span className="font-medium">{noteName(openPath)}</span>

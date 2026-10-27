@@ -42,7 +42,7 @@ export function ProjectSidebar({
 
   return (
     <aside aria-label={`${project.name} inspector`} className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-sidebar">
-      <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-2 border-b border-sidebar-border px-3">
+      <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-2 hive-section-header px-3">
         <span title={gitCwd} className="min-w-0 flex-1 truncate text-xs font-medium">{project.name}</span>
         <span className="electrobun-webkit-app-region-no-drag"><IconButton title="Close project inspector" onClick={onToggle}><PanelRightClose /></IconButton></span>
       </div>
@@ -59,7 +59,7 @@ export function ProjectSidebar({
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex h-10 shrink-0 items-center gap-2 border-b border-sidebar-border px-3">
+          <div className="flex h-10 shrink-0 items-center gap-2 hive-section-header px-3">
             <IconButton title="Back to panels" onClick={() => onTab(null)}><ArrowLeft /></IconButton>
             <h2 className="text-xs font-medium">{tab === "changes" ? "Changes" : tab === "tasks" ? "Tasks" : "Files"}</h2>
           </div>

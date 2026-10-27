@@ -1,124 +1,71 @@
-import { useEffect, useState } from "react";
-import { Popover } from "radix-ui";
-import { Gauge, LoaderCircle } from "lucide-react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { ArrowDownToLine, CircleHelp, LoaderCircle } from "lucide-react";
 import type { Bee } from "@shared/bee";
 import { PROVIDER_NAMES } from "@shared/bee";
 import { rpc } from "@/rpc";
 import { Button } from "@/shared/ui/button";
+import { compactNumber } from "@/shared/format";
+import { CONTEXT_CELLS, contextMeter } from "../contextMeter";
 
-// Context belongs to the active provider. Transcript history stays in Hive.
-export function ContextControl({ bee, active = true }: { bee: Bee; active?: boolean }) {
-  const [open, setOpen] = useState(false);
-  useEffect(() => { if (!active) setOpen(false); }, [active]);
+// Use the provider's current reading, never lifetime usage or invented shares.
+export function ContextControl({ bee }: { bee: Bee }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const context = bee.context;
-  const percent = context ? Math.round((context.used / context.window) * 100) : undefined;
+  const [highlight, setHighlight] = useState(false);
+  const meter = contextMeter(bee.context);
+  const compacting = bee.compacting || pending;
+  useEffect(() => {
+    if (!bee.busy && bee.providerSessionId) {
+      void rpc.request.refreshContext({ beeId: bee.id }).catch(() => setError("Couldn’t refresh context. Showing the last available reading."));
+    }
+  }, [bee.id, bee.provider, bee.busy, bee.providerSessionId]);
+
   async function compact() {
     setError("");
     setPending(true);
-    try {
-      await rpc.request.compactContext({ beeId: bee.id });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setPending(false);
-    }
+    try { await rpc.request.compactContext({ beeId: bee.id }); }
+    catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+    finally { setPending(false); }
   }
-  return (
-    <Popover.Root
-      open={open}
-      onOpenChange={(open) => {
-        setOpen(open);
-        if (open && !bee.busy && bee.providerSessionId)
-          void rpc.request.refreshContext({ beeId: bee.id }).catch(() => {});
-      }}
-    >
-      <Popover.Trigger asChild>
-        <button
-          aria-label="Manage context"
-          className="flex h-7 shrink-0 items-center whitespace-nowrap gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {bee.compacting ? (
-            <LoaderCircle className="size-3.5 motion-safe:animate-spin" />
-          ) : (
-            <Gauge className="size-3.5" />
-          )}
-          {bee.compacting
-            ? "Compacting…"
-            : percent === undefined
-              ? "Context"
-              : `${percent}% context`}
-        </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          side="top"
-          align="start"
-          sideOffset={10}
-          className="hive-popover z-50 w-80 max-w-[calc(100vw-2rem)] rounded-xl border bg-popover p-4 text-sm text-popover-foreground shadow-lg"
-        >
-          <div className="font-medium">
-            {PROVIDER_NAMES[bee.provider]} context
-          </div>
-          {context ? (
-            <>
-              <div
-                className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"
-                role="meter"
-                aria-label="Context used"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.min(100, percent!)}
-              >
-                <div
-                  className="h-full bg-primary"
-                  style={{ width: `${Math.min(100, percent!)}%` }}
-                />
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {context.used.toLocaleString()} / {context.window.toLocaleString()} tokens
-                {context.estimated ? " · estimate" : ""}
-              </p>
-            </>
-          ) : (
-            <p className="mt-2 text-xs text-muted-foreground">
-              No context reading yet. It appears when this provider reports usage.
-              {bee.provider === "claude" && " Some Claude Code versions don’t expose it."}
-              {bee.provider === "ollama" && " Local context usage is not reported yet."}
-            </p>
-          )}
-          <p className="mt-3 text-xs text-muted-foreground">
-            Compaction lets the provider summarize its working context. Hive keeps your full
-            transcript.
-          </p>
-          <Button
-            className="mt-3 w-full"
-            size="sm"
-            variant="muted"
-            disabled={bee.busy || pending || !bee.providerSessionId}
-            onClick={compact}
-          >
-            {bee.compacting || pending ? "Compacting context…" : "Compact context"}
+
+  return <div className="hive-context-window">
+    <div className="px-4 pb-3">
+      <div className="flex items-baseline gap-2" role="status" aria-live="polite">
+        <span className="text-2xl font-semibold tracking-tight tabular-nums">{meter ? compactNumber(meter.used) : "—"}</span>
+        <span className="min-w-0 flex-1 text-xs text-muted-foreground">{meter ? `of ${compactNumber(meter.limit)} tokens` : "Waiting for usage"}</span>
+        {meter && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] tabular-nums" data-warning={meter.percent >= 80 || undefined}>{meter.percent}%</span>}
+      </div>
+      <div className="hive-context-field" data-highlight={highlight || undefined} data-busy={compacting || undefined} aria-hidden="true">
+        {Array.from({ length: CONTEXT_CELLS }, (_, index) => <span key={index} className="hive-context-cell" data-used={meter && index < meter.filled || undefined} style={{ "--cell-index": index } as CSSProperties} />)}
+      </div>
+      <div className="mt-3 space-y-0.5 text-xs">
+        <div className="flex min-h-9 items-center gap-2 rounded-lg px-2 hover:bg-muted/40" onPointerEnter={() => setHighlight(true)} onPointerLeave={() => setHighlight(false)}>
+          <span className="size-2 shrink-0 rounded-[2px] bg-chart-4" />
+          <span className="flex-1">Session context</span>
+          <span className="tabular-nums text-muted-foreground">{meter ? compactNumber(meter.used) : "Not reported"}</span>
+          <Button size="xs" variant="muted" disabled={bee.busy || compacting || !bee.providerSessionId} onClick={compact}>
+            {compacting ? <LoaderCircle className="size-3 motion-safe:animate-spin" /> : <ArrowDownToLine className="size-3" />}
+            {compacting ? "Compacting…" : "Compact"}
           </Button>
-          {error && (
-            <p role="alert" className="mt-2 text-xs text-destructive">
-              {error}
-            </p>
-          )}
-          {bee.handoffBrief && (
-            <details className="mt-4 border-t pt-3 text-xs">
-              <summary className="cursor-pointer font-medium">Provider switch brief</summary>
-              <p className="my-2 text-muted-foreground">
-                This brief goes with your next message. The full transcript is not resent.
-              </p>
-              <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-2 font-sans">
-                {bee.handoffBrief}
-              </pre>
-            </details>
-          )}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
-  );
+        </div>
+        <div className="flex min-h-8 items-center gap-2 px-2 text-muted-foreground">
+          <span className="size-2 shrink-0 rounded-[2px] bg-muted" />
+          <span className="flex-1">Available space</span>
+          <span className="tabular-nums">{meter ? compactNumber(meter.remaining) : "—"}</span>
+        </div>
+      </div>
+      <p className="mt-3 flex items-start gap-2 text-[11px] leading-5 text-muted-foreground"><CircleHelp className="mt-1 size-3 shrink-0" />
+        <span>{meter ? `${PROVIDER_NAMES[bee.provider]} reports total context${bee.context?.estimated ? " as an estimate" : ""}; a breakdown by files, tools, and messages isn’t available.` : `No context reading from ${PROVIDER_NAMES[bee.provider]} yet. Usage appears when the provider reports it.`}</span>
+      </p>
+      {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
+      {bee.handoffBrief && <details className="mt-3 rounded-lg bg-muted/30 p-2 text-xs">
+        <summary className="cursor-pointer font-medium">Provider switch brief</summary>
+        <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words font-sans leading-5">{bee.handoffBrief}</pre>
+      </details>}
+    </div>
+    <div className="hive-session-tray flex items-center gap-2 px-4 py-3 text-[11px] text-muted-foreground" aria-live="polite">
+      <span className="size-1.5 shrink-0 rounded-full bg-chart-4" />
+      {compacting ? "Summarizing context. Your transcript stays saved." : meter ? `${compactNumber(meter.remaining)} tokens free · Compaction keeps your transcript.` : "Your conversation stays saved in Hive."}
+    </div>
+  </div>;
 }

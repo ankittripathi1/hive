@@ -10,6 +10,7 @@ import { Group, Panel, Separator, usePanelRef } from "react-resizable-panels";
 import { FilePreview, OpenFileContext, type OpenFile } from "@/features/files/FilePreview";
 import { ChatPane } from "@/features/chat/ChatPane";
 import { SidebarLayout } from "@/shared/ui/sidebar-layout";
+import { usePanelTransition } from "@/shared/ui/usePanelTransition";
 import { Button } from "@/shared/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import { activeLayout, LAYOUTS, NARROW_WINDOW, switchLayout, type Layout, type LayoutName } from "@/features/layout/layout";
@@ -241,7 +242,7 @@ export default function App() {
         }}
       />
       {windowBar && (
-        <header aria-label="Window toolbar" className="hive-window-toolbar electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-2 border-b border-sidebar-border bg-sidebar pr-3 pl-20">
+        <header aria-label="Window toolbar" className="hive-window-toolbar electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-2 bg-sidebar pr-3 pl-20">
           <div className="electrobun-webkit-app-region-no-drag flex shrink-0 items-center gap-0.5">
             {backForward}
             {view.kind === "settings" && (
@@ -282,7 +283,7 @@ export default function App() {
           {view.kind === "home" && queen && (
             <div className="hive-view flex min-h-0 min-w-0 flex-1">
               <div className="hive-surface flex min-h-0 min-w-0 flex-1 flex-col">
-                {!windowBar && <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center border-b border-sidebar-border px-2">{viewTitle}</div>}
+                {!windowBar && <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center hive-section-header px-2">{viewTitle}</div>}
                 <ChatPane
                   key={queen.id}
                   bee={queen}
@@ -440,6 +441,7 @@ function ProjectView({
   const worktree = selectedBee?.worktree;
   const gitCwd = worktree?.path ?? path;
   const [terminalOpen, setTerminalOpen] = useState(false);
+  const terminalTransition = usePanelTransition(terminalOpen);
   const [terminalFolders, setTerminalFolders] = useState<string[]>([]);
   const terminalPanel = usePanelRef();
   useEffect(() => {
@@ -534,9 +536,12 @@ function ProjectView({
   }
   const diffPanel = usePanelRef();
   const inspectorOpen = !sidebarHidden;
+  const inspectorTransition = usePanelTransition(inspectorOpen);
   const { stacked: stackedPreview, size: previewSize } = previewLayout(workspaceWidth, Number(localStorage.getItem("hive.diffPaneWidth")));
-  // A fresh inspector gets its default size after the group registers it.
-  // Only the inspector remounts on an axis change; chat and drafts stay mounted.
+  // Restore the saved size only on a toggle or axis change; dragging stays immediate.
+  useEffect(() => {
+    diffPanel.current?.resize(inspectorOpen ? previewSize : 0);
+  }, [inspectorOpen, stackedPreview]);
   function showFile(file: OpenFile) {
     pickSidebarTab("files");
     setPreviews((prev) => ({ ...prev, [selectedKey]: { cwd: gitCwd, kind: "file", file } }));
@@ -617,7 +622,7 @@ function ProjectView({
       <Button variant="quiet" size="icon-sm" type="button" aria-label="Toggle terminal" aria-pressed={terminalOpen} title="Toggle terminal (⌘` / Ctrl+`)" className="mx-1" onClick={() => setTerminalOpen((open) => !open)}><SquareTerminal size={16} /></Button>
     </div>;
     if (toolbar) return createPortal(contents, toolbar);
-    return <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center border-b border-sidebar-border">{contents}</div>;
+    return <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center hive-section-header">{contents}</div>;
   }
 
   const [tabs, setTabs] = useState<Selection[]>([selection]);
@@ -697,7 +702,7 @@ function ProjectView({
       <div ref={workspace} className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Group
           orientation="vertical"
-          className="min-h-0 flex-1"
+          className={`min-h-0 flex-1 ${terminalTransition.sliding ? "hive-panel-sliding" : ""}`}
           onLayoutChanged={(_, { isUserInteraction }) => {
             const height = terminalPanel.current?.getSize().asPercentage;
             if (isUserInteraction && terminalOpen && height && height >= 10) localStorage.setItem("hive.terminalHeight", String(Math.round(height)));
@@ -713,8 +718,8 @@ function ProjectView({
             className="flex min-h-0 min-w-0 flex-1 flex-col"
          >
             <Group
-              orientation={inspectorOpen && stackedPreview ? "vertical" : "horizontal"}
-              className="h-full min-h-0 min-w-0 flex-1"
+              orientation={stackedPreview ? "vertical" : "horizontal"}
+              className={`h-full min-h-0 min-w-0 flex-1 ${inspectorTransition.sliding ? "hive-panel-sliding" : ""}`}
               onLayoutChanged={(_, { isUserInteraction }) => {
                 const width = diffPanel.current?.getSize().inPixels;
                 if (isUserInteraction && width && !stackedPreview && !narrow) localStorage.setItem("hive.diffPaneWidth", String(Math.round(width)));
@@ -764,10 +769,9 @@ function ProjectView({
                     );
                   })}
               </Panel>
-              {inspectorOpen && (
-                <>
-                  <Separator aria-label="Resize project inspector" data-axis={stackedPreview ? "vertical" : "horizontal"} className="hive-separator" />
-                  <Panel key={stackedPreview ? "stacked-inspector" : "side-inspector"} id="inspector" panelRef={diffPanel} defaultSize={previewSize} minSize={stackedPreview ? "25%" : PREVIEW_MIN_WIDTH} maxSize={stackedPreview ? "75%" : Math.max(PREVIEW_MIN_WIDTH, workspaceWidth - CHAT_MIN_WIDTH)} className="hive-surface flex min-h-0 min-w-0">
+                  <Separator disabled={!inspectorOpen} aria-label="Resize project inspector" data-axis={stackedPreview ? "vertical" : "horizontal"} data-closed={!inspectorOpen || undefined} className="hive-separator hive-animated-separator" />
+                  <Panel key={stackedPreview ? "stacked-inspector" : "side-inspector"} id="inspector" panelRef={diffPanel} defaultSize={inspectorOpen ? previewSize : 0} minSize={!inspectorOpen ? 0 : stackedPreview ? "25%" : PREVIEW_MIN_WIDTH} maxSize={!inspectorOpen ? 0 : stackedPreview ? "75%" : Math.max(PREVIEW_MIN_WIDTH, workspaceWidth - CHAT_MIN_WIDTH)} className="hive-surface flex min-h-0 min-w-0 overflow-hidden">
+                    <div hidden={!inspectorTransition.present} aria-hidden={!inspectorOpen} {...(!inspectorOpen ? { inert: "" } : {})} className="h-full min-h-0 flex-1" style={{ minWidth: stackedPreview ? undefined : PREVIEW_MIN_WIDTH }}>
                     <ProjectSidebar
                       project={project} tab={sidebarTab} onTab={pickSidebarTab} onToggle={toggleProjectSidebar}
                       tasks={tasks.sources} tasksLoading={tasks.loading} tasksError={tasks.error}
@@ -778,15 +782,14 @@ function ProjectView({
                       fileDetail={openFile ? <FilePreview key={`${gitCwd}:${openFile.path}`} cwd={gitCwd} file={openFile} reloadKey={`${fileReloads}:${idleMark}`} onClose={() => closePreview()} /> : null}
                       changeDetail={openDiff && change ? <ChangeDetail key={`${gitCwd}:${openDiff.list}:${change.path}`} onOpenFile={() => showFile({ path: change.path })} cwd={gitCwd} change={change} list={openDiff.list} reloadKey={`${fileReloads}:${idleMark}`} onChanged={git.reload} onClose={() => closePreview()} /> : null}
                     />
+                    </div>
                   </Panel>
-                </>
-              )}
             </Group>
           </Tabs.Root>
         </Panel>
-        {terminalOpen && <Separator aria-label="Resize terminal" data-axis="vertical" className="hive-separator" />}
+        <Separator disabled={!terminalOpen} aria-label="Resize terminal" data-axis="vertical" data-closed={!terminalOpen || undefined} className="hive-separator hive-animated-separator" />
         <Panel id="terminal" panelRef={terminalPanel} defaultSize={0} minSize={0} maxSize="75%" className="overflow-hidden">
-          {terminalFolders.map((cwd) => <div key={cwd} className={terminalOpen && cwd === gitCwd ? "h-full min-h-0" : "hidden"}>
+          {terminalFolders.map((cwd) => <div key={cwd} aria-hidden={!terminalOpen} {...(!terminalOpen ? { inert: "" } : {})} className={terminalTransition.present && cwd === gitCwd ? "h-full min-h-0" : "hidden"}>
             <TerminalPane cwd={cwd} active={active && terminalOpen && cwd === gitCwd} onHide={() => setTerminalOpen(false)} />
           </div>)}
         </Panel>

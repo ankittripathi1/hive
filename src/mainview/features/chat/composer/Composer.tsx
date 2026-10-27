@@ -485,7 +485,7 @@ export function Composer({
       <div
         ref={setMenuAnchor}
         className={cn(
-          "hive-composer rounded-lg border border-border/70 bg-card",
+          "hive-composer rounded-lg border border-transparent bg-card",
           commandOpen && "rounded-t-none", // joins the command menu drawn on top
           dragging && "border-primary/60 bg-primary/5",
         )}

@@ -156,7 +156,7 @@ export function SettingsPage({
               "--settings-nav-width": `${collapsed ? 56 : navWidth}px`,
             } as React.CSSProperties
           }
-          className="bg-sidebar flex shrink-0 gap-1 overflow-x-auto border-b p-2 sm:border-r sm:border-b-0 sm:w-[var(--settings-nav-width)] sm:flex-col sm:pt-3"
+          className="bg-sidebar flex shrink-0 gap-1 overflow-x-auto p-2 sm:w-[var(--settings-nav-width)] sm:flex-col sm:pt-3"
         >
           {!collapsed && (
             <p className="hidden px-3 pb-2 text-xs font-medium text-muted-foreground sm:block">
@@ -658,7 +658,7 @@ function Section({
         <h2 className="text-base font-medium">{title}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
       </div>
-      <div className="hive-settings-group overflow-hidden rounded-xl border bg-card/40">
+      <div className="hive-settings-group overflow-hidden rounded-xl bg-card">
         {children}
       </div>
     </section>

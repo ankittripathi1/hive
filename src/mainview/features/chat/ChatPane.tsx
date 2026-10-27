@@ -25,12 +25,11 @@ import { timeAgo } from "@/shared/format";
 import { rpc } from "@/rpc";
 import { ModelPicker } from "./composer/ModelPicker";
 import { Honeycomb } from "./Honeycomb";
-import { ContextControl } from "./composer/ContextControl";
 import { Composer } from "./composer/Composer";
 import { PermissionPrompt } from "./prompts/PermissionPrompt";
 import { Transcript } from "./transcript/Transcript";
 import { useBeeDraft } from "./useBees";
-import { ConversationTodos } from "./ConversationTodos";
+import { SessionTools } from "./SessionTools";
 import {
   changeTodos,
   conversationTodosSchema,
@@ -358,13 +357,6 @@ export function ChatPane({
           ]}
         />
       )}
-      {bee && (
-        <ContextControl
-          key={`${bee.id}:${bee.provider}`}
-          bee={bee}
-          active={active}
-        />
-      )}
       {bee?.worktree && !bee.busy && (
         <Button
           size="sm"
@@ -381,6 +373,15 @@ export function ChatPane({
 
   return (
     <main className="hive-chat-pane relative flex min-h-0 min-w-0 flex-1 flex-col">
+      <SessionTools
+        key={bee?.id ?? todoDraftKey}
+        sessionKey={bee?.id ?? todoDraftKey}
+        bee={bee}
+        items={bee ? (bee.todos ?? []) : draftTodos}
+        active={active}
+        onChange={updateTodo}
+        onDiscuss={(text) => setSuggestion({ text: `Let's discuss this topic: ${text}\nHelp me think it through before implementing anything.` })}
+      />
       {!!bee?.transcriptStart && (
         <Button
           type="button"
@@ -438,17 +439,6 @@ export function ChatPane({
         </div>
       )}
 
-      <ConversationTodos
-        sessionKey={bee?.id ?? todoDraftKey}
-        items={bee ? (bee.todos ?? []) : draftTodos}
-        active={active}
-        onChange={updateTodo}
-        onDiscuss={(text) =>
-          setSuggestion({
-            text: `Let's discuss this topic: ${text}\nHelp me think it through before implementing anything.`,
-          })
-        }
-      />
       {bee && composer}
       <Dialog.Root
         open={savedSessions !== null}

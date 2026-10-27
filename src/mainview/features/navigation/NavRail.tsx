@@ -65,7 +65,7 @@ export function NavRail({ collapsed, onToggle, windowControls, view, onView, que
     <Tooltip.Provider delayDuration={250}>
       <nav aria-label="Main navigation" className="flex h-full min-w-0 flex-col bg-sidebar text-sidebar-foreground">
         {!collapsed && (
-          <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center pr-2 pl-20 border-b border-sidebar-border">
+          <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center pr-2 pl-20 hive-section-header">
             <div className="electrobun-webkit-app-region-no-drag flex items-center gap-0.5">{windowControls}</div>
             <Button variant="quiet" size="icon-sm" aria-label="Collapse sidebar" title="Collapse sidebar (⌘B)" aria-expanded onClick={onToggle} className="electrobun-webkit-app-region-no-drag ml-auto">
               <PanelLeftClose className="size-4" />
@@ -113,7 +113,7 @@ export function NavRail({ collapsed, onToggle, windowControls, view, onView, que
         </div>
 
         {collapsed ? (
-          <div className="mx-auto my-3 h-px w-5 shrink-0 bg-sidebar-border" />
+          <div className="my-3 h-px shrink-0" />
         ) : (
           <div className="mx-2 mt-2 mb-0.5 flex h-6 shrink-0 items-center justify-between pl-2">
             <span className="text-[0.6875rem] font-medium tracking-wide text-muted-foreground">Projects</span>
@@ -191,7 +191,7 @@ export function NavRail({ collapsed, onToggle, windowControls, view, onView, que
           )}
         </div>
 
-        <div className="mx-2 shrink-0 space-y-0.5 border-t border-sidebar-border/60 pt-2 pb-2">
+        <div className="mx-2 shrink-0 space-y-0.5 mt-2 rounded-lg bg-sidebar-accent/40 pt-2 pb-2">
           <PlanUsage limits={limits} collapsed={collapsed} />
           <NavItem label="Settings" collapsed={collapsed} active={view.kind === "settings"} onClick={() => onView({ kind: "settings" })}>
             <Settings className="text-muted-foreground" />

@@ -30,7 +30,7 @@ export function FilePreview({ cwd, file, reloadKey, onClose }: {
   const path = file.path.startsWith("/") ? file.path : `${cwd}/${file.path}`;
   return (
     <aside aria-label={`File preview: ${file.path}`} className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border/60 px-3">
+      <header className="flex h-12 shrink-0 items-center gap-2 hive-section-header px-3">
         <div className="flex min-w-0 items-center gap-2 rounded-md bg-muted/50 px-3 py-2" title={path}>
           <FileIcon path={file.path} />
           <span className="truncate text-sm font-medium">{file.path.split("/").pop()}</span>
@@ -39,7 +39,7 @@ export function FilePreview({ cwd, file, reloadKey, onClose }: {
         <Button variant="ghost" size="icon-sm" aria-label="Open file in your editor" title="Open in your editor" onClick={() => rpc.request.openInEditor({ path })}><ExternalLink /></Button>
         <Button variant="ghost" size="icon-sm" aria-label="Close file preview" title="Close file preview" onClick={onClose}><X /></Button>
       </header>
-      <p className="truncate border-b border-border/60 px-4 py-2 text-xs text-muted-foreground" title={path}>{file.path}</p>
+      <p className="truncate hive-section-header px-4 py-2 text-xs text-muted-foreground" title={path}>{file.path}</p>
       {error ? <p role="alert" className="p-4 text-sm text-destructive">Couldn't preview this file: {error}</p>
         : content === null ? <p role="status" className="p-4 text-sm text-muted-foreground">Loading file…</p>
         : content === "" ? <p className="p-4 text-sm text-muted-foreground">This file is empty.</p>

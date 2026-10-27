@@ -68,6 +68,8 @@
 
 :root {
     --window-opacity: 100%;
+    --panel-shadow: 0 2px 8px -4px rgb(43 33 23 / 12%), 0 12px 32px -16px rgb(43 33 23 / 16%);
+    --section-shadow: 0 5px 12px -9px rgb(43 33 23 / 24%);
     /* Beeswax: cream paper, honey and dark brown. Hive's default theme. */
     --composer-shadow: 0 12px 30px -14px rgb(120 80 20 / 20%);
     --background: #fbf6ec;
@@ -99,6 +101,8 @@
 
 /* Mono Dark is the default dark palette, including before settings load. */
 .dark {
+    --panel-shadow: 0 2px 8px -4px rgb(0 0 0 / 40%), 0 12px 32px -16px rgb(0 0 0 / 55%);
+    --section-shadow: 0 5px 12px -9px rgb(0 0 0 / 65%);
     --composer-shadow: 0 12px 30px -14px rgb(0 0 0 / 55%);
     --background: #121212;
     --foreground: #e0e0e0;
@@ -175,7 +179,7 @@
     background: color-mix(in srgb, var(--background) 92%, transparent);
     backdrop-filter: blur(16px) saturate(120%);
     -webkit-backdrop-filter: blur(16px) saturate(120%);
-    box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 65%, transparent);
+    box-shadow: var(--section-shadow);
     z-index: 1;
 }
 
@@ -274,7 +278,11 @@ button:active:not(:disabled) {
     }
 
     .hive-toolbar,
-    .hive-popover {
+    .hive-popover,
+    .hive-surface,
+    .hive-section-header,
+    .hive-window-toolbar,
+    .hive-settings-group {
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
         outline: 1px solid var(--foreground);
@@ -597,21 +605,48 @@ button:active:not(:disabled) {
     }
 }
 
-/* One quiet divider; keyboard resizing gets a short neutral focus marker. */
+/* A small gutter separates elevated panes; hover and focus reveal the resize handle. */
+.hive-panel-sliding > [data-panel] {
+    transition: flex-grow 400ms var(--ease-out);
+}
+
+.hive-animated-separator {
+    transition: width 400ms var(--ease-out), height 400ms var(--ease-out);
+}
+
+.hive-animated-separator[data-closed] {
+    pointer-events: none;
+}
+
+.hive-animated-separator[data-closed][data-axis="horizontal"] {
+    width: 0;
+}
+
+.hive-animated-separator[data-closed][data-axis="vertical"] {
+    height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hive-panel-sliding > [data-panel],
+    .hive-animated-separator {
+        transition: none;
+    }
+}
+
 .hive-separator {
     position: relative;
     z-index: 20;
     flex-shrink: 0;
-    background: color-mix(in srgb, var(--border) 60%, transparent);
+    background: transparent;
     outline: none;
 }
 
 .hive-separator[data-axis="horizontal"] {
-    width: 1px;
+    width: 6px;
 }
 
 .hive-separator[data-axis="vertical"] {
-    height: 1px;
+    height: 6px;
 }
 
 .hive-separator::after {
@@ -658,6 +693,25 @@ button:active:not(:disabled) {
 
 .hive-surface {
     background: var(--surface-content);
+    border-radius: 10px;
+    box-shadow: var(--panel-shadow);
+}
+
+.hive-section-header,
+.hive-window-toolbar {
+    position: relative;
+    z-index: 1;
+    box-shadow: var(--section-shadow);
+}
+
+.hive-composer,
+.hive-settings-group {
+    box-shadow: var(--panel-shadow);
+}
+
+.hive-composer:focus-within {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
 }
 
 .hive-app .bg-sidebar {
@@ -675,11 +729,7 @@ button:active:not(:disabled) {
 
 .see-through .hive-composer {
     background: color-mix(in srgb, var(--foreground) 6%, transparent);
-    border-color: color-mix(in srgb, var(--foreground) 14%, transparent);
-}
-
-.hive-window-toolbar {
-    box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 35%, transparent);
+    border-color: transparent;
 }
 
 @media (prefers-reduced-transparency: reduce),
@@ -699,8 +749,8 @@ button:active:not(:disabled) {
     padding: 1rem;
 }
 
-.hive-settings-group .hive-settings-row+.hive-settings-row {
-    border-top: 1px solid var(--border);
+.hive-settings-group .hive-settings-row:nth-child(even) {
+    background: color-mix(in srgb, var(--muted) 30%, transparent);
 }
 
 @media (min-width: 900px) {
@@ -720,6 +770,79 @@ button:active:not(:disabled) {
 
 .hive-composer {
     container: composer / inline-size;
+}
+
+.hive-session-card {
+    box-shadow: var(--panel-shadow), 0 18px 50px -20px rgb(0 0 0 / 30%);
+    transform-origin: var(--radix-popover-content-transform-origin);
+    animation: hive-session-card-in 160ms var(--ease-out);
+}
+
+.hive-session-card[data-state="closed"] {
+    animation: hive-session-card-out 120ms var(--ease-out);
+}
+
+.hive-session-tray {
+    background: color-mix(in srgb, var(--muted) 45%, var(--popover));
+}
+
+.hive-context-field {
+    display: grid;
+    grid-template-columns: repeat(36, minmax(0, 1fr));
+    gap: 2px;
+    margin-top: 10px;
+}
+
+.hive-context-cell {
+    aspect-ratio: 1;
+    border-radius: 26%;
+    background: color-mix(in srgb, var(--muted-foreground) 12%, var(--popover));
+    transition: background-color 380ms ease, opacity 160ms ease;
+    transition-delay: calc(var(--cell-index) * 2ms), 0ms;
+}
+
+.hive-context-cell[data-used] {
+    background: var(--chart-4);
+}
+
+.hive-context-field[data-highlight] .hive-context-cell:not([data-used]) {
+    opacity: 0.45;
+}
+
+.hive-context-field[data-busy] .hive-context-cell[data-used] {
+    animation: hive-context-wave 900ms ease-in-out infinite;
+    animation-delay: calc(var(--cell-index) * 15ms);
+}
+
+.hive-context-window [data-warning] {
+    color: var(--ask);
+    background: color-mix(in srgb, var(--ask) 12%, var(--popover));
+}
+
+@keyframes hive-context-wave {
+    50% { opacity: 0.35; }
+}
+
+@keyframes hive-session-card-in {
+    from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes hive-session-card-out {
+    from { opacity: 1; transform: translateY(0) scale(1); }
+    to { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+
+@media (max-width: 380px) {
+    .hive-context-field { grid-template-columns: repeat(24, minmax(0, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hive-session-card,
+    .hive-context-cell {
+        animation: none !important;
+        transition: none !important;
+    }
 }
 
 /* T3-style toolbar: one scrollable controls group, with pinned primary actions. */
