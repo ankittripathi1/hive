@@ -161,7 +161,8 @@ export type PermissionRequest = {
 };
 
 // "always" allows this kind of call for the rest of the session.
-export type PermissionAnswer = "allow" | "always" | "deny";
+// The object form answers Claude's AskUserQuestion, keyed by question text.
+export type PermissionAnswer = "allow" | "always" | "deny" | { answers: Record<string, string> };
 
 // How much of the subscription's usage windows is used, from 0 to 1, and
 // when each window resets (ms since epoch, when known). It belongs to the

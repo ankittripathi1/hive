@@ -346,11 +346,22 @@ function extraOptions(extras: SessionExtras | undefined): Partial<Options> {
 
 // Turns Claude Code's permission check into a question for the user, and
 // the user's answer back into what Claude Code expects.
-function askUser(askPermission: StartOptions["askPermission"]): CanUseTool {
+export function askUser(askPermission: StartOptions["askPermission"]): CanUseTool {
   return async (toolName, input, options): Promise<PermissionResult> => {
     // Hive's own tools (an in-process server this SDK host registered).
     if (options.mcpServer?.source === "sdk")
       return { behavior: "allow", updatedInput: input };
+
+    // Claude's questions show as a question card. The picks go back in `answers`.
+    if (toolName === "AskUserQuestion") {
+      const answer = await askPermission(
+        { id: options.toolUseID, toolName, title: "Claude has a question for you", input, canAlwaysAllow: false },
+        options.signal,
+      );
+      if (typeof answer === "object")
+        return { behavior: "allow", updatedInput: { ...input, answers: answer.answers }, decisionClassification: "user_temporary" };
+      return { behavior: "deny", message: "The user dismissed the question without answering.", decisionClassification: "user_reject" };
+    }
 
     const answer = await askPermission(
       {
