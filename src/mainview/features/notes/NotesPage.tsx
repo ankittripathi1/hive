@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import type { NoteEntry } from "../../../shared/notes";
-import type { NotesKind } from "../../../shared/rpc";
+import type { NoteEntry } from "@shared/notes";
+import type { NotesKind } from "@shared/rpc";
 import { rpc } from "@/rpc";
 import { NotesView } from "./NotesView";
 
 // Loads and saves notes or docs for NotesView. The tree reloads every few
 // seconds, because the Queen and bees write notes while the user watches.
-export function NotesPage({ kind }: { kind: NotesKind }) {
+// `request` opens a note picked elsewhere, like in the quick switcher. Each new
+// request object opens its note once, even when the path is the same.
+export function NotesPage({ kind, request }: { kind: NotesKind; request?: { path: string } }) {
   const [tree, setTree] = useState<NoteEntry[]>([]);
   const [openPath, setOpenPath] = useState<string | null>(null);
   const [content, setContent] = useState<string | null>(null);
@@ -18,6 +20,10 @@ export function NotesPage({ kind }: { kind: NotesKind }) {
     const id = setInterval(load, 5000);
     return () => clearInterval(id);
   }, [kind]);
+
+  useEffect(() => {
+    if (request) open(request.path);
+  }, [request]);
 
   function open(path: string) {
     setOpenPath(path);

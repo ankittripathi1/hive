@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, SquareTerminal } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Crown, FileText, Folder, FolderPlus, LayoutTemplate, MessageSquare, MessageSquarePlus, NotebookPen, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Settings, SquareTerminal } from "lucide-react";
 import { TerminalPane } from "@/features/terminal/TerminalPane";
 import { travel, visit, type Destination, type Navigation } from "@/features/navigation/navigation";
 import { CHAT_MIN_WIDTH, PREVIEW_MIN_WIDTH, previewLayout } from "@/features/files/previewLayout";
@@ -11,8 +11,12 @@ import { FilePreview, OpenFileContext, type OpenFile } from "@/features/files/Fi
 import { ChatPane } from "@/features/chat/ChatPane";
 import { SidebarLayout } from "@/shared/ui/sidebar-layout";
 import { Button } from "@/shared/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
+import { activeLayout, LAYOUTS, NARROW_WINDOW, switchLayout, type Layout, type LayoutName } from "@/features/layout/layout";
 import { NavRail } from "@/features/navigation/NavRail";
 import { NotesPage } from "@/features/notes/NotesPage";
+import { QuickSwitcher, type SwitcherItem } from "@/features/switcher/QuickSwitcher";
+import type { NotesKind } from "@shared/rpc";
 import { ProjectSidebar, type SidebarTab } from "@/features/projects/ProjectSidebar";
 import { TaskDetail, taskKey } from "@/features/tasks/Tasks";
 import { ChangeDetail, type OpenChange } from "@/features/changes/Changes";
@@ -95,6 +99,12 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem("hive.sidebarCollapsed", String(sidebarCollapsed));
   }, [sidebarCollapsed]);
+  const [narrow, setNarrow] = useState(() => window.innerWidth < NARROW_WINDOW);
+  useEffect(() => {
+    const resize = () => setNarrow(window.innerWidth < NARROW_WINDOW);
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey) return;
@@ -142,6 +152,52 @@ export default function App() {
     else navigate({ kind: "home" });
   }
 
+  // The ⌘P quick switcher. The project tree stays the main way around;
+  // this is a faster second path to the same places.
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [noteRequest, setNoteRequest] = useState<{ kind: NotesKind; path: string } | null>(null);
+  // Actions of the project showing. Its ProjectView fills this in.
+  const projectCommands = useRef<ProjectCommands | null>(null);
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (event.isComposing || event.altKey || event.shiftKey || !(event.metaKey || event.ctrlKey) || event.code !== "KeyP") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setSwitcherOpen((value) => !value);
+    }
+    // Capture, so the terminal and editors don't take the key first.
+    window.addEventListener("keydown", shortcut, true);
+    return () => window.removeEventListener("keydown", shortcut, true);
+  }, []);
+  const currentPath = view.kind === "project" ? view.path : (projects.projects.find((p) => p.path === localStorage.getItem("hive.lastProject")) ?? projects.projects[0])?.path;
+  const projectName = (path: string) => projects.projects.find((p) => p.path === path)?.name;
+  const inProject = view.kind === "project";
+  const switcherItems: SwitcherItem[] = [
+    ...projects.projects.map((project): SwitcherItem => ({
+      id: `project:${project.path}`, group: "Projects", label: project.name, hint: project.path, icon: <Folder />,
+      run: () => open(project.path, openChat[project.path] ?? newDraft(project.path)),
+    })),
+    ...(queen ? [{ id: "session:queen", group: "Sessions", label: "Queen Bee", icon: <Crown />, run: openQueen } satisfies SwitcherItem] : []),
+    ...workers.filter((bee) => !bee.archived && projectName(bee.cwd)).map((bee): SwitcherItem => ({
+      id: `session:${bee.id}`, group: "Sessions", label: bee.title, hint: projectName(bee.cwd), icon: <MessageSquare />,
+      run: () => open(bee.cwd, { kind: "bee", beeId: bee.id }),
+    })),
+    ...(currentPath ? [{ id: "command:new-session", group: "Commands", label: "New session", hint: projectName(currentPath), icon: <MessageSquarePlus />, run: () => open(currentPath, newDraft(currentPath)) } satisfies SwitcherItem] : []),
+    { id: "command:add-project", group: "Commands", label: "Add project", icon: <FolderPlus />, run: projects.add },
+    { id: "command:sidebar", group: "Commands", label: "Toggle sidebar", shortcut: "⌘B", icon: <PanelLeftOpen />, run: toggleSidebar },
+    ...(inProject ? [
+      { id: "command:inspector", group: "Commands", label: "Toggle project inspector", icon: <PanelRightOpen />, run: () => projectCommands.current?.toggleInspector() },
+      { id: "command:terminal", group: "Commands", label: "Toggle terminal", shortcut: "⌘`", icon: <SquareTerminal />, run: () => projectCommands.current?.toggleTerminal() },
+      ...(Object.keys(LAYOUTS) as LayoutName[]).map((name): SwitcherItem => ({
+        id: `command:layout:${name}`, group: "Commands", label: `${LAYOUTS[name].label} layout`, shortcut: `⌘⇧${LAYOUTS[name].key.toUpperCase()}`, icon: <LayoutTemplate />,
+        run: () => projectCommands.current?.pickLayout(name),
+      })),
+    ] satisfies SwitcherItem[] : []),
+    { id: "command:notes", group: "Commands", label: "Open Notes", icon: <NotebookPen />, run: () => navigate({ kind: "notes" }) },
+    { id: "command:docs", group: "Commands", label: "Open Docs", icon: <FileText />, run: () => navigate({ kind: "docs" }) },
+    { id: "command:settings", group: "Commands", label: "Open Settings", icon: <Settings />, run: () => navigate({ kind: "settings" }) },
+  ];
+
   // At start, and after the last project closes, show the last project used.
   useEffect(() => {
     if (view.kind !== "home" || projects.projects.length === 0) return;
@@ -175,6 +231,15 @@ export default function App() {
 
   return (
     <div className="hive-app flex h-full flex-col text-foreground">
+      <QuickSwitcher
+        open={switcherOpen}
+        onOpenChange={setSwitcherOpen}
+        items={switcherItems}
+        onOpenNote={(kind, path) => {
+          setNoteRequest({ kind, path });
+          navigate({ kind });
+        }}
+      />
       {windowBar && (
         <header aria-label="Window toolbar" className="hive-window-toolbar electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-2 border-b border-sidebar-border bg-sidebar pr-3 pl-20">
           <div className="electrobun-webkit-app-region-no-drag flex shrink-0 items-center gap-0.5">
@@ -246,6 +311,10 @@ export default function App() {
                   project={project}
                   queen={queen}
                   active={view.kind === "project" && view.path === project.path}
+                  narrow={narrow}
+                  commands={projectCommands}
+                  navCollapsed={sidebarCollapsed}
+                  onNavCollapsed={setSidebarCollapsed}
                   workers={workers.filter((b) => b.cwd === project.path)}
                   providers={providers}
                   selection={openChat[project.path]}
@@ -258,7 +327,7 @@ export default function App() {
 
           {(view.kind === "notes" || view.kind === "docs") && (
             <div key={view.kind} className="hive-view flex min-h-0 min-w-0 flex-1">
-              <NotesPage kind={view.kind} />
+              <NotesPage kind={view.kind} request={noteRequest?.kind === view.kind ? noteRequest : undefined} />
             </div>
           )}
 
@@ -291,8 +360,19 @@ export default function App() {
 // How often GitHub issues reload while the task list or a task shows.
 const ISSUES_RELOAD_MS = 60_000;
 
+// What the quick switcher can do in the project showing.
+type ProjectCommands = {
+  toggleInspector: () => void;
+  toggleTerminal: () => void;
+  pickLayout: (name: LayoutName) => void;
+};
+
 type ProjectViewProps = {
   active: boolean;
+  commands: React.MutableRefObject<ProjectCommands | null>; // filled in while this project shows
+  narrow: boolean; // the window is too narrow for the sidebar and the inspector together
+  navCollapsed: boolean;
+  onNavCollapsed: (collapsed: boolean) => void;
   toolbar: HTMLDivElement | null;
   project: Project;
   queen?: Bee;
@@ -312,6 +392,10 @@ type SessionPreview = { cwd: string } & (
 // Chat stays mounted in the center. Tasks, changes and files share the right pane.
 function ProjectView({
   active,
+  commands,
+  narrow,
+  navCollapsed,
+  onNavCollapsed,
   toolbar,
   project,
   queen,
@@ -325,8 +409,7 @@ function ProjectView({
   const path = project.path;
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>(null);
   function pickSidebarTab(tab: SidebarTab) {
-    setSidebarHidden(false);
-    localStorage.setItem(`hive.inspectorCollapsed:${path}`, "false");
+    setInspectorOpen(true);
     setSidebarTab(tab);
   }
 
@@ -346,11 +429,12 @@ function ProjectView({
     if (workspace.current) observer.observe(workspace.current);
     return () => observer.disconnect();
   }, []);
+  function setInspectorOpen(open: boolean) {
+    localStorage.setItem(`hive.inspectorCollapsed:${path}`, String(!open));
+    setSidebarHidden(!open);
+  }
   function toggleProjectSidebar() {
-    setSidebarHidden((hidden) => {
-      localStorage.setItem(`hive.inspectorCollapsed:${path}`, String(!hidden));
-      return !hidden;
-    });
+    setInspectorOpen(sidebarHidden);
   }
   const selectedBee = selection.kind === "bee" ? workers.find((b) => b.id === selection.beeId) : undefined;
   const worktree = selectedBee?.worktree;
@@ -359,7 +443,8 @@ function ProjectView({
   const [terminalFolders, setTerminalFolders] = useState<string[]>([]);
   const terminalPanel = usePanelRef();
   useEffect(() => {
-    terminalPanel.current?.resize(terminalOpen ? "35%" : 0);
+    const saved = Number(localStorage.getItem("hive.terminalHeight"));
+    terminalPanel.current?.resize(terminalOpen ? `${saved >= 10 && saved <= 75 ? saved : 35}%` : 0);
     if (terminalOpen) setTerminalFolders((folders) => folders.includes(gitCwd) ? folders : [...folders, gitCwd]);
   }, [terminalOpen, gitCwd]);
   useEffect(() => {
@@ -373,6 +458,60 @@ function ProjectView({
     };
     window.addEventListener("keydown", keydown, true);
     return () => window.removeEventListener("keydown", keydown, true);
+  }, [active]);
+
+  // On a narrow window only one of the sidebar and the inspector stays open.
+  // Opening the sidebar closes the inspector. Anything else that leaves both
+  // open collapses the sidebar, and a wide window brings that sidebar back.
+  const navWas = useRef(navCollapsed);
+  const navAutoCollapsed = useRef(false);
+  useEffect(() => {
+    const navOpened = navWas.current && !navCollapsed;
+    navWas.current = navCollapsed;
+    if (navOpened) navAutoCollapsed.current = false;
+    if (!active) return;
+    if (!narrow) {
+      if (navAutoCollapsed.current && navCollapsed) onNavCollapsed(false);
+      navAutoCollapsed.current = false;
+      return;
+    }
+    if (navCollapsed || sidebarHidden) return;
+    if (navOpened) setInspectorOpen(false);
+    else {
+      navAutoCollapsed.current = true;
+      onNavCollapsed(true);
+    }
+  }, [active, narrow, navCollapsed, sidebarHidden]);
+
+  // Focus and Review. `layoutBefore` is what picking the same layout again returns to.
+  const layout: Layout = { navCollapsed, inspectorOpen: !sidebarHidden, inspectorTab: sidebarTab, terminalOpen };
+  const shownLayout = activeLayout(layout);
+  const [layoutBefore, setLayoutBefore] = useState<Layout | null>(null);
+  function pickLayout(name: LayoutName) {
+    const next = switchLayout(layout, layoutBefore, name);
+    setLayoutBefore(next.before);
+    navAutoCollapsed.current = false;
+    onNavCollapsed(next.layout.navCollapsed);
+    setInspectorOpen(next.layout.inspectorOpen);
+    setSidebarTab(next.layout.inspectorTab);
+    setTerminalOpen(next.layout.terminalOpen);
+  }
+  const pickLayoutRef = useRef(pickLayout);
+  pickLayoutRef.current = pickLayout;
+  useEffect(() => {
+    if (active) commands.current = { toggleInspector: toggleProjectSidebar, toggleTerminal: () => setTerminalOpen((open) => !open), pickLayout };
+  });
+  useEffect(() => {
+    if (!active) return;
+    function keydown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing || event.altKey || !event.shiftKey || !(event.metaKey || event.ctrlKey)) return;
+      const name = (Object.keys(LAYOUTS) as LayoutName[]).find((n) => event.code === `Key${LAYOUTS[n].key.toUpperCase()}`);
+      if (!name) return;
+      event.preventDefault();
+      pickLayoutRef.current(name);
+    }
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
   }, [active]);
   const selectedKey = sessionKey(selection);
   // Each session owns its preview. Switching tabs restores it without leaking
@@ -458,6 +597,22 @@ function ProjectView({
   function placeTabs(tabs: React.ReactNode) {
     const contents = <div className="electrobun-webkit-app-region-no-drag flex min-w-0 flex-1 items-center">
       <div className="min-w-0 flex-1">{tabs}</div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="quiet" size="icon-sm" type="button" aria-label="Layouts" title="Layouts">
+            <LayoutTemplate size={16} />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {(Object.keys(LAYOUTS) as LayoutName[]).map((name) => (
+            <DropdownMenuItem key={name} onSelect={() => pickLayout(name)}>
+              <Check className={shownLayout === name ? "" : "invisible"} />
+              <span className="flex-1">{LAYOUTS[name].label}</span>
+              <kbd className="text-xs text-muted-foreground">⌘⇧{LAYOUTS[name].key.toUpperCase()}</kbd>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Button variant="quiet" size="icon-sm" type="button" aria-label={sidebarHidden ? "Open project inspector" : "Close project inspector"} aria-expanded={!sidebarHidden} title="Toggle project inspector" onClick={toggleProjectSidebar}>{sidebarHidden ? <PanelRightOpen size={16} /> : <PanelRightClose size={16} />}</Button>
       <Button variant="quiet" size="icon-sm" type="button" aria-label="Toggle terminal" aria-pressed={terminalOpen} title="Toggle terminal (⌘` / Ctrl+`)" className="mx-1" onClick={() => setTerminalOpen((open) => !open)}><SquareTerminal size={16} /></Button>
     </div>;
@@ -540,7 +695,14 @@ function ProjectView({
   return (
     <OpenFileContext.Provider value={showFile}>
       <div ref={workspace} className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <Group orientation="vertical" className="min-h-0 flex-1">
+        <Group
+          orientation="vertical"
+          className="min-h-0 flex-1"
+          onLayoutChanged={(_, { isUserInteraction }) => {
+            const height = terminalPanel.current?.getSize().asPercentage;
+            if (isUserInteraction && terminalOpen && height && height >= 10) localStorage.setItem("hive.terminalHeight", String(Math.round(height)));
+          }}
+        >
           <Panel id="workspace" minSize="25%" className="flex min-h-0 flex-col">
           <Tabs.Root
             value={sessionKey(selection)}
@@ -555,7 +717,7 @@ function ProjectView({
               className="h-full min-h-0 min-w-0 flex-1"
               onLayoutChanged={(_, { isUserInteraction }) => {
                 const width = diffPanel.current?.getSize().inPixels;
-                if (isUserInteraction && width && !stackedPreview) localStorage.setItem("hive.diffPaneWidth", String(Math.round(width)));
+                if (isUserInteraction && width && !stackedPreview && !narrow) localStorage.setItem("hive.diffPaneWidth", String(Math.round(width)));
               }}
            >
               <Panel id="main" minSize={!inspectorOpen ? 0 : stackedPreview ? "25%" : CHAT_MIN_WIDTH} className="hive-surface flex min-h-0 min-w-0 flex-col">
