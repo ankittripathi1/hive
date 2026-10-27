@@ -9,7 +9,7 @@ import { claudeEngine } from "./engines/claude";
 import { codexEngine } from "./engines/codex";
 import { ollamaEngine } from "./engines/ollama";
 import { opencodeEngine } from "./engines/opencode";
-import { readImageDataUrl, saveImage } from "./attachments";
+import { isImageUpload, readImageDataUrl, saveFile, saveImage, withFilePaths } from "./attachments";
 import { BeeManager } from "./beeManager";
 import { BeeStore } from "./beeStore";
 import { exportTranscript } from "./exportTranscript";
@@ -170,11 +170,13 @@ const rpc = BrowserView.defineRPC<HiveRPC>({
         return path;
       },
       deleteBee: ({ beeId }) => bees.delete(beeId),
-      // Pasted images are saved first, so the transcript and the engines
-      // work with files instead of large base64 strings.
+      // Attachments are saved first, so the transcript and the engines
+      // work with files instead of large base64 strings. Images go to the
+      // engine as images. Other files, like PDFs, go in as paths in the text.
       sendMessage: async ({ beeId, text, images = [] }) => {
-        const saved = await Promise.all(images.map(saveImage));
-        return await bees.submit(beeId, text, saved);
+        const saved = await Promise.all(images.filter(isImageUpload).map(saveImage));
+        const files = await Promise.all(images.filter((upload) => !isImageUpload(upload)).map(saveFile));
+        return await bees.submit(beeId, withFilePaths(text, files), saved);
       },
       rewindBee: ({ beeId, index }) => bees.rewind(beeId, index),
       readImage: ({ path }) => readImageDataUrl(path),

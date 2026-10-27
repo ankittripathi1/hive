@@ -1,9 +1,9 @@
 import { mkdirSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
+import { basename, join, resolve, sep } from "node:path";
 import type { ImageRef, ImageUpload } from "../shared/bee";
 import { HIVE_DIR } from "./home";
 
-// Images attached to messages are saved here once, so the transcript only
+// Files attached to messages are saved here once, so the transcript only
 // keeps a path and the database stays small.
 const ATTACHMENTS_DIR = join(HIVE_DIR, "attachments");
 
@@ -16,6 +16,31 @@ const EXTENSIONS: Record<string, string> = {
 };
 
 const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
+
+// True for the image types the engines take as images. Other uploads are plain files.
+export function isImageUpload(upload: ImageUpload): boolean {
+  return upload.mediaType in EXTENSIONS;
+}
+
+// Saves any other file the user attached, like a PDF, and returns its path.
+// It keeps the original name inside its own folder, so the bee sees "report.pdf".
+// Refuses files over 25 MB.
+export async function saveFile(upload: ImageUpload): Promise<string> {
+  const bytes = Buffer.from(upload.data, "base64");
+  if (bytes.length > MAX_FILE_BYTES) throw new Error(`${upload.name} is over 25 MB.`);
+  const name = basename(upload.name).replace(/^\.+/, "") || "file";
+  const path = join(ATTACHMENTS_DIR, crypto.randomUUID(), name);
+  await Bun.write(path, bytes);
+  return path;
+}
+
+// Adds the saved file paths to the end of the message, so the bee can open them with its own tools.
+export function withFilePaths(text: string, paths: string[]): string {
+  if (paths.length === 0) return text;
+  const list = ["Attached files:", ...paths.map((path) => `- ${path}`)].join("\n");
+  return text.trim() ? `${text}\n\n${list}` : list;
+}
 
 // Saves an image the user pasted or picked, and returns where it lives.
 // Refuses other file types and images over 10 MB.

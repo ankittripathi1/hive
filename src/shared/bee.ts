@@ -90,8 +90,9 @@ export type Block =
 // An image attached to a user message. The file lives in ~/.hive/attachments.
 export type ImageRef = { path: string; mediaType: string; name: string };
 
-// An image the UI sends with a message, before Hive saves it. `data` is the
-// file as base64, without a "data:" prefix.
+// A file the UI sends with a message, before Hive saves it. `data` is the
+// file as base64, without a "data:" prefix. PNG, JPEG, GIF and WebP go to the
+// engine as images. Any other file, like a PDF, goes in as a path in the text.
 export type ImageUpload = { name: string; mediaType: string; data: string };
 
 // How much a bee may do without asking the user.
