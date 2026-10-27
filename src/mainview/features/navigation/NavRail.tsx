@@ -1,5 +1,5 @@
-import { useRef, useState, type ReactNode } from "react";
-import { CircleAlert, ChevronRight, Crown, FileText, Folder, FolderOpen, Inbox, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { CircleAlert, ChevronRight, Crown, FileText, Folder, FolderOpen, Inbox, NotebookPen, Plus, Search, Settings, X } from "lucide-react";
 import { Collapsible, Popover, Tooltip } from "radix-ui";
 import { cn } from "@/shared/utils";
 import type { Bee, PlanLimits, Project } from "@shared/bee";
@@ -11,6 +11,7 @@ import { SessionRail } from "@/features/projects/SessionRail";
 import { StatusDot } from "@/shared/StatusDot";
 import { SidebarTooltip } from "@/shared/ui/sidebar-tooltip";
 import { Button } from "@/shared/ui/button";
+import { usePanelTransition } from "@/shared/ui/usePanelTransition";
 import { Input } from "@/shared/ui/input";
 import type { ProjectError } from "@/features/projects/useProjects";
 import { attentionItems, projectStatusBee, showTurn, type AttentionItem } from "@/features/attention/attention";
@@ -18,8 +19,6 @@ import { AttentionBadge, AttentionInbox } from "@/features/attention/AttentionIn
 
 type Props = {
   collapsed: boolean;
-  onToggle: () => void;
-  windowControls: ReactNode; // back and forward, shown next to the traffic lights when open
   view: View;
   onView: (view: View) => void;
   queen?: Bee;
@@ -38,11 +37,9 @@ type Props = {
   onDismissProjectError: () => void;
 };
 
-// Both rail sizes share the same actions and order. Only their labels change.
-// Open, its top row holds the traffic lights, back/forward and the collapse
-// button. Collapsed, the window bar takes that row and the expand button
-// becomes the rail's first icon.
-export function NavRail({ collapsed, onToggle, windowControls, view, onView, queen, queenOpen, onOpenQueen, projects, bees, onOpenProject, onOpenSession, onRemoveProject, selected, limits, onAddProject, projectsLoading, projectError, onDismissProjectError }: Props) {
+// Both rail sizes share the same action order and vertical positions.
+export function NavRail({ collapsed, view, onView, queen, queenOpen, onOpenQueen, projects, bees, onOpenProject, onOpenSession, onRemoveProject, selected, limits, onAddProject, projectsLoading, projectError, onDismissProjectError }: Props) {
+  const { sliding } = usePanelTransition(!collapsed);
   const activePath = view.kind === "project" ? view.path : null;
   const working = (path: string) => projectStatusBee(bees.filter((b) => b.role === "worker" && b.cwd === path));
   // Sessions of removed projects can't open, so they stay out of the inbox.
@@ -64,20 +61,7 @@ export function NavRail({ collapsed, onToggle, windowControls, view, onView, que
   return (
     <Tooltip.Provider delayDuration={250}>
       <nav aria-label="Main navigation" data-collapsed={collapsed || undefined} className="hive-main-navigation flex h-full min-w-0 flex-col bg-sidebar text-sidebar-foreground">
-        {!collapsed && (
-          <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center pr-2 pl-20 hive-section-header">
-            <div className="electrobun-webkit-app-region-no-drag flex items-center gap-0.5">{windowControls}</div>
-            <Button variant="quiet" size="icon-sm" aria-label="Collapse sidebar" title="Collapse sidebar (⌘B)" aria-expanded onClick={onToggle} className="electrobun-webkit-app-region-no-drag ml-auto">
-              <PanelLeftClose className="size-4" />
-            </Button>
-          </div>
-        )}
-        <div className={cn("space-y-0.5 px-2", collapsed ? "pt-3" : "pt-2")}>
-          {collapsed && (
-            <NavItem label="Expand sidebar (⌘B)" collapsed active={false} onClick={onToggle}>
-              <PanelLeftOpen className="text-muted-foreground" />
-            </NavItem>
-          )}
+        <div className="space-y-0.5 px-2 pt-2">
           <NavItem label="Queen Bee" collapsed={collapsed} active={queenOpen} onClick={onOpenQueen} status={queen && (!collapsed || queen.busy || queen.permissionRequests.length> 0) && <StatusDot bee={queen} />}>
             <Crown className="text-primary" />
           </NavItem>
@@ -143,7 +127,7 @@ export function NavRail({ collapsed, onToggle, windowControls, view, onView, que
             </Button>
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2" aria-label="Projects">
+        <div className={cn("min-h-0 flex-1 overflow-y-auto px-2 pb-2", sliding && "hive-nav-project-transition")} aria-label="Projects">
           {projectError && (collapsed ? (
             <NavItem label={`${projectError.message}. Click to retry.`} collapsed active={false} onClick={projectError.retry}>
               <CircleAlert className="text-destructive" />
@@ -223,7 +207,7 @@ function NavItem({ active, collapsed, label, tooltip = label, onClick, children,
         onClick={onClick}
         className={cn(
           "hive-nav-item relative flex shrink-0 items-center rounded-md text-left text-[0.8125rem] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring [&>svg]:shrink-0",
-          collapsed ? "mx-auto size-8 justify-center [&>svg]:size-4" : "h-8 w-full gap-2 px-2 [&>svg]:size-4",
+          collapsed ? "mx-auto size-9 justify-center [&>svg]:size-4" : "h-9 w-full gap-2 px-2 [&>svg]:size-4",
           active ? "bg-sidebar-accent text-sidebar-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
         )}
      >

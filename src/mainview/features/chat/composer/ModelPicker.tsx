@@ -45,11 +45,17 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
   const reasoningControl = useRef<HTMLButtonElement>(null);
   const pointerOpened = useRef(false);
   const providerHoverTimer = useRef<ReturnType<typeof setTimeout>>();
+  const panelHoverTimer = useRef<ReturnType<typeof setTimeout>>();
+  function cancelPanelHover() {
+    clearTimeout(panelHoverTimer.current);
+    panelHoverTimer.current = undefined;
+  }
   function cancelProviderHover() {
     clearTimeout(providerHoverTimer.current);
     providerHoverTimer.current = undefined;
   }
   useEffect(() => cancelProviderHover, [open, panel]);
+  useEffect(() => cancelPanelHover, [open, panel]);
   async function refresh() {
     setRefreshing(true);
     setRefreshError("");
@@ -71,6 +77,7 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
   const currentName = current?.models.find((m) => m.id === model)?.name ?? (model || "Choose model");
   const blockedReason = modelSelectionBlockedReason(provider, browse, busy);
   function showPanel(next: "models" | "reasoning", fromPointer: boolean) {
+    cancelPanelHover();
     cancelProviderHover();
     pointerOpened.current = fromPointer;
     setPanel(next);
@@ -78,6 +85,14 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
       if (next === "models") searchInput.current?.focus();
       else reasoningList.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
     }
+  }
+  // Crossing a sibling row on the way to a submenu must not replace it.
+  // A deliberate hover switches after a short grace period; clicks stay instant.
+  function hoverPanel(next: "models" | "reasoning") {
+    cancelPanelHover();
+    if (panel === next) return;
+    if (panel === null) showPanel(next, true);
+    else panelHoverTimer.current = setTimeout(() => showPanel(next, true), 300);
   }
   function browseProvider(next: ProviderId) {
     cancelProviderHover();
@@ -138,7 +153,8 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
                   type="button"
                   aria-label="Models"
                   ref={modelsControl}
-                  onMouseEnter={() => showPanel("models", true)}
+                  onMouseEnter={() => hoverPanel("models")}
+                  onMouseLeave={cancelPanelHover}
                   onClick={(event) => { event.preventDefault(); showPanel("models", false); }}
                   onKeyDown={(event) => { if (event.key === "ArrowRight") { event.preventDefault(); showPanel("models", false); } }}
                   className={cn("flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring", panel === "models" && "bg-muted")}
@@ -154,6 +170,7 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
               <Popover.Portal>
                 <Popover.Content
                   aria-label="Choose a model"
+                  onMouseEnter={cancelPanelHover}
                   side="right"
                   align="start"
                   sideOffset={6}
@@ -169,7 +186,7 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
                     setPanel(null);
                     modelsControl.current?.focus();
                   }}
-                  className="hive-picker-card z-50 flex w-96 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl bg-popover text-popover-foreground outline-none"
+                  className="hive-picker-card z-50 flex w-88 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl bg-popover text-popover-foreground outline-none"
                   // Keep the rail stationary when different providers have different list lengths.
                   style={{ height: "min(25rem, var(--radix-popover-content-available-height))" }}
                 >
@@ -177,7 +194,7 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
                     role="group"
                     aria-label="Providers"
                     onKeyDown={moveFocus}
-                    className="flex w-20 shrink-0 flex-col items-center gap-1 overflow-y-auto bg-muted/25 p-1.5"
+                    className="flex w-12 shrink-0 flex-col items-center gap-1 overflow-y-auto bg-muted/25 p-1.5"
                   >
                     {providers.map((p) => (
                       <PickerHint key={p.id} text={p.name} side="left">
@@ -190,12 +207,11 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
                           onFocus={() => browseProvider(p.id)}
                           onClick={() => browseProvider(p.id)}
                           className={cn(
-                            "group flex min-h-12 w-full shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
+                            "group flex size-9 shrink-0 items-center justify-center rounded-lg outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
                             browse === p.id && "bg-card shadow-sm",
                           )}
                         >
                           <ProviderIcon provider={p.id} className={cn("size-4", browse !== p.id && "opacity-60 group-hover:opacity-100 group-focus-visible:opacity-100")} />
-                          <span className="max-w-full truncate text-[9px] text-muted-foreground">{p.name}</span>
                         </button>
                       </PickerHint>
                     ))}
@@ -241,7 +257,7 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
                               setOpen(false);
                             }}
                             className={cn(
-                              "flex min-h-11 w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
+                              "flex min-h-11 w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
                               provider === browse && model === m.id && "bg-muted/70 font-medium",
                             )}
                           >
@@ -282,7 +298,8 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
                   ref={reasoningControl}
                   disabled={!efforts?.length || !onEffortChange}
                   title={!efforts?.length ? "This model does not offer reasoning levels." : undefined}
-                  onMouseEnter={() => { if (efforts?.length && onEffortChange) showPanel("reasoning", true); }}
+                  onMouseEnter={() => { if (efforts?.length && onEffortChange) hoverPanel("reasoning"); }}
+                  onMouseLeave={cancelPanelHover}
                   onClick={(event) => { event.preventDefault(); showPanel("reasoning", false); }}
                   onKeyDown={(event) => { if (event.key === "ArrowRight") { event.preventDefault(); showPanel("reasoning", false); } }}
                   className={cn("flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40", panel === "reasoning" && "bg-muted")}
@@ -295,6 +312,7 @@ export function ModelPicker({ providers, provider, model, disabled, busy = false
               <Popover.Portal>
                 <Popover.Content
                   aria-label="Reasoning effort"
+                  onMouseEnter={cancelPanelHover}
                   side="right"
                   align="start"
                   sideOffset={6}

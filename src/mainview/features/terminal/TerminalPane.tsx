@@ -4,15 +4,20 @@ import { FitAddon } from "@xterm/addon-fit";
 import { RotateCcw, SquareTerminal, Trash2, X } from "lucide-react";
 import { onTerminalEvent, rpc } from "@/rpc";
 import { Button } from "@/shared/ui/button";
+import { createTerminalResizer } from "./terminalResize";
 import "@xterm/xterm/css/xterm.css";
 
-export function TerminalPane({ cwd, active, onHide }: { cwd: string; active: boolean; onHide: () => void }) {
+export function TerminalPane({ cwd, active, resizing = false, onHide }: { cwd: string; active: boolean; resizing?: boolean; onHide: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const terminal = useRef<Terminal>();
   const [generation, setGeneration] = useState(0);
   const [status, setStatus] = useState("Starting shell…");
   const [running, setRunning] = useState(false);
   const close = useRef<() => void>(() => {});
+  const canFit = useRef(false);
+  canFit.current = active && !resizing;
+  const fitVisible = useRef<() => void>(() => {});
+  const focusOnReveal = useRef(false);
 
   useEffect(() => {
     const element = host.current!;
@@ -42,14 +47,18 @@ export function TerminalPane({ cwd, active, onHide }: { cwd: string; active: boo
     theme();
     const themes = new MutationObserver(theme);
     themes.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
-    const resize = () => {
-      if (!element.clientWidth || !element.clientHeight) return;
-      fit.fit();
-      if (ready && !stopped) void rpc.request.terminalResize({ id, cols: term.cols, rows: term.rows }).catch(error);
-    };
-    const observer = new ResizeObserver(resize);
+    if (canFit.current && element.clientWidth >= 80 && element.clientHeight >= 40) fit.fit();
+    const initialSize = { cols: term.cols, rows: term.rows };
+    const resizer = createTerminalResizer(
+      () => ready && canFit.current && element.clientWidth >= 80 && element.clientHeight >= 40,
+      () => { fit.fit(); return { cols: term.cols, rows: term.rows }; },
+      ({ cols, rows }) => { if (ready && !stopped) void rpc.request.terminalResize({ id, cols, rows }).catch(error); },
+      initialSize,
+    );
+    fitVisible.current = resizer.now;
+    const observer = new ResizeObserver(resizer.request);
     observer.observe(element);
-    resize();
+    resizer.now();
     const unsubscribe = onTerminalEvent((event) => {
       if (event.id !== id) return;
       if (event.kind === "data") term.write(event.data);
@@ -70,21 +79,23 @@ export function TerminalPane({ cwd, active, onHide }: { cwd: string; active: boo
       setStatus("Terminal closed");
       void rpc.request.terminalClose({ id }).catch(error);
     };
-    void rpc.request.terminalOpen({ id, cwd, cols: term.cols, rows: term.rows }).then(() => {
+    void rpc.request.terminalOpen({ id, cwd, ...initialSize }).then(() => {
       ready = true;
       if (disposed) { void rpc.request.terminalClose({ id }).catch(() => {}); return; }
       if (!stopped) {
         term.options.disableStdin = false;
         setRunning(true);
         setStatus("");
-        resize();
-        if (element.clientHeight) term.focus();
+        resizer.now();
+        if (canFit.current) term.focus();
       }
     }).catch(error);
     return () => {
       disposed = true;
       themes.disconnect();
       observer.disconnect();
+      resizer.dispose();
+      fitVisible.current = () => {};
       unsubscribe();
       input.dispose();
       term.dispose();
@@ -93,12 +104,19 @@ export function TerminalPane({ cwd, active, onHide }: { cwd: string; active: boo
     };
   }, [cwd, generation]);
 
+  useEffect(() => { focusOnReveal.current = active; }, [active]);
   useEffect(() => {
-    if (active) {
-      const frame = requestAnimationFrame(() => terminal.current?.focus());
+    if (active && !resizing) {
+      const frame = requestAnimationFrame(() => {
+        fitVisible.current();
+        if (focusOnReveal.current) {
+          focusOnReveal.current = false;
+          terminal.current?.focus();
+        }
+      });
       return () => cancelAnimationFrame(frame);
     }
-  }, [active]);
+  }, [active, resizing]);
 
   return <section aria-label="Interactive terminal" className="flex h-full min-h-0 flex-col bg-background text-foreground">
     <div className="flex h-9 shrink-0 items-center gap-2 hive-section-header px-3 text-xs">

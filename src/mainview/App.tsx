@@ -224,11 +224,7 @@ export default function App() {
     </>
   );
   const viewTitle = view.kind !== "project" && view.kind !== "settings" && <span className="px-2 text-sm font-medium capitalize">{view.kind === "home" ? "Queen Bee" : view.kind}</span>;
-  // An open sidebar holds the traffic lights and back/forward in its own top
-  // row, so the tabs sit on top of their column. A collapsed sidebar is too
-  // narrow for that, so a full-width bar holds them and the tabs. Settings
-  // hides the sidebar, so it always uses the bar.
-  const windowBar = sidebarCollapsed || view.kind === "settings";
+  // Keep window controls and tabs mounted in one place while navigation slides.
 
   return (
     <div className="hive-app flex h-full flex-col text-foreground">
@@ -241,27 +237,21 @@ export default function App() {
           navigate({ kind });
         }}
       />
-      {windowBar && (
         <header aria-label="Window toolbar" className="hive-window-toolbar electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-2 bg-sidebar pr-3 pl-20">
           <div className="electrobun-webkit-app-region-no-drag flex shrink-0 items-center gap-0.5">
             {backForward}
-            {view.kind === "settings" && (
-              <Button variant="quiet" size="icon-sm" aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} title="Toggle sidebar (⌘B)" aria-expanded={!sidebarCollapsed} onClick={toggleSidebar}>
-                {sidebarCollapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
-              </Button>
-            )}
+            <Button variant="quiet" size="icon-sm" aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} title="Toggle sidebar (⌘B)" aria-expanded={!sidebarCollapsed} onClick={toggleSidebar}>
+              <span className="hive-panel-toggle" data-collapsed={sidebarCollapsed || undefined}><PanelLeftOpen /><PanelLeftClose /></span>
+            </Button>
           </div>
           <div ref={setToolbar} className="electrobun-webkit-app-region-no-drag flex min-w-0 flex-1 items-center">
             {viewTitle}
           </div>
         </header>
-      )}
       <div className={view.kind === "settings" ? "hidden" : "flex min-h-0 flex-1"}>
         <SidebarLayout storageKey="hive.navWidth" label="main sidebar" defaultWidth={272} minWidth={224} maxWidth={400} collapsed={sidebarCollapsed} sidebar={
             <NavRail
               collapsed={sidebarCollapsed}
-              onToggle={toggleSidebar}
-              windowControls={backForward}
               view={view}
               onView={navigate}
               queen={queen}
@@ -283,7 +273,6 @@ export default function App() {
           {view.kind === "home" && queen && (
             <div className="hive-view flex min-h-0 min-w-0 flex-1">
               <div className="hive-surface flex min-h-0 min-w-0 flex-1 flex-col">
-                {!windowBar && <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center hive-section-header px-2">{viewTitle}</div>}
                 <ChatPane
                   key={queen.id}
                   bee={queen}
@@ -442,6 +431,7 @@ function ProjectView({
   const gitCwd = worktree?.path ?? path;
   const [terminalOpen, setTerminalOpen] = useState(false);
   const terminalTransition = usePanelTransition(terminalOpen);
+  const navigationTransition = usePanelTransition(!navCollapsed);
   const [terminalFolders, setTerminalFolders] = useState<string[]>([]);
   const terminalPanel = usePanelRef();
   useEffect(() => {
@@ -618,7 +608,7 @@ function ProjectView({
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button variant="quiet" size="icon-sm" type="button" aria-label={sidebarHidden ? "Open project inspector" : "Close project inspector"} aria-expanded={!sidebarHidden} title="Toggle project inspector" onClick={toggleProjectSidebar}>{sidebarHidden ? <PanelRightOpen size={16} /> : <PanelRightClose size={16} />}</Button>
+      <Button variant="quiet" size="icon-sm" type="button" aria-label={sidebarHidden ? "Open project inspector" : "Close project inspector"} aria-expanded={!sidebarHidden} title="Toggle project inspector" onClick={toggleProjectSidebar}><span className="hive-panel-toggle" data-collapsed={sidebarHidden || undefined}><PanelRightOpen /><PanelRightClose /></span></Button>
       <Button variant="quiet" size="icon-sm" type="button" aria-label="Toggle terminal" aria-pressed={terminalOpen} title="Toggle terminal (⌘` / Ctrl+`)" className="mx-1" onClick={() => setTerminalOpen((open) => !open)}><SquareTerminal size={16} /></Button>
     </div>;
     if (toolbar) return createPortal(contents, toolbar);
@@ -790,7 +780,7 @@ function ProjectView({
         <Separator disabled={!terminalOpen} aria-label="Resize terminal" data-axis="vertical" data-closed={!terminalOpen || undefined} className="hive-separator hive-animated-separator" />
         <Panel id="terminal" panelRef={terminalPanel} defaultSize={0} minSize={0} maxSize="75%" className="overflow-hidden">
           {terminalFolders.map((cwd) => <div key={cwd} aria-hidden={!terminalOpen} {...(!terminalOpen ? { inert: "" } : {})} className={terminalTransition.present && cwd === gitCwd ? "h-full min-h-0" : "hidden"}>
-            <TerminalPane cwd={cwd} active={active && terminalOpen && cwd === gitCwd} onHide={() => setTerminalOpen(false)} />
+            <TerminalPane cwd={cwd} active={active && terminalOpen && cwd === gitCwd} resizing={terminalTransition.sliding || navigationTransition.sliding} onHide={() => setTerminalOpen(false)} />
           </div>)}
         </Panel>
         </Group>

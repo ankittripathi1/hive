@@ -480,7 +480,7 @@ button:active:not(:disabled) {
 }
 
 .hive-welcome-composer .hive-composer {
-    border-radius: 0.7rem;
+    border-radius: 14px;
     box-shadow: 0 2px 4px rgb(0 0 0 / 3%), 0 12px 32px -12px rgb(0 0 0 / 12%);
 }
 
@@ -490,8 +490,12 @@ button:active:not(:disabled) {
 }
 
 .hive-session-starter {
-    background: transparent;
+    background: color-mix(in srgb, var(--muted) 30%, transparent);
     transition: transform 160ms var(--ease-out), background-color 120ms ease, color 120ms ease;
+}
+
+@container chat (min-width: 560px) {
+    .hive-session-starters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 .hive-session-starter:active:not(:disabled) {
@@ -850,6 +854,45 @@ button:active:not(:disabled) {
 }
 
 /* Shared inset surfaces keep the workspace quiet while controls stay distinct. */
+.hive-panel-toggle {
+    display: grid;
+    width: 16px;
+    height: 16px;
+}
+
+.hive-panel-toggle > svg {
+    grid-area: 1 / 1;
+    width: 16px;
+    height: 16px;
+    transition: opacity 400ms var(--ease-out), transform 400ms var(--ease-out);
+}
+
+.hive-panel-toggle > svg:first-child,
+.hive-panel-toggle[data-collapsed] > svg:last-child {
+    opacity: 0;
+    transform: scale(0.8);
+}
+
+.hive-panel-toggle > svg:last-child,
+.hive-panel-toggle[data-collapsed] > svg:first-child {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.hive-nav-project-transition {
+    animation: hive-nav-projects-in 400ms var(--ease-out);
+}
+
+@keyframes hive-nav-projects-in {
+    from { opacity: 0.25; transform: translateX(-3px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hive-panel-toggle > svg { transition: none; }
+    .hive-nav-project-transition { animation: none; }
+}
+
 .hive-workspace {
     padding: 6px 6px 6px 0;
 }
@@ -884,6 +927,11 @@ button:active:not(:disabled) {
 .hive-command-menu,
 .hive-approval-card {
     box-shadow: var(--panel-shadow);
+}
+
+.hive-picker-card,
+.hive-composer {
+    border-radius: 14px;
 }
 
 .hive-model-trigger {

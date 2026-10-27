@@ -549,12 +549,12 @@ function EmptyChat({ isQueen, cwd, onPrompt, children }: EmptyProps) {
   return (
     <section
       aria-label="Start a session"
-      className="hive-session-start w-full max-w-[46rem]"
+      className="hive-session-start w-full max-w-[42rem]"
     >
-      <div className="mb-4 flex flex-col items-center text-center">
+      <div className="mb-6 flex flex-col items-center text-center">
         <div
           aria-hidden="true"
-          className="hive-session-mark mb-3 flex size-9 items-center justify-center rounded-lg"
+          className="hive-session-mark mb-4 flex size-10 items-center justify-center rounded-xl"
         >
           <svg
             viewBox="0 0 32 32"
@@ -567,7 +567,7 @@ function EmptyChat({ isQueen, cwd, onPrompt, children }: EmptyProps) {
             />
           </svg>
         </div>
-        <h1 className="text-2xl leading-tight font-medium tracking-tight">
+        <h1 className="text-[1.625rem] leading-tight font-medium tracking-tight">
           Start something new
         </h1>
         <p className="mt-1 text-[0.8125rem] leading-relaxed text-muted-foreground">
@@ -575,7 +575,7 @@ function EmptyChat({ isQueen, cwd, onPrompt, children }: EmptyProps) {
         </p>
         <span
           title={cwd}
-          className="mt-2 inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground"
+          className="mt-3 inline-flex max-w-full items-center gap-1.5 rounded-md bg-muted/30 px-2 py-1 text-xs text-muted-foreground"
         >
           <Folder aria-hidden className="size-3.5 shrink-0" />
           <span className="truncate">
@@ -584,13 +584,13 @@ function EmptyChat({ isQueen, cwd, onPrompt, children }: EmptyProps) {
         </span>
       </div>
       {children}
-      <div className="hive-session-starters mt-3 flex flex-wrap items-center justify-center gap-1.5">
+      <div className="hive-session-starters mt-4 grid grid-cols-1 gap-2">
         {SESSION_STARTERS.map(({ icon: Icon, title, prompt }) => (
           <button
             key={title}
             type="button"
             onClick={() => onPrompt(prompt)}
-            className="hive-session-starter inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="hive-session-starter inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-muted/30 px-3 py-2 text-xs text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <Icon aria-hidden className="size-3.5" />
             {title}
