@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { cn } from "@/shared/utils";
-import type { DiffHunk, DiffLine, FileDiff } from "../../../shared/files";
+import type { DiffHunk, DiffLine, FileDiff } from "@shared/files";
 import { splitDiffLines } from "./diff";
 import { highlightLines } from "@/shared/highlight";
 

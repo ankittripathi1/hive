@@ -5,7 +5,7 @@ import { Markdown } from "@/shared/Markdown";
 import { NoteEditor } from "./NoteEditor";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
-import type { NoteEntry } from "../../../shared/notes";
+import type { NoteEntry } from "@shared/notes";
 
 type Props = {
   title: string; // "Notes" or "Docs"

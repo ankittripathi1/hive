@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Popover } from "radix-ui";
 import { ChevronRight, Gauge, RefreshCw } from "lucide-react";
-import type { PlanLimits } from "../../../shared/bee";
+import type { PlanLimits } from "@shared/bee";
 import { rpc } from "@/rpc";
 import { cn } from "@/shared/utils";
 import { SidebarTooltip } from "@/shared/ui/sidebar-tooltip";

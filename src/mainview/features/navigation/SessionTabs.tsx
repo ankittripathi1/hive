@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Tabs } from "radix-ui";
 import { Crown, Plus, X } from "lucide-react";
-import type { Bee } from "../../../shared/bee";
+import type { Bee } from "@shared/bee";
 import type { Selection } from "@/view";
 import { StatusDot } from "@/shared/StatusDot";
 import { ProviderIcon } from "@/shared/ProviderIcon";

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Config, SettingsChange } from "../../../shared/config";
+import type { Config, SettingsChange } from "@shared/config";
 import { rpc } from "@/rpc";
 
 // Hive's settings, plus a save that sends changes to Bun. `settings` is null

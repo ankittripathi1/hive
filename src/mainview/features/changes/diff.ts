@@ -1,4 +1,4 @@
-import type { DiffLine } from "../../../shared/files";
+import type { DiffLine } from "@shared/files";
 
 export type SplitDiffRow = { left?: DiffLine; right?: DiffLine };
 

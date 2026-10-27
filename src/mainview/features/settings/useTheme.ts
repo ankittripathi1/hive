@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { UI_FONTS, type Config } from "../../../shared/config";
-import { paletteFor, PALETTES } from "../../../shared/themes";
+import { UI_FONTS, type Config } from "@shared/config";
+import { paletteFor, PALETTES } from "@shared/themes";
 
 // Every CSS variable any palette sets, so switching palettes clears the old ones.
 const PALETTE_VARS = [...new Set(PALETTES.flatMap((p) => Object.keys(p.colors)))];

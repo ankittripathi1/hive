@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Bee } from "../../../shared/bee";
+import type { Bee } from "@shared/bee";
 import { onBeeDeleted, onBeeDraft, onBeeUpdated, rpc } from "@/rpc";
 
 // The reply one bee is still writing, or "" when it isn't writing.

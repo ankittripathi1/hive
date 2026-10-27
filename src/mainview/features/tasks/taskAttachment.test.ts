@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { expandTaskRefs, insertTaskTitle, parseTaskAttachment, taskAttachment, taskRanges } from "./taskAttachment";
-import type { Task } from "../../../shared/tasks";
+import type { Task } from "@shared/tasks";
 
 const task: Task = { source: "tatr", id: "task-1", title: "Fix sidebar", body: "Keep the chat at the bottom.", open: true, tags: [] };
 

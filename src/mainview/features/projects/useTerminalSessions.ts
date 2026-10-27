@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { TerminalSession } from "../../../shared/bee";
+import type { TerminalSession } from "@shared/bee";
 import { rpc } from "@/rpc";
 
 // Claude sessions run in a terminal in this project, not yet in Hive. Skips

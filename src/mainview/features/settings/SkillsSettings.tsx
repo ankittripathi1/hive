@@ -4,7 +4,7 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { cn } from "@/shared/utils";
 import { onSkillsChanged, rpc } from "@/rpc";
-import type { HiveSkill, SkillEdit } from "../../../shared/skills";
+import type { HiveSkill, SkillEdit } from "@shared/skills";
 
 function editOf(skill: HiveSkill): SkillEdit {
   return { name: skill.name, description: skill.description, tags: skill.tags, content: skill.content, status: skill.status };

@@ -4,7 +4,7 @@ import { Ban, Bot, Bug, ChevronRight, CircleCheck, CircleDot, CircleHelp, Extern
 import { Chip } from "@/shared/ui/chip";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/utils";
-import type { Task, TaskSourceResult } from "../../../shared/tasks";
+import type { Task, TaskSourceResult } from "@shared/tasks";
 import { rpc } from "@/rpc";
 import { SidebarFooterSection } from "@/shared/ui/sidebar-footer-section";
 import { OpenFileContext } from "@/features/files/FilePreview";

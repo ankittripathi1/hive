@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { ArrowLeft, ChevronRight, PanelRightClose, Files, GitBranch, ListTodo, type LucideIcon } from "lucide-react";
-import type { Project } from "../../../shared/bee";
-import type { GitChange, GitCommit, GitStatus } from "../../../shared/git";
-import type { Task, TaskSourceResult } from "../../../shared/tasks";
+import type { Project } from "@shared/bee";
+import type { GitChange, GitCommit, GitStatus } from "@shared/git";
+import type { Task, TaskSourceResult } from "@shared/tasks";
 import { IconButton } from "./ProjectSessions";
 import { changedFiles, SourceControl, type OpenChange } from "@/features/changes/Changes";
 import { TaskList } from "@/features/tasks/Tasks";

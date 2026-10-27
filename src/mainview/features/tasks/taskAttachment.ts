@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Task } from "../../../shared/tasks";
+import type { Task } from "@shared/tasks";
 
 export const TASK_DRAG_TYPE = "application/x-hive-task";
 const attachmentSchema = z.object({

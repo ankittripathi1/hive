@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { PlanLimits, ProviderId } from "../../../shared/bee";
+import type { PlanLimits, ProviderId } from "@shared/bee";
 import { onLimitsUpdated, rpc } from "@/rpc";
 
 // The latest plan use per provider, kept in sync with Bun. Coming back to the

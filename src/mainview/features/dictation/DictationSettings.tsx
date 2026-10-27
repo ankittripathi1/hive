@@ -17,7 +17,7 @@ import {
   type DictationLanguage,
   type SettingsChange,
   type SpeechModelStatus,
-} from "../../../shared/config";
+} from "@shared/config";
 import { onSpeechModelProgress, rpc } from "@/rpc";
 
 const LANGUAGES = Object.keys(DICTATION_LANGUAGES) as DictationLanguage[];

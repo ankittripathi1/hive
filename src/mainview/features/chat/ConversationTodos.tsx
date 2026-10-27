@@ -3,7 +3,7 @@ import { Popover } from "radix-ui";
 import { Check, ListTodo, MessageSquare, Pencil, Plus, Trash2, X } from "lucide-react";
 import { cn } from "@/shared/utils";
 import { Button } from "@/shared/ui/button";
-import type { ConversationTodo, TodoChange } from "../../../shared/conversationTodos";
+import type { ConversationTodo, TodoChange } from "@shared/conversationTodos";
 
 
 type Props = {

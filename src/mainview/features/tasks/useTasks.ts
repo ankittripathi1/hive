@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { TaskSourceResult } from "../../../shared/tasks";
+import type { TaskSourceResult } from "@shared/tasks";
 import { rpc } from "@/rpc";
 
 // The last result per project, so reopening a project shows its list at

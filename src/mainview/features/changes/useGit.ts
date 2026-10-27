@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { GitChange, GitCommit, GitStatus } from "../../../shared/git";
+import type { GitChange, GitCommit, GitStatus } from "@shared/git";
 import { rpc } from "@/rpc";
 
 // A folder's git status and recent commits: a project, or a worktree bee's
