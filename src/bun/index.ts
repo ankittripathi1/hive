@@ -306,12 +306,11 @@ const bees: BeeManager = new BeeManager(engines, new BeeStore(DB_PATH), {
 // Plan use from other apps on the account: read it once at start.
 void bees.refreshLimits();
 
-// Idle sessions settle by themselves. Check at start, then every five minutes.
+// Idle sessions settle by themselves. Checked once the window exists, then
+// every five minutes. Settling tells the UI, which needs the window's RPC.
 function settleIdle() {
   bees.autoSettle(config.autoSettleHours);
 }
-settleIdle();
-setInterval(settleIdle, 5 * 60 * 1000);
 
 const queen: Queen = new Queen({
   bees,
@@ -346,3 +345,6 @@ mainWindow.on("focus", () => {
   seeViewed();
 });
 mainWindow.on("blur", () => { viewing.focused = false; });
+
+settleIdle();
+setInterval(settleIdle, 5 * 60 * 1000);
