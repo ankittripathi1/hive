@@ -77,7 +77,7 @@ export function SessionTabs({
                 <Tabs.Trigger
                   value={sessionKey(s)}
                   title={title}
-                  className="flex h-7 max-w-40 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:text-foreground"
+                  className="flex h-7 max-w-40 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground outline-none data-[state=active]:text-foreground"
                 >
                   {s.kind === "queen" && <Crown aria-hidden className="size-3.5 shrink-0 text-primary" />}
                   {s.kind !== "queen" && bee && <ProviderIcon provider={bee.provider} className="size-3.5" />}
@@ -92,7 +92,7 @@ export function SessionTabs({
                   size="icon-xs"
                   aria-label={`Close ${title} tab`}
                   disabled={s.kind === "new" && selections.length === 1}
-                  title={s.kind === "new" ? "Close draft tab" : s.kind === "queen" ? "Close tab (Queen Bee keeps running)" : "Close tab (worker keeps running)"}
+                  title={`${s.kind === "new" ? "Close draft tab" : s.kind === "queen" ? "Close tab (Queen Bee keeps running)" : "Close tab (worker keeps running)"} ⌘W`}
                   onClick={() => onClose(s)}
                   className="hive-session-tab-close"
                 >
@@ -103,7 +103,7 @@ export function SessionTabs({
           })}
         </Tabs.List>
       </div>
-      <Button variant="quiet" size="icon-sm" aria-label="New session tab" title="New session" onClick={onNew} className="ml-1">
+      <Button variant="quiet" size="icon-sm" aria-label="New session tab" title="New session (⌘N)" onClick={onNew} className="ml-1">
         <Plus className="size-4" />
       </Button>
     </div>

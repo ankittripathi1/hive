@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowLeft, ChevronRight, PanelRightClose, Files, GitBranch, ListTodo, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ChevronRight, Files, GitBranch, ListTodo, type LucideIcon } from "lucide-react";
 import type { Project } from "@shared/bee";
 import type { GitChange, GitCommit, GitStatus } from "@shared/git";
 import type { Task, TaskSourceResult } from "@shared/tasks";
@@ -10,7 +10,6 @@ import { TaskList } from "@/features/tasks/Tasks";
 export type SidebarTab = "changes" | "tasks" | "files" | null;
 
 type Props = {
-  onToggle: () => void;
   project: Project;
   taskDetail: ReactNode;
   changeDetail: ReactNode;
@@ -34,7 +33,7 @@ type Props = {
 
 // The right inspector owns both the lists and their details; chat remains alongside.
 export function ProjectSidebar({
-  onToggle, project, tab, onTab, tasks, tasksLoading, tasksError, openTask, onOpenTask,
+  project, tab, onTab, tasks, tasksLoading, tasksError, openTask, onOpenTask,
   gitCwd, git, gitLog, gitBranch, gitBase, openChange, onOpenChange, onGitChanged,
   taskDetail, changeDetail, fileDetail,
 }: Props) {
@@ -42,9 +41,9 @@ export function ProjectSidebar({
 
   return (
     <aside aria-label={`${project.name} inspector`} className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-sidebar">
+      {/* The window bar's inspector button opens and closes this panel. */}
       <div className="electrobun-webkit-app-region-drag flex h-11 shrink-0 items-center gap-2 hive-section-header px-3">
         <span title={gitCwd} className="min-w-0 flex-1 truncate text-xs font-medium">{project.name}</span>
-        <span className="electrobun-webkit-app-region-no-drag"><IconButton title="Close project inspector" onClick={onToggle}><PanelRightClose /></IconButton></span>
       </div>
       {tab === null ? (
         <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto px-6 py-8">

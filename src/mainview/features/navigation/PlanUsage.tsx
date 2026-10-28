@@ -1,16 +1,14 @@
 import { useState } from "react";
-import { Popover } from "radix-ui";
-import { ChevronRight, Gauge, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import type { PlanLimits } from "@shared/bee";
 import { PROVIDER_NAMES } from "@shared/bee";
 import { ProviderIcon } from "@/shared/ProviderIcon";
 import { rpc } from "@/rpc";
 import { cn } from "@/shared/utils";
-import { SidebarTooltip } from "@/shared/ui/sidebar-tooltip";
 import { Button } from "@/shared/ui/button";
 
-// Fixed sidebar footprint. Provider details scroll inside an on-demand panel.
-export function PlanUsage({ limits, collapsed = false }: { limits: PlanLimits[]; collapsed?: boolean }) {
+// The usage page shares the live provider limits already loaded by the app.
+export function PlanUsagePage({ limits }: { limits: PlanLimits[] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   async function refresh() {
@@ -24,71 +22,48 @@ export function PlanUsage({ limits, collapsed = false }: { limits: PlanLimits[];
       setBusy(false);
     }
   }
-  const high = limits.some((l) => l.fiveHour >= 0.8 || l.sevenDay >= 0.8);
   return (
-    <Popover.Root>
-      <SidebarTooltip label={high ? "Plan usage · Near limit" : "Plan usage"} enabled={collapsed}>
-        <Popover.Trigger asChild>
-          <button type="button" aria-label={high ? "Plan usage · Near limit" : "Plan usage"} className={cn("relative flex items-center rounded-md text-[0.8125rem] text-sidebar-foreground/80 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-sidebar-accent", collapsed ? "mx-auto size-8 justify-center" : "h-8 w-full gap-2 px-2")}>
-            <Gauge className={cn("size-4", high ? "text-destructive" : "text-muted-foreground")} />
-            {!collapsed && <>
-              <span className="min-w-0 flex-1 truncate text-left">Plan usage</span>
-              {high && <span className="text-[0.625rem] text-destructive">Near limit</span>}
-              <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
-            </>}
-          </button>
-        </Popover.Trigger>
-      </SidebarTooltip>
-      <Popover.Portal>
-        <Popover.Content
-          side="right"
-          align="end"
-          sideOffset={12}
-          className="hive-picker-card z-50 w-[22rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl bg-popover text-popover-foreground outline-none"
-        >
-          <div className="flex items-center justify-between px-4 pt-4 pb-2">
-            <div><h2 className="text-sm font-medium">Plan usage</h2><p className="mt-1 text-[11px] text-muted-foreground">Your connected provider limits</p></div>
-            <Button variant="quiet" size="icon-sm" aria-label="Refresh plan usage" disabled={busy} onClick={refresh}>
-              <RefreshCw
-                className={cn("size-4", busy && "animate-spin motion-reduce:animate-none")}
+    <main aria-label="Plan usage" className="hive-view min-h-0 min-w-0 flex-1 overflow-y-auto">
+      <div className="mx-auto w-full max-w-3xl px-6 py-8 sm:px-10">
+        <header className="mb-6 flex items-start justify-between gap-4">
+          <div><h1 className="text-xl font-semibold tracking-tight">Plan usage</h1><p className="mt-2 text-sm text-muted-foreground">Your connected provider limits. Account usage across apps, not just Hive.</p></div>
+          <Button variant="quiet" size="icon-sm" aria-label="Refresh plan usage" title="Refresh plan usage" disabled={busy} onClick={refresh}>
+            <RefreshCw
+              className={cn("size-4", busy && "animate-spin motion-reduce:animate-none")}
+            />
+          </Button>
+        </header>
+        <div className="space-y-4">
+          {limits.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              No usage data yet. Refresh to check connected providers.
+            </p>
+          )}
+          {limits.map((l) => (
+            <section key={l.provider} className="space-y-5 rounded-xl bg-muted/30 p-5">
+              <h2 className="flex items-center gap-2 text-sm font-medium"><span className="grid size-7 place-items-center rounded-lg bg-background/60"><ProviderIcon provider={l.provider} className="size-4" /></span>{PROVIDER_NAMES[l.provider]}</h2>
+              <Meter
+                provider={l.provider}
+                label="5 hours"
+                value={l.fiveHour}
+                reset={l.fiveHourResetsAt}
               />
-            </Button>
-          </div>
-          <div className="max-h-[min(26rem,65vh)] space-y-3 overflow-y-auto p-3">
-            {limits.length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                No usage data yet. Refresh to check connected providers.
-              </p>
-            )}
-            {limits.map((l) => (
-              <section key={l.provider} className="space-y-4 rounded-xl bg-muted/30 p-3">
-                <h3 className="flex items-center gap-2 text-[13px] font-medium"><span className="grid size-7 place-items-center rounded-lg bg-background/60"><ProviderIcon provider={l.provider} className="size-4" /></span>{PROVIDER_NAMES[l.provider]}</h3>
-                <Meter
-                  provider={l.provider}
-                  label="5 hours"
-                  value={l.fiveHour}
-                  reset={l.fiveHourResetsAt}
-                />
-                <Meter
-                  provider={l.provider}
-                  label="7 days"
-                  value={l.sevenDay}
-                  reset={l.sevenDayResetsAt}
-                />
-              </section>
-            ))}
-            {error && (
-              <p role="alert" className="text-xs text-destructive">
-                Couldn’t refresh usage. Please try again.
-              </p>
-            )}
-          </div>
-          <p className="hive-session-tray px-4 py-3 text-[11px] leading-5 text-muted-foreground">
-            Account usage across apps, not just Hive.
-          </p>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+              <Meter
+                provider={l.provider}
+                label="7 days"
+                value={l.sevenDay}
+                reset={l.sevenDayResetsAt}
+              />
+            </section>
+          ))}
+          {error && (
+            <p role="alert" className="text-xs text-destructive">
+              Couldn’t refresh usage. Please try again.
+            </p>
+          )}
+        </div>
+      </div>
+    </main>
   );
 }
 function Meter({

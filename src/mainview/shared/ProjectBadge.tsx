@@ -1,5 +1,4 @@
 import { cn } from "./utils";
-import { Folder } from "lucide-react";
 
 // Tile colors. A project always gets the same one, picked from its path.
 const COLORS = [
@@ -19,7 +18,7 @@ function colorFor(path: string) {
   return COLORS[Math.abs(hash) % COLORS.length];
 }
 
-// A colored folder tile; the stable path color distinguishes project shortcuts.
+// A project initial with a stable path color, shared by every project shortcut.
 export function ProjectBadge({ name, path, className }: { name: string; path: string; className?: string }) {
   return (
     <span
@@ -27,7 +26,7 @@ export function ProjectBadge({ name, path, className }: { name: string; path: st
       title={name}
       className={cn("grid size-5 shrink-0 place-items-center rounded text-[0.6875rem] font-semibold uppercase", colorFor(path), className)}
     >
-      <Folder className="size-[70%]" strokeWidth={1.8} />
+      {Array.from(name.trim())[0]?.toLocaleUpperCase() || "B"}
     </span>
   );
 }

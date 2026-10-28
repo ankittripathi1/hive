@@ -15,6 +15,7 @@ import { Button } from "@/shared/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import { activeLayout, LAYOUTS, NARROW_WINDOW, switchLayout, type Layout, type LayoutName } from "@/features/layout/layout";
 import { NavRail } from "@/features/navigation/NavRail";
+import { PlanUsagePage } from "@/features/navigation/PlanUsage";
 import { NotesPage } from "@/features/notes/NotesPage";
 import { QuickSwitcher, type SwitcherItem } from "@/features/switcher/QuickSwitcher";
 import type { NotesKind } from "@shared/rpc";
@@ -106,17 +107,6 @@ export default function App() {
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
   }, []);
-  useEffect(() => {
-    function shortcut(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey) return;
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "b") {
-        event.preventDefault();
-        setSidebarCollapsed((value) => !value);
-      }
-    }
-    window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
-  }, []);
 
   // The Queen always exists. Bun creates her on first use.
   useEffect(() => {
@@ -154,23 +144,40 @@ export default function App() {
   }
 
   // The ⌘P quick switcher. The project tree stays the main way around;
-  // this is a faster second path to the same places.
-  const [switcherOpen, setSwitcherOpen] = useState(false);
+  // this is a faster second path to the same places. ⌘⇧N opens it as a
+  // project picker for a new session.
+  const [switcher, setSwitcher] = useState<"all" | "new-session" | null>(null);
   const [noteRequest, setNoteRequest] = useState<{ kind: NotesKind; path: string } | null>(null);
   // Actions of the project showing. Its ProjectView fills this in.
   const projectCommands = useRef<ProjectCommands | null>(null);
-  useEffect(() => {
-    function shortcut(event: KeyboardEvent) {
-      if (event.isComposing || event.altKey || event.shiftKey || !(event.metaKey || event.ctrlKey) || event.code !== "KeyP") return;
-      event.preventDefault();
-      event.stopPropagation();
-      setSwitcherOpen((value) => !value);
-    }
-    // Capture, so the terminal and editors don't take the key first.
-    window.addEventListener("keydown", shortcut, true);
-    return () => window.removeEventListener("keydown", shortcut, true);
-  }, []);
   const currentPath = view.kind === "project" ? view.path : (projects.projects.find((p) => p.path === localStorage.getItem("hive.lastProject")) ?? projects.projects[0])?.path;
+  function newSession() {
+    if (currentPath) open(currentPath, newDraft(currentPath));
+    else projects.add();
+  }
+  // App-wide shortcuts: ⌘B sidebar, ⌘P switcher, ⌘N new session here,
+  // ⌘⇧N new session in a picked project. Ctrl works in place of ⌘.
+  const appKeys = useRef<(event: KeyboardEvent) => void>(() => {});
+  appKeys.current = (event) => {
+    if (event.isComposing || event.altKey || !(event.metaKey || event.ctrlKey)) return;
+    const key = `${event.shiftKey ? "shift+" : ""}${event.code}`;
+    const run = {
+      KeyB: toggleSidebar,
+      KeyP: () => setSwitcher((value) => value ? null : "all"),
+      KeyN: newSession,
+      "shift+KeyN": () => setSwitcher("new-session"),
+    }[key];
+    if (!run) return;
+    event.preventDefault();
+    event.stopPropagation();
+    run();
+  };
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => appKeys.current(event);
+    // Capture, so the terminal and editors don't take the key first.
+    window.addEventListener("keydown", keydown, true);
+    return () => window.removeEventListener("keydown", keydown, true);
+  }, []);
   const projectName = (path: string) => projects.projects.find((p) => p.path === path)?.name;
   const inProject = view.kind === "project";
   const switcherItems: SwitcherItem[] = [
@@ -183,11 +190,12 @@ export default function App() {
       id: `session:${bee.id}`, group: "Sessions", label: bee.title, hint: projectName(bee.cwd), icon: <MessageSquare />,
       run: () => open(bee.cwd, { kind: "bee", beeId: bee.id }),
     })),
-    ...(currentPath ? [{ id: "command:new-session", group: "Commands", label: "New session", hint: projectName(currentPath), icon: <MessageSquarePlus />, run: () => open(currentPath, newDraft(currentPath)) } satisfies SwitcherItem] : []),
+    ...(currentPath ? [{ id: "command:new-session", group: "Commands", label: "New session", hint: projectName(currentPath), shortcut: "⌘N", icon: <MessageSquarePlus />, run: newSession } satisfies SwitcherItem] : []),
+    { id: "command:new-session-in", group: "Commands", label: "New session in project…", shortcut: "⌘⇧N", icon: <MessageSquarePlus />, run: () => setSwitcher("new-session") },
     { id: "command:add-project", group: "Commands", label: "Add project", icon: <FolderPlus />, run: projects.add },
     { id: "command:sidebar", group: "Commands", label: "Toggle sidebar", shortcut: "⌘B", icon: <PanelLeftOpen />, run: toggleSidebar },
     ...(inProject ? [
-      { id: "command:inspector", group: "Commands", label: "Toggle project inspector", icon: <PanelRightOpen />, run: () => projectCommands.current?.toggleInspector() },
+      { id: "command:inspector", group: "Commands", label: "Toggle project inspector", shortcut: "⌥⌘B", icon: <PanelRightOpen />, run: () => projectCommands.current?.toggleInspector() },
       { id: "command:terminal", group: "Commands", label: "Toggle terminal", shortcut: "⌘`", icon: <SquareTerminal />, run: () => projectCommands.current?.toggleTerminal() },
       ...(Object.keys(LAYOUTS) as LayoutName[]).map((name): SwitcherItem => ({
         id: `command:layout:${name}`, group: "Commands", label: `${LAYOUTS[name].label} layout`, shortcut: `⌘⇧${LAYOUTS[name].key.toUpperCase()}`, icon: <LayoutTemplate />,
@@ -198,6 +206,10 @@ export default function App() {
     { id: "command:docs", group: "Commands", label: "Open Docs", icon: <FileText />, run: () => navigate({ kind: "docs" }) },
     { id: "command:settings", group: "Commands", label: "Open Settings", icon: <Settings />, run: () => navigate({ kind: "settings" }) },
   ];
+  const newSessionItems = projects.projects.map((project): SwitcherItem => ({
+    id: `new-session:${project.path}`, group: "Projects", label: project.name, hint: project.path, icon: <Folder />,
+    run: () => open(project.path, newDraft(project.path)),
+  }));
 
   // At start, and after the last project closes, show the last project used.
   useEffect(() => {
@@ -223,15 +235,17 @@ export default function App() {
       <Button variant="quiet" size="icon-sm" aria-label="Go forward" title="Go forward" disabled={forwardHistory === history} onClick={() => go(1)}><ChevronRight className="size-4" /></Button>
     </>
   );
-  const viewTitle = view.kind !== "project" && view.kind !== "settings" && <span className="px-2 text-sm font-medium capitalize">{view.kind === "home" ? "Queen Bee" : view.kind}</span>;
+  const viewTitle = view.kind !== "project" && view.kind !== "settings" && <span className="px-2 text-sm font-medium capitalize">{view.kind === "home" ? "Queen Bee" : view.kind === "usage" ? "Plan usage" : view.kind}</span>;
   // Keep window controls and tabs mounted in one place while navigation slides.
 
   return (
     <div className="hive-app flex h-full flex-col text-foreground">
       <QuickSwitcher
-        open={switcherOpen}
-        onOpenChange={setSwitcherOpen}
-        items={switcherItems}
+        key={switcher === "new-session" ? "new-session" : "all"} // a fresh search box for each mode
+        open={switcher !== null}
+        onOpenChange={(value) => setSwitcher(value ? "all" : null)}
+        items={switcher === "new-session" ? newSessionItems : switcherItems}
+        pickPrompt={switcher === "new-session" ? "Start a new session in…" : undefined}
         onOpenNote={(kind, path) => {
           setNoteRequest({ kind, path });
           navigate({ kind });
@@ -315,6 +329,7 @@ export default function App() {
               </div>
             ))}
 
+          {view.kind === "usage" && <PlanUsagePage limits={limits} />}
           {(view.kind === "notes" || view.kind === "docs") && (
             <div key={view.kind} className="hive-view flex min-h-0 min-w-0 flex-1">
               <NotesPage kind={view.kind} request={noteRequest?.kind === view.kind ? noteRequest : undefined} />
@@ -608,7 +623,7 @@ function ProjectView({
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button variant="quiet" size="icon-sm" type="button" aria-label={sidebarHidden ? "Open project inspector" : "Close project inspector"} aria-expanded={!sidebarHidden} title="Toggle project inspector" onClick={toggleProjectSidebar}><span className="hive-panel-toggle" data-collapsed={sidebarHidden || undefined}><PanelRightOpen /><PanelRightClose /></span></Button>
+      <Button variant="quiet" size="icon-sm" type="button" aria-label={sidebarHidden ? "Open project inspector" : "Close project inspector"} aria-expanded={!sidebarHidden} title="Toggle project inspector (⌥⌘B)" onClick={toggleProjectSidebar}><span className="hive-panel-toggle" data-collapsed={sidebarHidden || undefined}><PanelRightOpen /><PanelRightClose /></span></Button>
       <Button variant="quiet" size="icon-sm" type="button" aria-label="Toggle terminal" aria-pressed={terminalOpen} title="Toggle terminal (⌘` / Ctrl+`)" className="mx-1" onClick={() => setTerminalOpen((open) => !open)}><SquareTerminal size={16} /></Button>
     </div>;
     if (toolbar) return createPortal(contents, toolbar);
@@ -663,6 +678,36 @@ function ProjectView({
     window.addEventListener("keydown", switchTab);
     return () => window.removeEventListener("keydown", switchTab);
   }, [active, shown, selection, onSelect]);
+
+  // Project shortcuts: ⌘W (or Ctrl+W) closes the tab, ⌥⌘B toggles the
+  // inspector, ⌥⌘1–3 open or close its Changes, Tasks and Files panels.
+  const projectKeys = useRef<(event: KeyboardEvent) => void>(() => {});
+  projectKeys.current = (event) => {
+    if (event.isComposing || event.shiftKey || !(event.metaKey || event.ctrlKey)) return;
+    if (document.activeElement?.closest('[role="dialog"]')) return;
+    let run: (() => void) | undefined;
+    if (!event.altKey && event.code === "KeyW") {
+      // Ctrl+W deletes a word in the terminal, so leave it there.
+      if (!event.metaKey && document.activeElement?.closest(".xterm")) return;
+      // The last draft tab can't close, same as its close button.
+      run = selection.kind === "new" && shown.length === 1 ? () => {} : () => close(selection);
+    } else if (event.altKey && event.code === "KeyB") {
+      run = toggleProjectSidebar;
+    } else if (event.altKey) {
+      const tab = ({ Digit1: "changes", Digit2: "tasks", Digit3: "files" } as const)[event.code as "Digit1"];
+      if (tab) run = () => inspectorOpen && sidebarTab === tab ? setInspectorOpen(false) : pickSidebarTab(tab);
+    }
+    if (!run) return;
+    event.preventDefault();
+    event.stopPropagation();
+    run();
+  };
+  useEffect(() => {
+    if (!active) return;
+    const keydown = (event: KeyboardEvent) => projectKeys.current(event);
+    window.addEventListener("keydown", keydown, true);
+    return () => window.removeEventListener("keydown", keydown, true);
+  }, [active]);
 
   const sessionTabs = (
     <SessionTabs
@@ -763,7 +808,7 @@ function ProjectView({
                   <Panel key={stackedPreview ? "stacked-inspector" : "side-inspector"} id="inspector" panelRef={diffPanel} defaultSize={inspectorOpen ? previewSize : 0} minSize={!inspectorOpen ? 0 : stackedPreview ? "25%" : PREVIEW_MIN_WIDTH} maxSize={!inspectorOpen ? 0 : stackedPreview ? "75%" : Math.max(PREVIEW_MIN_WIDTH, workspaceWidth - CHAT_MIN_WIDTH)} className="hive-surface flex min-h-0 min-w-0 overflow-hidden">
                     <div hidden={!inspectorTransition.present} aria-hidden={!inspectorOpen} {...(!inspectorOpen ? { inert: "" } : {})} className="h-full min-h-0 flex-1" style={{ minWidth: stackedPreview ? undefined : PREVIEW_MIN_WIDTH }}>
                     <ProjectSidebar
-                      project={project} tab={sidebarTab} onTab={pickSidebarTab} onToggle={toggleProjectSidebar}
+                      project={project} tab={sidebarTab} onTab={pickSidebarTab}
                       tasks={tasks.sources} tasksLoading={tasks.loading} tasksError={tasks.error}
                       openTask={task ? taskKey(task) : null} onOpenTask={(t) => setOpenTask(taskKey(t))}
                       gitCwd={gitCwd} git={git.status} gitLog={git.log} gitBranch={git.branch} gitBase={worktree?.base}

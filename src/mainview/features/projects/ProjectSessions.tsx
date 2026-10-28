@@ -122,7 +122,7 @@ type GroupHeaderProps = {
 // The row that folds and unfolds a group of sessions, like "Queen workers".
 function GroupHeader({ open, disabled, count, onToggle, children }: GroupHeaderProps) {
   return (
-    <button type="button" aria-expanded={open} disabled={disabled} onClick={onToggle} className="hive-session-hook relative mb-1 flex h-8 w-full items-center gap-1.5 rounded-md pr-2 pl-3 text-left text-[0.8125rem] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:hover:bg-transparent">
+    <button type="button" aria-expanded={open} disabled={disabled} onClick={onToggle} className="hive-session-hook relative mb-1 flex h-8 w-full items-center gap-1.5 rounded-md pr-2 pl-3 text-left text-[0.8125rem] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground outline-none disabled:hover:bg-transparent">
       <ChevronRight className={cn("hive-disclosure-icon size-3 shrink-0", open && "rotate-90")} />
       {children}
       <span className="tabular-nums">{count}</span>
@@ -325,7 +325,7 @@ function SessionCard({ bee, active, onClick }: CardProps) {
             aria-label={bee.title}
             aria-current={active ? "page" : undefined}
             onClick={onClick}
-            className="absolute inset-0 rounded-md focus-visible:outline-2 focus-visible:outline-ring"
+            className="absolute inset-0 rounded-md outline-none"
           />
           <div className="pointer-events-none relative flex h-5 min-w-0 items-center gap-2 text-xs text-muted-foreground">
             <ProviderIcon provider={bee.provider} className="size-3.5 shrink-0" />

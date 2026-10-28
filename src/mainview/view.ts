@@ -5,6 +5,7 @@ export type View =
   | { kind: "project"; path: string }
   | { kind: "notes" }
   | { kind: "docs" }
+  | { kind: "usage" }
   | { kind: "settings" };
 
 // Inside a project: an existing bee, a new session draft that starts with

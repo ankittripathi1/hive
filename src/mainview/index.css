@@ -714,11 +714,6 @@ button:active:not(:disabled) {
     box-shadow: var(--panel-shadow);
 }
 
-.hive-composer:focus-within {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
-}
-
 .hive-app .bg-sidebar {
     background-color: var(--surface-sidebar);
 }

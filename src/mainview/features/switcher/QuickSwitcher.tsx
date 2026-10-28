@@ -21,14 +21,16 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   items: SwitcherItem[];
   onOpenNote: (kind: NotesKind, path: string) => void;
+  pickPrompt?: string; // when set, only `items` show, with this as the search hint
 };
 
 // The ⌘P quick switcher: jump to a project, session, note or doc, or run a
 // command. It loads the notes and docs each time it opens, so new ones show.
-export function QuickSwitcher({ open, onOpenChange, items, onOpenNote }: Props) {
+// With `pickPrompt` it is a plain picker over `items`, like choosing a project.
+export function QuickSwitcher({ open, onOpenChange, items, onOpenNote, pickPrompt }: Props) {
   const [notes, setNotes] = useState<{ kind: NotesKind; path: string; name: string }[]>([]);
   useEffect(() => {
-    if (!open) return;
+    if (!open || pickPrompt) return;
     let current = true;
     Promise.all((["notes", "docs"] as const).map((kind) =>
       rpc.request.listNotes({ kind }).then((tree) => noteFiles(tree).map((note) => ({ kind, ...note })), () => []),
@@ -46,7 +48,7 @@ export function QuickSwitcher({ open, onOpenChange, items, onOpenNote }: Props) 
     { heading: "Sessions", rows: items.filter((item) => item.group === "Sessions") },
     {
       heading: "Notes and docs",
-      rows: notes.map((note) => ({
+      rows: pickPrompt ? [] : notes.map((note) => ({
         id: `${note.kind}:${note.path}`,
         group: "Notes",
         label: note.name,
@@ -71,8 +73,8 @@ export function QuickSwitcher({ open, onOpenChange, items, onOpenNote }: Props) 
       <Search aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       <Command.Input
         autoFocus
-        aria-label="Search projects, sessions, notes and commands"
-        placeholder="Go to a project, session, note or command"
+        aria-label={pickPrompt ?? "Search projects, sessions, notes and commands"}
+        placeholder={pickPrompt ?? "Go to a project, session, note or command"}
         className="h-14 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
       />
       <kbd className="rounded bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground">esc</kbd>
