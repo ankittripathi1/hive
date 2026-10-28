@@ -36,6 +36,7 @@ import {
 import { paletteFor, PALETTES } from "@shared/themes";
 import {
   ACCESS_LABELS,
+  ACCESS_LEVELS,
   type Access,
   type ProviderInfo,
 } from "@shared/bee";
@@ -454,7 +455,7 @@ export function SettingsPage({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {(Object.keys(ACCESS_LABELS) as Access[]).map((a) => (
+                          {ACCESS_LEVELS.map((a) => (
                             <SelectItem key={a} value={a}>
                               {ACCESS_LABELS[a]}
                             </SelectItem>

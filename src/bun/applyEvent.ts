@@ -100,7 +100,7 @@ export function closeTools(blocks: Block[]): Block[] {
   );
 }
 
-function addUsage(a: Usage, b: Usage): Usage {
+export function addUsage(a: Usage, b: Usage): Usage {
   return {
     input: a.input + b.input,
     output: a.output + b.output,

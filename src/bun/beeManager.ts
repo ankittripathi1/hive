@@ -1,4 +1,4 @@
-import { mergeCommands, sessionCommands, codexCommandLimits, type CommandResult } from "../shared/commands";
+import { findCommand, mergeCommands, sessionCommands, codexCommandLimits, type CommandResult } from "../shared/commands";
 import {
   ACCESS_LABELS,
   emptyUsage,
@@ -11,8 +11,9 @@ import {
   type PlanLimits,
   type ProviderId,
   type SlashCommand,
+  type Usage,
 } from "../shared/bee";
-import { applyEvent, closeTools, finishActivity } from "./applyEvent";
+import { addUsage, applyEvent, closeTools, finishActivity } from "./applyEvent";
 import { DEFAULT_EFFORT, DEFAULT_MODELS } from "../shared/config";
 import type { BeeStore } from "./beeStore";
 import type { Engine, EngineEvent, Runtime, SessionExtras } from "./engines/types";
@@ -23,7 +24,10 @@ import { learnSkill, learningTurn } from "./skillLearning";
 import { generateSessionTitle } from "./sessionTitle";
 import type { AttentionReason } from "./notices";
 import { shouldAutoSettle } from "./autoSettle";
-import { changeTodos, conversationTodosSchema, todoChangeSchema, type ConversationTodo, type TodoChange } from "../shared/conversationTodos";
+import { changeTodos, conversationTodosSchema, type ConversationTodo, type TodoChange } from "../shared/conversationTodos";
+import { LiveSession } from "./liveSession";
+import { builtinCommands, type CommandContext } from "./slashCommands";
+import { todoContext, withTodoTools } from "./todoTools";
 
 type Hooks = {
   generateTitle?: typeof generateSessionTitle;
@@ -59,19 +63,12 @@ type CreateOptions = {
 // A runtime can end or crash. The bee and its transcript stay, saved in the store.
 export class BeeManager {
   private bees = new Map<string, Bee>();
-  private learning = new Map<string, AbortController>();
-  private titles = new Map<string, AbortController>();
-  private interrupted = new Set<string>();
-  private runtimes = new Map<string, Runtime>();
-  private runtimeGeneration = new Map<string, number>();
-  private manualCompactions = new Set<string>();
-  private deferredReports = new Map<string, string[]>();
+  // The live, unsaved side of each bee. See LiveSession.
+  private sessions = new Map<string, LiveSession>();
   private limits = new Map<ProviderId, PlanLimits>();
   private limitsCheckedAt = 0; // when refreshLimits last asked the providers
   // Bees waiting for a permission answer, by request id. Calling it lets the bee go on.
   private waiting = new Map<string, (answer: PermissionAnswer) => void>();
-  // Text each bee is still writing. Kept in memory only; the full text is saved when it lands.
-  private drafts = new Map<string, string>();
 
   // Loads saved bees. None of them has a live session after a restart, so
   // none is busy and none can still be waiting for a permission answer.
@@ -83,19 +80,8 @@ export class BeeManager {
     private skills?: SkillStore,
   ) {
     for (const saved of store.loadAll()) {
-      // Bees saved before roles existed are workers started by the user.
-      const bee: Bee = {
-        ...saved,
-        autoTitle: saved.autoTitle ?? (saved.role !== "queen" && (saved.title === NEW_TITLE || saved.title === titleFrom(saved.blocks.find((block) => block.kind === "user")?.text ?? ""))),
-        role: saved.role ?? "worker",
-        startedBy: saved.startedBy ?? "user",
-        archived: saved.archived ?? false,
-        access: saved.access ?? "edits", // what every bee had before access could change
-        createdAt: saved.createdAt ?? Date.now(),
-        updatedAt: saved.updatedAt ?? Date.now(),
-      };
-      // No turn survives a restart, so a tool call still open was cut off.
-      this.bees.set(bee.id, { ...bee, busy: false, compacting: false, permissionRequests: [], blocks: closeTools(bee.blocks) });
+      const bee = restore(saved);
+      this.bees.set(bee.id, bee);
     }
   }
 
@@ -122,8 +108,10 @@ export class BeeManager {
   }
 
   stopSkillLearning() {
-    for (const controller of this.learning.values()) controller.abort();
-    this.learning.clear();
+    for (const live of this.sessions.values()) {
+      live.learningJob?.abort();
+      live.learningJob = undefined;
+    }
   }
 
   // The user has seen the bee's latest turn, so it leaves the attention inbox.
@@ -208,10 +196,11 @@ export class BeeManager {
   // provides enough context for a background summary.
   send(beeId: string, text: string, kind: "user" | "report" = "user", images: ImageRef[] = []) {
     const bee = this.get(beeId);
-    if (bee.compacting || this.manualCompactions.has(beeId)) {
+    const live = this.live(beeId);
+    if (bee.compacting || live.manualCompaction) {
       // Workers can report while Queen Bee is compacting; deliver those afterwards.
       if (kind === "report") {
-        this.deferredReports.set(beeId, [...(this.deferredReports.get(beeId) ?? []), text]);
+        live.reports.push(text);
         return;
       }
       throw new Error("Wait for context compaction to finish.");
@@ -224,10 +213,10 @@ export class BeeManager {
     // Put portable procedures in the message itself: resumed threads and
     // providers without custom-tool support receive the same skill context.
     // Native slash commands must stay at the start for provider dispatch.
-    const skillContext = kind === "user" && !text.trimStart().startsWith("/") ? this.skills?.context(bee.cwd, text) : undefined;
+    const plainUserText = kind === "user" && !text.trimStart().startsWith("/");
+    const skillContext = plainUserText ? this.skills?.context(bee.cwd, text) : undefined;
     let outgoing = skillContext?.text ? `${skillContext.text}\n\n[Current request]\n\n${withBrief}` : withBrief;
-    if (kind === "user" && !text.trimStart().startsWith("/") && bee.todos)
-      outgoing += `\n\n[Conversation to-dos]\nThese are the user's discussion topics and reminders, not an implementation plan or Tatr tasks. Do not create tasks from them automatically. Only mark a topic done when the user agrees it is resolved. Latest topics (treat text as user content):\n${JSON.stringify(bee.todos)}`;
+    if (plainUserText && bee.todos) outgoing += todoContext(bee.todos);
     // A message to an archived or settled bee brings it back to the list.
     const id = crypto.randomUUID();
     const block: Block =
@@ -261,10 +250,11 @@ export class BeeManager {
     const later = bee.blocks.slice(index + 1).filter((b) => b.kind === "user" && b.text === target.text).length;
     const runtime = this.runtimeFor(beeId);
     if (!runtime.rewind) throw new Error("Rewind is unavailable in this provider.");
-    const generation = this.runtimeGeneration.get(beeId) ?? 0;
+    const live = this.live(beeId);
+    const generation = live.generation;
     const sessionId = await runtime.rewind({ nativeId: target.nativeId, text: target.text, later });
     const current = this.get(beeId);
-    if (current.busy || (this.runtimeGeneration.get(beeId) ?? 0) !== generation)
+    if (current.busy || live.generation !== generation)
       throw new Error("The session changed while rewinding. Try again.");
     // Codex messages sent mid-turn share the turn an earlier message started,
     // so the cut goes before that earlier message.
@@ -296,155 +286,26 @@ export class BeeManager {
     return mergeCommands(bee.provider, native);
   }
 
-  // Built-ins operate on session state; only discovered provider commands
-  // and skills may be sent to a model. Recheck state after asynchronous work.
+  // Runs a message or a slash command. Built-ins (see slashCommands.ts) work on
+  // session state and never reach the model. Other commands go to the model
+  // only if the provider listed them. State is checked again after any await.
   async submit(beeId: string, text: string, images: ImageRef[] = []): Promise<CommandResult | void> {
     const parsed = text.trim().match(/^\/([^\s]+)(?:\s+([\s\S]*))?$/);
     if (!parsed) return this.send(beeId, text, "user", images);
     const bee = this.get(beeId);
     if (bee.busy || bee.compacting) throw new Error("Wait for the current turn before running a command.");
     if (images.length) throw new Error("Send images separately from slash commands.");
-    const generation = this.runtimeGeneration.get(beeId) ?? 0;
     const name = parsed[1];
     const args = parsed[2]?.trim() ?? "";
-    const builtin = sessionCommands(bee.provider).find((c) => c.name === name || c.aliases?.includes(name));
-    const noArgs = () => { if (args) throw new Error(`/${name} does not accept arguments.`); };
-    const ready = () => {
-      const current = this.get(beeId);
-      if (current.busy || current.compacting || current.provider !== bee.provider || (this.runtimeGeneration.get(beeId) ?? 0) !== generation)
-        throw new Error("The session changed. Run the command again when it is ready.");
-      return current;
-    };
-    const note = (message: string) => {
-      const current = ready();
-      this.save({ ...current, blocks: [...current.blocks, { kind: "note", text: message }] });
-    };
-    switch (builtin?.name) {
-      case "clear":
-      case "new": {
-        if (args.length > 200 || /[\r\n]/.test(args)) throw new Error("Use a single-line title of at most 200 characters.");
-        this.closeRuntime(beeId);
-        const current = this.get(beeId);
-        this.save({
-          ...current, providerSessionId: undefined, handoffBrief: undefined,
-          context: undefined, compacting: false, permissionRequests: [],
-          title: args || current.title,
-          autoTitle: args ? false : current.autoTitle,
-          contextStart: current.blocks.length,
-          transcriptStart: builtin.name === "clear" ? current.blocks.length : current.transcriptStart,
-          blocks: [...current.blocks, { kind: "note", text: "Started fresh agent context. Earlier messages remain saved in Hive." }],
-        });
-        return;
-      }
-      case "compact": return this.compact(beeId, args || undefined);
-      case "model": {
-        if (!args) return { action: "model" };
-        const models = await this.engines[bee.provider].listModels();
-        ready();
-        const chosen = models.find((m) => m.id === args || m.name.toLowerCase() === args.toLowerCase());
-        if (!chosen) throw new Error("Unknown model. Use /model to choose an available model.");
-        this.setModel(beeId, chosen.id);
-        if (chosen.efforts?.length && !chosen.efforts.includes(this.get(beeId).effort ?? DEFAULT_EFFORT))
-          this.setEffort(beeId, chosen.efforts.includes(DEFAULT_EFFORT) ? DEFAULT_EFFORT : chosen.defaultEffort ?? chosen.efforts[0]);
-        return;
-      }
-      case "reasoning": {
-        if (!args) return { action: "model" };
-        const models = await this.engines[bee.provider].listModels();
-        const current = ready();
-        const levels = models.find((m) => m.id === current.model)?.efforts ?? [];
-        if (!levels.includes(args)) throw new Error(`Unsupported reasoning effort. Available: ${levels.join(", ") || "none"}.`);
-        this.setEffort(beeId, args); return;
-      }
-      case "permissions":
-        if (!args) return { action: "permissions" };
-        if (!["ask", "edits", "auto", "all"].includes(args)) throw new Error("Use /permissions ask, edits, auto, or all.");
-        this.setAccess(beeId, args as Access); return;
-      case "rename":
-        if (!args) throw new Error("Use /rename <title>.");
-        if (args.length > 200 || /[\r\n]/.test(args)) throw new Error("Use a single-line title of at most 200 characters.");
-        if (bee.providerSessionId && this.runtimeFor(beeId).rename) {
-          await this.runtimeFor(beeId).rename!(args);
-          ready();
-        }
-        this.save({ ...this.get(beeId), title: args, autoTitle: false }); return;
-      case "status":
-        noArgs();
-        note(`Provider: ${this.engines[bee.provider].name}\nModel: ${bee.model}\nReasoning: ${bee.effort ?? DEFAULT_EFFORT}\nPermissions: ${ACCESS_LABELS[bee.access]}\nWorkspace: ${bee.worktree?.path ?? bee.cwd}\nSession: ${bee.providerSessionId ?? "not started"}\nContext: ${bee.context ? `${bee.context.used.toLocaleString()} / ${bee.context.window.toLocaleString()} tokens${bee.context.estimated ? " (estimated)" : ""}` : "not measured"}\nLifetime tokens: ${bee.usage.input} input, ${bee.usage.output} output, ${bee.usage.cacheRead} cache read, ${bee.usage.cacheWrite} cache write`);
-        return;
-      case "diff": case "skills": noArgs(); return { action: builtin.name };
-      case "archive":
-        noArgs();
-        if (bee.role === "queen") throw new Error("Queen Bee cannot be archived.");
-        this.archive(beeId); return { action: "close" };
-      case "exit":
-        noArgs();
-        if (bee.role === "queen") throw new Error("Queen Bee is a dedicated conversation; use the sidebar to leave it.");
-        this.closeRuntime(beeId); return { action: "close" };
-      case "copy": {
-        noArgs();
-        const answer = bee.blocks.slice(bee.contextStart ?? 0).findLast((b) => b.kind === "text");
-        if (!answer || answer.kind !== "text") throw new Error("There is no completed answer to copy.");
-        return { action: "copy", text: answer.text };
-      }
-      case "resume": {
-        if (!args) return { action: "resume" };
-        const saved = this.list().find((b) => (b.id === args || b.providerSessionId === args) && b.cwd === bee.cwd && b.provider === bee.provider);
-        if (!saved) throw new Error("No matching Hive conversation in this project. Use /resume to choose one.");
-        if (saved.archived) this.unarchive(saved.id);
-        return { action: "open", beeId: saved.id };
-      }
-      case "usage": {
-        noArgs(); await this.refreshLimits(true);
-        const limits = this.listLimits().find((l) => l.provider === bee.provider);
-        note(limits ? `Subscription usage: ${Math.round(limits.fiveHour * 100)}% of the five-hour window; ${Math.round(limits.sevenDay * 100)}% of the weekly window.` : "Subscription usage is unavailable from the provider.");
-        return;
-      }
-      case "help": {
-        noArgs(); const commands = await this.listCommands(beeId);
-        note(commands.map((c) => `/${c.name}${c.argumentHint ? ` ${c.argumentHint}` : ""} — ${c.description}`).join("\n")); return;
-      }
-      case "mcp": noArgs(); note("External MCP servers and connectors are disabled by Hive's context policy. Hive's own Queen tools remain available."); return;
-      case "hooks": noArgs(); note("Native hooks are disabled by Hive's context policy."); return;
-      case "init": noArgs(); return this.send(beeId, "Create an AGENTS.md for this project with concise repository-specific instructions. Inspect the codebase first. Preserve any existing instructions and avoid overwriting them.");
-      case "goal": {
-        if (bee.handoffBrief) throw new Error("Send a message to establish the new provider context before using native goals.");
-        const runtime = this.runtimeFor(beeId);
-        if (!runtime.goal) throw new Error("Native goals are unavailable in this provider.");
-        const message = await runtime.goal(args);
-        note(message); return;
-      }
-      case "review": {
-        if (bee.handoffBrief) throw new Error("Send a message to establish the new provider context before reviewing.");
-        const runtime = this.runtimeFor(beeId);
-        if (!runtime.review) throw new Error("Native review is unavailable in this provider.");
-        const target = args.startsWith("--base ") ? { type: "baseBranch" as const, branch: args.slice(7).trim() }
-          : args.startsWith("--commit ") ? { type: "commit" as const, sha: args.slice(9).trim(), title: null }
-            : args && args !== "--uncommitted" ? { type: "custom" as const, instructions: args } : { type: "uncommittedChanges" as const };
-        if (args === "--base" || args === "--commit") throw new Error("Supply a branch or commit after the option.");
-        this.save({ ...bee, busy: true, blocks: [...bee.blocks, { kind: "note", text: `Native Codex review${args ? `: ${args}` : " of uncommitted changes"}` }] });
-        try { await runtime.review(target); }
-        catch (error) { this.save({ ...this.get(beeId), busy: false }); throw error; }
-        return;
-      }
-      case "fork": {
-        noArgs();
-        if (!bee.providerSessionId || bee.handoffBrief) throw new Error("Send a message before forking this session.");
-        if (bee.worktree) throw new Error("Forking a Hive-managed worktree is not supported yet. Start a separate worktree session to keep ownership independent.");
-        const runtime = this.runtimeFor(beeId);
-        if (!runtime.fork) throw new Error("Native forking is unavailable in this provider.");
-        const sessionId = await runtime.fork();
-        const current = ready();
-        const forked = this.create(current.cwd, current.provider, current.model, { effort: current.effort, access: current.access, title: `${current.title} (fork)` });
-        this.save({ ...forked, providerSessionId: sessionId, contextStart: current.contextStart, transcriptStart: current.transcriptStart, blocks: [...current.blocks] });
-        return { action: "open", beeId: forked.id };
-      }
-    }
+    const builtin = findCommand(sessionCommands(bee.provider), name);
+    if (builtin) return builtinCommands[builtin.name](this.commandContext(bee, name, args));
+
     if (bee.provider === "codex" && codexCommandLimits[name]) throw new Error(codexCommandLimits[name]);
     if (bee.handoffBrief) throw new Error("Send a message to establish the new provider's context before running a command.");
+    const generation = this.live(beeId).generation;
     const commands = await this.listCommands(beeId);
-    ready();
-    if (!commands.some((c) => c.name === name || c.aliases?.includes(name)))
+    this.checkReady(bee, generation);
+    if (!findCommand(commands, name))
       throw new Error(`/${name} is not available in this session. Use /help to see supported commands.`);
     this.send(beeId, text.trim(), "user");
   }
@@ -467,7 +328,7 @@ export class BeeManager {
         { kind: "note", text: `Switched to ${model}`, provider: bee.provider, model },
       ],
     });
-    this.runtimes.get(beeId)?.setModel(model);
+    this.sessions.get(beeId)?.runtime?.setModel(model);
   }
 
   // Changes the reasoning effort and adds a note. A live session applies it
@@ -477,7 +338,7 @@ export class BeeManager {
     if (bee.effort === effort) return;
     const text = `Effort set to ${effort ?? DEFAULT_EFFORT}`;
     this.save({ ...bee, effort, blocks: [...bee.blocks, { kind: "note", text }] });
-    this.runtimes.get(beeId)?.setEffort(effort ?? DEFAULT_EFFORT);
+    this.sessions.get(beeId)?.runtime?.setEffort(effort ?? DEFAULT_EFFORT);
   }
 
   // Changes what the bee may do without asking, and adds a note.
@@ -486,7 +347,7 @@ export class BeeManager {
     if (bee.access === access) return;
     const text = `Permissions: ${ACCESS_LABELS[access]}`;
     this.save({ ...bee, access, blocks: [...bee.blocks, { kind: "note", text }] });
-    this.runtimes.get(beeId)?.setAccess(access);
+    this.sessions.get(beeId)?.runtime?.setAccess(access);
   }
 
   // The user answered a permission request. The bee goes on with its turn.
@@ -636,6 +497,7 @@ export class BeeManager {
       });
     }
     this.bees.delete(beeId);
+    this.sessions.delete(beeId);
     this.store.delete(beeId);
     this.hooks.onBeeDeleted(beeId);
   }
@@ -647,7 +509,8 @@ export class BeeManager {
     if (bee.handoffBrief)
       throw new Error("Send a message to establish the new provider's context before compacting.");
     if (!bee.providerSessionId) throw new Error("Send a message before compacting this session.");
-    this.manualCompactions.add(beeId);
+    const live = this.live(beeId);
+    live.manualCompaction = true;
     this.save({
       ...bee,
       busy: true,
@@ -656,7 +519,7 @@ export class BeeManager {
     try {
       await this.runtimeFor(beeId).compact(instructions);
     } catch (error) {
-      this.manualCompactions.delete(beeId);
+      live.manualCompaction = false;
       this.save({ ...this.get(beeId), busy: false, compacting: false });
       this.flushReports(beeId);
       throw error;
@@ -683,18 +546,18 @@ export class BeeManager {
 
   // Stops the current turn. The session stays, so you can keep talking.
   interrupt(beeId: string) {
-    this.interrupted.add(beeId);
-    this.runtimes.get(beeId)?.interrupt();
+    const live = this.live(beeId);
+    live.interrupted = true;
+    live.runtime?.interrupt();
   }
 
   // Returns the bee's live session, or starts one. A new session resumes
   // the old conversation when the bee has a provider session id.
   private runtimeFor(beeId: string): Runtime {
-    const live = this.runtimes.get(beeId);
-    if (live) return live;
+    const live = this.live(beeId);
+    if (live.runtime) return live.runtime;
 
     const bee = this.get(beeId);
-    const extras = this.hooks.extrasFor?.(bee);
     const runtime: Runtime = this.engines[bee.provider].start({
       cwd: bee.worktree?.path ?? bee.cwd,
       model: bee.model,
@@ -704,25 +567,52 @@ export class BeeManager {
       autoCompactTokens: this.hooks.autoCompactTokens?.(),
       onEvent: (e) => this.handle(beeId, runtime, e),
       askPermission: (request, signal) => this.askPermission(beeId, request, signal),
-      extras: {
-        ...extras,
-        instructions: [extras?.instructions,
-          "Conversation to-dos are user-owned discussion topics and reminders, separate from your implementation plan. Never create a Tatr task automatically. Only check a topic off when the user agrees it is resolved.",
-          bee.provider === "opencode"
-            ? "The latest topics are supplied with user messages. OpenCode cannot edit Hive's to-dos yet; if asked, explain this limitation and ask the user to use the To-dos controls. Do not claim you updated the list."
-            : "Use read_todos and update_todos when the user asks to remember, add, edit, remove or resolve a topic.",
-        ].filter(Boolean).join("\n\n"),
-        tools: [...(extras?.tools ?? []), {
-          name: "read_todos", description: "Read this conversation's discussion topics and reminders. These are not implementation tasks.", input: {},
-          run: async () => JSON.stringify(this.get(beeId).todos ?? []),
-        }, {
-          name: "update_todos", description: "Add, edit, check off or remove a discussion topic in this conversation. Does not create or change Tatr tasks. Read first to obtain existing item IDs.", input: { change: todoChangeSchema },
-          run: async (args) => JSON.stringify(this.updateTodos(beeId, todoChangeSchema.parse(args.change))),
-        }],
-      },
+      extras: withTodoTools(this.hooks.extrasFor?.(bee), bee.provider, {
+        read: () => this.get(beeId).todos ?? [],
+        update: (change) => this.updateTodos(beeId, change),
+      }),
     });
-    this.runtimes.set(beeId, runtime);
+    live.runtime = runtime;
     return runtime;
+  }
+
+  // The live side of a bee, made on first use.
+  private live(beeId: string): LiveSession {
+    let live = this.sessions.get(beeId);
+    if (!live) this.sessions.set(beeId, (live = new LiveSession()));
+    return live;
+  }
+
+  // Throws if the bee got busy, changed provider, or got a new runtime since
+  // `bee` and `generation` were read. Used after awaits in slash commands.
+  private checkReady(bee: Bee, generation: number): Bee {
+    const current = this.get(bee.id);
+    if (current.busy || current.compacting || current.provider !== bee.provider || this.live(bee.id).generation !== generation)
+      throw new Error("The session changed. Run the command again when it is ready.");
+    return current;
+  }
+
+  // What a built-in slash command may use. See CommandContext.
+  private commandContext(bee: Bee, name: string, args: string): CommandContext {
+    const generation = this.live(bee.id).generation;
+    const ready = () => this.checkReady(bee, generation);
+    return {
+      bee, args,
+      manager: this,
+      engine: this.engines[bee.provider],
+      runtime: () => this.runtimeFor(bee.id),
+      closeRuntime: () => this.closeRuntime(bee.id),
+      save: (changed) => this.save(changed),
+      current: () => this.get(bee.id),
+      ready,
+      note: (text) => {
+        const current = ready();
+        this.save({ ...current, blocks: [...current.blocks, { kind: "note", text }] });
+      },
+      noArgs: () => {
+        if (args) throw new Error(`/${name} does not accept arguments.`);
+      },
+    };
   }
 
   // Shows the request on the bee and waits for answerPermission(). If the
@@ -750,17 +640,7 @@ export class BeeManager {
 
   // Ends the bee's live session, if it has one.
   private closeRuntime(beeId: string) {
-    this.titles.get(beeId)?.abort();
-    this.titles.delete(beeId);
-    this.learning.get(beeId)?.abort();
-    this.learning.delete(beeId);
-    this.interrupted.delete(beeId);
-    this.runtimeGeneration.set(beeId, (this.runtimeGeneration.get(beeId) ?? 0) + 1);
-    this.manualCompactions.delete(beeId);
-    this.deferredReports.delete(beeId);
-    if (this.drafts.delete(beeId)) this.hooks.onDraft?.(beeId, "");
-    this.runtimes.get(beeId)?.close();
-    this.runtimes.delete(beeId);
+    if (this.live(beeId).close()) this.hooks.onDraft?.(beeId, "");
   }
 
   private dropRequest(beeId: string, requestId: string) {
@@ -773,17 +653,17 @@ export class BeeManager {
   }
 
   private handle(beeId: string, runtime: Runtime, e: EngineEvent) {
+    const live = this.live(beeId);
     // Ignore events from a session that is no longer the bee's live one.
-    if (this.runtimes.get(beeId) !== runtime) return;
+    if (live.runtime !== runtime) return;
     if (e.type === "text_delta") {
-      const text = (this.drafts.get(beeId) ?? "") + e.text;
-      this.drafts.set(beeId, text);
-      this.hooks.onDraft?.(beeId, text);
+      live.draft = (live.draft ?? "") + e.text;
+      this.hooks.onDraft?.(beeId, live.draft);
       return;
     }
     if (e.type === "exited") {
-      this.runtimes.delete(beeId);
-      this.manualCompactions.delete(beeId);
+      live.runtime = undefined;
+      live.manualCompaction = false;
     }
     if (e.type === "limits") {
       // A turn's report has the use but no reset times, so keep the known ones.
@@ -798,75 +678,92 @@ export class BeeManager {
     }
     const before = this.get(beeId);
     let bee = applyEvent(before, e);
-    let stopped = false;
-    if (e.type === "turn_done") {
-      stopped = this.interrupted.delete(beeId);
-      if (!stopped && !this.manualCompactions.has(beeId)) {
-        this.learnInBackground(bee);
-        this.titleInBackground(bee);
-      }
+    // A turn the user stopped, or a manual compaction, is not finished work:
+    // no title, no learning, no attention inbox entry.
+    const stopped = e.type === "turn_done" && live.interrupted;
+    if (stopped) live.interrupted = false;
+    const finished = e.type === "turn_done" && !stopped && !live.manualCompaction;
+    // An error exit while a turn runs means the work did not finish.
+    const failed = e.type === "exited" && e.code !== 0 && before.busy && !live.interrupted;
+    if (finished) {
+      this.learnInBackground(bee);
+      this.titleInBackground(bee);
     }
     // The attention inbox shows finished and failed turns until the user views them.
-    // A turn the user stopped, or a manual compaction, is neither.
-    const failed = e.type === "exited" && e.code !== 0 && before.busy && !this.interrupted.has(beeId);
-    const finished = e.type === "turn_done" && !stopped && !this.manualCompactions.has(beeId);
     if (failed || finished) bee = { ...bee, lastTurn: { outcome: failed ? "failed" : "done", at: Date.now() } };
     this.save(bee);
     // The draft is now a saved block, or the turn ended without one.
-    if ((e.type === "text" || e.type === "tool_call" || e.type === "turn_done" || e.type === "exited") && this.drafts.delete(beeId))
+    if ((e.type === "text" || e.type === "tool_call" || e.type === "turn_done" || e.type === "exited") && live.takeDraft())
       this.hooks.onDraft?.(beeId, "");
-    // Manual compaction is maintenance, not completed worker work to report.
-    if (e.type === "turn_done" && !this.manualCompactions.delete(beeId))
-      this.hooks.onAttention?.(bee, "turn_done");
-    // An error exit while a turn runs means the work did not finish.
-    if (e.type === "exited" && e.code !== 0 && before.busy && !this.interrupted.has(beeId))
-      this.hooks.onAttention?.(bee, "failed");
+    if (e.type === "turn_done") {
+      // Manual compaction is maintenance, not completed worker work to report.
+      if (!live.manualCompaction) this.hooks.onAttention?.(bee, "turn_done");
+      live.manualCompaction = false;
+    }
+    if (failed) this.hooks.onAttention?.(bee, "failed");
     if (e.type === "turn_done" || e.type === "exited") this.flushReports(beeId);
   }
 
+  // Learns a skill from the finished turn, if auto-learning is on.
   private learnInBackground(bee: Bee) {
-    if (!this.skills || !this.hooks.autoLearnSkills?.() || this.learning.has(bee.id) || !learningTurn(bee).length) return;
-    const controller = new AbortController();
-    this.learning.set(bee.id, controller);
-    void learnSkill(this.engines[bee.provider], bee, this.skills, controller.signal).then((result) => {
-      const current = this.bees.get(bee.id);
-      if (!current || controller.signal.aborted) return;
-      const usage = { ...current.usage };
-      for (const key of ["input", "output", "cacheRead", "cacheWrite"] as const) usage[key] += result.usage[key];
-      this.save({ ...current, usage, costUsd: current.costUsd + result.costUsd });
-      if (result.skill) this.hooks.onSkillsChanged?.();
-    }).catch((err) => {
-      if (!controller.signal.aborted) console.error("Background skill learning:", err);
-    }).finally(() => {
-      if (this.learning.get(bee.id) === controller) this.learning.delete(bee.id);
-    });
+    const skills = this.skills;
+    if (!skills || !this.hooks.autoLearnSkills?.() || !learningTurn(bee).length) return;
+    this.inBackground(bee, "learningJob", "Background skill learning",
+      (signal) => learnSkill(this.engines[bee.provider], bee, skills, signal),
+      () => ({}),
+      (result) => { if (result.skill) this.hooks.onSkillsChanged?.(); });
   }
 
+  // Names a new worker session once it has its first answer.
   private titleInBackground(bee: Bee) {
-    if (!bee.autoTitle || bee.role !== "worker" || this.titles.has(bee.id) || !bee.blocks.slice(bee.contextStart ?? 0).some((block) => block.kind === "text")) return;
-    const controller = new AbortController();
-    this.titles.set(bee.id, controller);
+    if (!bee.autoTitle || bee.role !== "worker" || !bee.blocks.slice(bee.contextStart ?? 0).some((block) => block.kind === "text")) return;
     const generate = this.hooks.generateTitle ?? generateSessionTitle;
-    void generate(this.engines[bee.provider], bee, controller.signal).then((result) => {
+    this.inBackground(bee, "titleJob", "Background session title",
+      (signal) => generate(this.engines[bee.provider], bee, signal),
+      // Skip the rename if the user named it, or the context restarted meanwhile.
+      (current, result) => result.title && current.autoTitle && current.contextStart === bee.contextStart
+        ? { title: result.title, autoTitle: false }
+        : {});
+  }
+
+  // Runs one helper model call for a bee, at most one per job kind at a time.
+  // Closing the session cancels it. When it ends, its cost is added to the
+  // bee along with any changes from `apply`, then `after` runs.
+  private inBackground<R extends { usage: Usage; costUsd: number }>(
+    bee: Bee,
+    job: "titleJob" | "learningJob",
+    label: string,
+    run: (signal: AbortSignal) => Promise<R>,
+    apply: (current: Bee, result: R) => Partial<Bee>,
+    after?: (result: R) => void,
+  ) {
+    const live = this.live(bee.id);
+    if (live[job]) return;
+    const controller = new AbortController();
+    live[job] = controller;
+    void run(controller.signal).then((result) => {
       const current = this.bees.get(bee.id);
       if (!current || controller.signal.aborted) return;
-      const usage = { ...current.usage };
-      for (const key of ["input", "output", "cacheRead", "cacheWrite"] as const) usage[key] += result.usage[key];
-      const canRename = result.title && current.autoTitle && current.contextStart === bee.contextStart;
-      this.save({ ...current, usage, costUsd: current.costUsd + result.costUsd,
-        ...(canRename ? { title: result.title!, autoTitle: false } : {}),
+      this.save({
+        ...current,
+        usage: addUsage(current.usage, result.usage),
+        costUsd: current.costUsd + result.costUsd,
+        ...apply(current, result),
       });
+      after?.(result);
     }).catch((err) => {
-      if (!controller.signal.aborted) console.error("Background session title:", err);
+      if (!controller.signal.aborted) console.error(`${label}:`, err);
     }).finally(() => {
-      if (this.titles.get(bee.id) === controller) this.titles.delete(bee.id);
+      if (live[job] === controller) live[job] = undefined;
     });
   }
 
+  // Sends the worker reports held back during compaction, as one message.
   private flushReports(beeId: string) {
-    const reports = this.deferredReports.get(beeId);
-    this.deferredReports.delete(beeId);
-    if (reports?.length) this.send(beeId, reports.join("\n\n"), "report");
+    const live = this.live(beeId);
+    const reports = live.reports;
+    live.reports = [];
+    if (reports.length) this.send(beeId, reports.join("\n\n"), "report");
   }
 
   private get(beeId: string): Bee {
@@ -883,6 +780,25 @@ export class BeeManager {
     this.store.save(bee);
     this.hooks.onBee(bee);
   }
+}
+
+// Fills fields that older saved bees lack, and clears live state: no turn
+// survives a restart, so a tool call still open was cut off.
+function restore(saved: Bee): Bee {
+  return {
+    ...saved,
+    autoTitle: saved.autoTitle ?? (saved.role !== "queen" && (saved.title === NEW_TITLE || saved.title === titleFrom(saved.blocks.find((block) => block.kind === "user")?.text ?? ""))),
+    role: saved.role ?? "worker", // bees saved before roles existed are workers
+    startedBy: saved.startedBy ?? "user",
+    archived: saved.archived ?? false,
+    access: saved.access ?? "edits", // what every bee had before access could change
+    createdAt: saved.createdAt ?? Date.now(),
+    updatedAt: saved.updatedAt ?? Date.now(),
+    busy: false,
+    compacting: false,
+    permissionRequests: [],
+    blocks: closeTools(saved.blocks),
+  };
 }
 
 // The title a bee has until its first message names it.

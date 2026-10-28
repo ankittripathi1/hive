@@ -110,7 +110,12 @@ export type ImageUpload = { name: string; mediaType: string; data: string };
 // "ask": ask before edits and commands. "edits": file edits in the project go
 // through, commands still ask. "auto": a reviewer model approves safe calls
 // and asks the user only about risky ones. "all": nothing asks.
-export type Access = "ask" | "edits" | "auto" | "all";
+export const ACCESS_LEVELS = ["ask", "edits", "auto", "all"] as const;
+export type Access = (typeof ACCESS_LEVELS)[number];
+
+export function isAccess(value: string): value is Access {
+  return (ACCESS_LEVELS as readonly string[]).includes(value);
+}
 
 export const ACCESS_LABELS: Record<Access, string> = {
   ask: "Ask me",

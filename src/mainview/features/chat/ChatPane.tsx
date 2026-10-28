@@ -14,6 +14,7 @@ import {
 import { cn } from "@/shared/utils";
 import {
   ACCESS_LABELS,
+  ACCESS_LEVELS,
   type Access,
   type Bee,
   type Block,
@@ -336,7 +337,7 @@ export function ChatPane({
           currentAccess === "all" &&
             "bg-destructive/10 text-destructive hover:bg-destructive/15",
         )}
-        options={(Object.keys(ACCESS_LABELS) as Access[]).map((a) => ({
+        options={ACCESS_LEVELS.map((a) => ({
           value: a,
           label:
             (currentProvider === "ollama" || currentProvider === "opencode") &&

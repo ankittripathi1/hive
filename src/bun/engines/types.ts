@@ -60,6 +60,16 @@ export type HiveTool = {
   run: (args: Record<string, unknown>) => Promise<string>;
 };
 
+// Wraps a tool so `run` gets arguments typed from its zod shape.
+export function hiveTool<S extends z.ZodRawShape>(
+  name: string,
+  description: string,
+  input: S,
+  run: (args: z.infer<z.ZodObject<S>>) => Promise<string>,
+): HiveTool {
+  return { name, description, input, run: (args) => run(args as z.infer<z.ZodObject<S>>) };
+}
+
 // One live session for a bee. It can end or crash; the bee record stays,
 // and BeeManager starts a new runtime with resumeId on the next message.
 export interface Runtime {

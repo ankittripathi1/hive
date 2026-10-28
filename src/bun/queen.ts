@@ -3,7 +3,7 @@ import { basename, join } from "node:path";
 import { z } from "zod";
 import type { Bee, Block, PermissionAnswer, PermissionRequest, Project } from "../shared/bee";
 import type { BeeManager } from "./beeManager";
-import type { HiveTool, SessionExtras } from "./engines/types";
+import { hiveTool, type HiveTool, type SessionExtras } from "./engines/types";
 import { canMakeWorktree } from "./git";
 import { HIVE_DIR, type Config } from "./home";
 import { addProject } from "./projects";
@@ -278,16 +278,6 @@ Your home folder is ${HIVE_DIR}. The user's projects are in ${config.projectsDir
 - For existing projects, bees work on their own branch in a worktree. When a bee is done, tell the user they can review its changes in the bee's tab. Merge with merge_bee only when the user says so. Never push.
 - Keep answers short and plain.
 `.trim();
-}
-
-// Wraps a tool so `run` gets arguments typed from its zod shape.
-function hiveTool<S extends z.ZodRawShape>(
-  name: string,
-  description: string,
-  input: S,
-  run: (args: z.infer<z.ZodObject<S>>) => Promise<string>,
-): HiveTool {
-  return { name, description, input, run: (args) => run(args as z.infer<z.ZodObject<S>>) };
 }
 
 // Finds a worker bee by id, or throws a clear error the Queen can read.

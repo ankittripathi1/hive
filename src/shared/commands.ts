@@ -32,6 +32,11 @@ export function sessionCommands(provider: ProviderId): SlashCommand[] {
   return commands;
 }
 
+// Finds a command by its name or one of its aliases.
+export function findCommand(commands: SlashCommand[], name: string): SlashCommand | undefined {
+  return commands.find((c) => c.name === name || c.aliases?.includes(name));
+}
+
 export function mergeCommands(provider: ProviderId, native: SlashCommand[]): SlashCommand[] {
   const builtins = sessionCommands(provider);
   const names = new Set(builtins.flatMap((c) => [c.name, ...(c.aliases ?? [])]));
