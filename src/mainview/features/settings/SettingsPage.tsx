@@ -57,7 +57,7 @@ const themes = [
   {
     value: "dark",
     label: "Dark",
-    description: "Neutral black & soft gray",
+    description: "Warm black & honey",
     icon: Moon,
   },
   {

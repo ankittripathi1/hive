@@ -99,35 +99,36 @@
     --removed: #b42318;
 }
 
-/* Mono Dark is the default dark palette, including before settings load. */
+/* Beeswax Dark is the default dark palette, including before settings load.
+   Keep these in sync with "beeswax-dark" in shared/themes.ts. */
 .dark {
     --panel-shadow: 0 2px 8px -4px rgb(0 0 0 / 40%), 0 12px 32px -16px rgb(0 0 0 / 55%);
     --section-shadow: 0 5px 12px -9px rgb(0 0 0 / 65%);
     --composer-shadow: 0 12px 30px -14px rgb(0 0 0 / 55%);
-    --background: #121212;
-    --foreground: #e0e0e0;
-    --card: #181818;
-    --popover: #202020;
-    --primary: #d4d4d4;
-    --primary-foreground: #141414;
-    --secondary: #252525;
-    --muted: #202020;
-    --muted-foreground: #a0a0a0;
-    --accent: #292929;
-    --destructive: #f28b82;
-    --border: #2d2d2d;
-    --input: #454545;
-    --chart-2: #81c995;
-    --chart-3: #8ab4f8;
+    --background: #1a1510;
+    --foreground: #ece1cc;
+    --card: #211b14;
+    --popover: #2a2219;
+    --primary: #e3a03a;
+    --primary-foreground: #1a1209;
+    --secondary: #2e251b;
+    --muted: #261f17;
+    --muted-foreground: #a8957a;
+    --accent: #30271c;
+    --destructive: #f0805f;
+    --border: #352b20;
+    --input: #4d3f2e;
+    --chart-2: #9cc47f;
+    --chart-3: #8fb3e0;
     --chart-4: #c5a0d2;
-    --chart-5: #b7aa96;
-    --sidebar: #0d0d0d;
-    --sidebar-foreground: #cccccc;
-    --sidebar-accent: #242424;
-    --ask: #8ab4f8;
-    --bubble: #232323;
-    --added: #81c995;
-    --removed: #f28b82;
+    --chart-5: #b7a07e;
+    --sidebar: #14100c;
+    --sidebar-foreground: #d8cbb3;
+    --sidebar-accent: #2b2318;
+    --ask: #8fb3e0;
+    --bubble: #2e251b;
+    --added: #9cc47f;
+    --removed: #f0806b;
 }
 
 /* Colors that follow from the ones above. Palettes from Settings set only the

@@ -9,9 +9,10 @@ function luminance(hex: string) {
   return channels[0]! * 0.2126 + channels[1]! * 0.7152 + channels[2]! * 0.0722;
 }
 
-test("retired dark selections resolve to Mono Dark and light selections still resolve", () => {
+test("retired dark selections resolve to Beeswax Dark and saved selections still resolve", () => {
   for (const id of ["graphite", "night-hive", "slate", "midnight", "evergreen"])
-    expect(paletteFor("dark", id).id).toBe("mono-dark");
+    expect(paletteFor("dark", id).id).toBe("beeswax-dark");
+  expect(paletteFor("dark", "mono-dark").id).toBe("mono-dark");
   expect(paletteFor("light", "beeswax").id).toBe("beeswax");
 });
 

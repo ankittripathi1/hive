@@ -196,6 +196,16 @@ export const PALETTES: Palette[] = [
     added: "#006800",
     removed: "#a60000",
   }),
+  // Beeswax at night: warm brown-black surfaces, cream text and a brighter
+  // honey. The default dark palette; index.css repeats these values in .dark.
+  palette("beeswax-dark", "Beeswax Dark", "dark", {
+    background: "#1a1510", foreground: "#ece1cc", card: "#211b14", popover: "#2a2219",
+    primary: "#e3a03a", primaryForeground: "#1a1209", secondary: "#2e251b",
+    muted: "#261f17", mutedForeground: "#a8957a", accent: "#30271c",
+    destructive: "#f0805f", border: "#352b20", input: "#4d3f2e",
+    sidebar: "#14100c", sidebarForeground: "#d8cbb3", sidebarAccent: "#2b2318",
+    ask: "#8fb3e0", bubble: "#2e251b", added: "#9cc47f", removed: "#f0806b",
+  }),
   // Neutral surfaces inspired by the MonoCode reference; color marks meaning.
   palette("mono-dark", "Mono Dark", "dark", {
     background: "#121212", foreground: "#e0e0e0", card: "#181818", popover: "#202020",
