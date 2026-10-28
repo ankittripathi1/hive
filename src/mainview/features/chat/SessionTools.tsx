@@ -109,7 +109,7 @@ export function SessionTools({ sessionKey, bee, items, active, onChange, onDiscu
           <Popover.Close asChild><Button variant="quiet" size="icon-sm" aria-label="Close session details" className="shrink-0 text-muted-foreground"><X className="size-3.5" /></Button></Popover.Close>
         </header>
         <Popover.Description className={panel === "topics" ? "shrink-0 px-4 pb-4 text-xs leading-5 text-muted-foreground" : "sr-only"}>{panel === "context" ? "Current provider context usage and compaction." : "Ideas and suggestions to revisit in this conversation."}</Popover.Description>
-        <div className="min-h-0 overflow-y-auto overscroll-contain">
+        <div className={cn("min-h-0", panel === "context" ? "flex flex-col overflow-hidden" : "overflow-y-auto overscroll-contain")}>
           {panel === "context" && (bee ? <ContextControl key={`${bee.id}:${bee.provider}`} bee={bee} /> : <p className="px-4 pb-5 text-sm leading-6 text-muted-foreground">Start a conversation to see its context usage here.</p>)}
           {panel === "topics" && <>
             {error && <p role="alert" className="px-4 pb-3 text-xs text-destructive">{error.includes("no handler") ? "Restart Hive to connect discussion topics." : error}</p>}

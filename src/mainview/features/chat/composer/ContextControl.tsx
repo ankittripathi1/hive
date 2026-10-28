@@ -17,6 +17,7 @@ export function ContextControl({ bee }: { bee: Bee }) {
   const meter = contextMeter(bee.context);
   const field = contextField(bee.context);
   const hasBreakdown = !!bee.context?.categories?.length || !!bee.context?.details?.length;
+  const latestUsage = bee.context?.latestUsage;
   const compacting = bee.compacting || pending;
   useEffect(() => {
     if (!bee.busy && bee.providerSessionId) {
@@ -32,8 +33,8 @@ export function ContextControl({ bee }: { bee: Bee }) {
     finally { setPending(false); }
   }
 
-  return <div className="hive-context-window">
-    <div className="px-4 pb-3">
+  return <div className="hive-context-window flex min-h-0 flex-col">
+    <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-3">
       <div className="flex items-baseline gap-2" role="status" aria-live="polite">
         <span className="text-2xl font-semibold tracking-tight tabular-nums">{meter ? compactNumber(meter.used) : "—"}</span>
         <span className="min-w-0 flex-1 text-xs text-muted-foreground">{meter ? `of ${compactNumber(meter.limit)} tokens` : "Waiting for usage"}</span>
@@ -57,8 +58,18 @@ export function ContextControl({ bee }: { bee: Bee }) {
           <ul className="mt-2 space-y-2">{group.items.map((item, index) => <li key={`${item.name}:${index}`} className="flex items-start gap-3 pl-2"><span title={item.name} className="min-w-0 flex-1 break-words font-mono text-[10px] leading-5 [overflow-wrap:anywhere]">{item.name}</span><span className="shrink-0 py-0.5 tabular-nums text-muted-foreground">{item.tokens.toLocaleString()}</span></li>)}</ul>
         </details>)}
       </div>}
+      {latestUsage && <section aria-label="Latest request usage" className="mt-3 rounded-lg bg-muted/25 px-2 py-2 text-xs">
+        <h3 className="pb-2 text-[10px] font-medium tracking-wide text-muted-foreground">LATEST REQUEST · TOKENS</h3>
+        <dl className="space-y-2">
+          <div className="flex items-baseline gap-3"><dt className="flex-1 font-medium">Input</dt><dd className="tabular-nums">{latestUsage.inputTokens.toLocaleString()}</dd></div>
+          {latestUsage.cachedInputTokens !== undefined && <div className="flex items-baseline gap-3 pl-3 text-muted-foreground"><dt className="flex-1">Cached input · included</dt><dd className="tabular-nums">{latestUsage.cachedInputTokens.toLocaleString()}</dd></div>}
+          {latestUsage.cacheWriteInputTokens !== undefined && <div className="flex items-baseline gap-3 pl-3 text-muted-foreground"><dt className="flex-1">Cache writes · included in input</dt><dd className="tabular-nums">{latestUsage.cacheWriteInputTokens.toLocaleString()}</dd></div>}
+          <div className="flex items-baseline gap-3"><dt className="flex-1 font-medium">Output</dt><dd className="tabular-nums">{latestUsage.outputTokens.toLocaleString()}</dd></div>
+          {latestUsage.reasoningOutputTokens !== undefined && <div className="flex items-baseline gap-3 pl-3 text-muted-foreground"><dt className="flex-1">Reasoning · included</dt><dd className="tabular-nums">{latestUsage.reasoningOutputTokens.toLocaleString()}</dd></div>}
+        </dl>
+      </section>}
       <p className="mt-3 flex items-start gap-2 text-[11px] leading-5 text-muted-foreground"><CircleHelp className="mt-1 size-3 shrink-0" />
-        <span>{meter ? hasBreakdown ? `Provider-reported${bee.context?.estimated ? " estimates" : " counts"}. File details cover memory/instruction files; ordinary source-file reads are included in messages. Detail rows expand the totals above.` : `${PROVIDER_NAMES[bee.provider]} currently reports a total only. No per-file breakdown is available for this session.` : `No context reading from ${PROVIDER_NAMES[bee.provider]} yet. Usage appears when the provider reports it.`}</span>
+        <span>{meter ? latestUsage ? `${PROVIDER_NAMES[bee.provider]}-reported usage for the latest request. Input covers instructions, conversation and tool results; output includes reasoning when reported. Cached input and reasoning are included in their parent totals. A per-file or system-prompt breakdown is not available.` : hasBreakdown ? `Provider-reported${bee.context?.estimated ? " estimates" : " counts"}. File details cover memory/instruction files; ordinary source-file reads are included in messages. Detail rows expand the totals above.` : `${PROVIDER_NAMES[bee.provider]} currently reports a total only. No per-file breakdown is available for this session.` : `No context reading from ${PROVIDER_NAMES[bee.provider]} yet. Usage appears when the provider reports it.`}</span>
       </p>
       {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
       {bee.handoffBrief && <details className="mt-3 rounded-lg bg-muted/30 p-2 text-xs">
@@ -66,7 +77,7 @@ export function ContextControl({ bee }: { bee: Bee }) {
         <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words font-sans leading-5">{bee.handoffBrief}</pre>
       </details>}
     </div>
-    <div className="hive-session-tray flex items-center gap-2 px-4 py-3 text-[11px] text-muted-foreground">
+    <div className="hive-session-tray flex shrink-0 items-center gap-2 px-4 py-3 text-[11px] text-muted-foreground">
       <span className="size-1.5 shrink-0 rounded-full bg-chart-4" />
       <span className="min-w-0 flex-1" aria-live="polite">{compacting ? "Summarizing context…" : meter ? `${compactNumber(meter.remaining)} tokens not in use` : "Your conversation stays saved in Hive."}</span>
       <Button size="xs" variant="muted" disabled={bee.busy || compacting || !bee.providerSessionId} onClick={compact}>

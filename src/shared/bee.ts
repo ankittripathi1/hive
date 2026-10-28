@@ -24,6 +24,14 @@ export type ContextUsage = {
   categories?: { name: string; tokens: number; kind: "used" | "free" | "buffer" | "deferred" }[];
   // These expand the category totals; they are not additional context usage.
   details?: { name: string; items: { name: string; tokens: number }[] }[];
+  // Latest request usage, separate from context categories. Cache and reasoning are included in input/output.
+  latestUsage?: {
+    inputTokens: number;
+    outputTokens: number;
+    cachedInputTokens?: number;
+    cacheWriteInputTokens?: number;
+    reasoningOutputTokens?: number;
+  };
 };
 
 export type Usage = {

@@ -6,6 +6,7 @@ import { findPrompt } from "./prompts";
 import type { Engine, EngineEvent, HiveTool, RewindTarget, Runtime, StartOptions } from "./types";
 import { which } from "../shellPath";
 import { readAgentPlan } from "../../shared/agentPlan";
+import { codexContext } from "./codexContext";
 
 type RpcId = number | string;
 type RpcMessage = {
@@ -27,7 +28,7 @@ type ModelPage = {
   }[];
   nextCursor: string | null;
 };
-type Tokens = { inputTokens: number; outputTokens: number; cachedInputTokens: number };
+type Tokens = { inputTokens: number; outputTokens: number; cachedInputTokens: number; cacheWriteInputTokens?: number; reasoningOutputTokens?: number };
 type Item = {
   id: string;
   type: string;
@@ -283,16 +284,8 @@ function start(opts: StartOptions): Runtime {
           tokenUsage: { total: Tokens; last?: Tokens; modelContextWindow?: number | null };
         };
         total = tokenUsage.total;
-        if (tokenUsage.last && tokenUsage.modelContextWindow && tokenUsage.modelContextWindow > 0) {
-          opts.onEvent({
-            type: "context",
-            context: {
-              used: tokenUsage.last.inputTokens + tokenUsage.last.outputTokens,
-              window: tokenUsage.modelContextWindow,
-              measuredAt: Date.now(),
-            },
-          });
-        }
+        const context = codexContext(tokenUsage);
+        if (context) opts.onEvent({ type: "context", context });
         break;
       }
       case "item/started":
