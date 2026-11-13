@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useState, useSyncExternalStore } from "react";
+import { forwardRef, useEffect, useState } from "react";
 import {
   Archive,
   ArchiveRestore,
@@ -11,6 +11,7 @@ import {
   MoreHorizontal,
   Pin,
   PinOff,
+  Plus,
   Terminal,
   Trash2,
   Undo2,
@@ -24,19 +25,23 @@ import { cn } from "@/shared/utils";
 import type { Bee, Project } from "@shared/bee";
 import { timeAgo } from "@/shared/format";
 import { rpc } from "@/rpc";
-import { newDraft, type Selection } from "@/view";
+import type { Selection } from "@/view";
+import { ProjectBadge } from "@/shared/ProjectBadge";
 import { ProviderIcon } from "@/shared/ProviderIcon";
 import { StatusDot } from "@/shared/StatusDot";
 import { Button } from "@/shared/ui/button";
+import { useStoredState } from "@/shared/useStoredState";
 
 type Props = {
-  path: string; // the project folder
-  bees: Bee[]; // the project's worker bees
-  selected: Selection | null; // the open session, highlighted in the list
-  showArchived: boolean; // list only the archived sessions
+  bees: Bee[]; // the worker bees of the projects in the list
+  projects: Project[]; // every project, to name each card's project
+  showProject: boolean; // name the project on each card; off when the list shows one project
+  archived: boolean; // list only the archived sessions
   onShowActive: () => void; // go back from the archived list
   query: string; // the sidebar search; when set, it lists matches from both lists
-  onOpen: (selection: Selection) => void;
+  activePath: string | null; // the open project, when it is in the list
+  selected: Selection | null; // the open project's session, highlighted in the list
+  onOpen: (path: string, selection: Selection) => void;
 };
 
 // True when a session's title has the search text in it, ignoring case.
@@ -44,109 +49,82 @@ export function matchesQuery(bee: Bee, query: string) {
   return bee.title.toLowerCase().includes(query.trim().toLowerCase());
 }
 
-// A project's sessions as cards, pinned first, then newest first. The ones
-// the Queen started fold under one "Queen workers" row, and settled ones
-// fold under a "Settled" row at the bottom. The list shows either the active
-// or the archived sessions; the open one always stays. A search shows
-// matches from all of them. Hovering a card shows its "..." menu, and
-// right-clicking it opens the same menu.
-export function ProjectSessions({ path, bees, selected, showArchived, onShowActive, query, onOpen }: Props) {
+// Every session as one card, pinned first, then newest first. The order
+// follows when a session started, so cards don't jump while they work. Each
+// card can name its project, and a crown marks the ones the Queen started.
+// Settled sessions fold under a "Settled" row at the bottom. The list shows
+// either the active or the archived sessions; the open one always stays.
+// A search shows matches from all of them.
+export function SessionList({ bees, projects, showProject, archived, onShowActive, query, activePath, selected, onOpen }: Props) {
   useNow(30_000); // keeps the "5m" labels fresh
-  const [queenExpanded, setQueenExpanded] = useStoredSet("hive.expandedQueenWorkers");
-  const [settledExpanded, setSettledExpanded] = useStoredSet("hive.expandedSettled");
+  const [settledExpanded, setSettledExpanded] = useStoredState("hive.settledSessionsOpen", false);
   const searching = query.trim() !== "";
-  const queenOpen = queenExpanded.has(path) || searching;
-  const settledOpen = settledExpanded.has(path) || searching;
+  const settledOpen = settledExpanded || searching;
   const activeId = selected?.kind === "bee" ? selected.beeId : null;
-  const open = (beeId: string) => onOpen({ kind: "bee", beeId });
+  const draftProject = selected?.kind === "new" ? projects.find((p) => p.path === activePath) : undefined;
+  const projectOf = (bee: Bee) => (showProject ? projects.find((p) => p.path === bee.cwd) : undefined);
+  const open = (bee: Bee) => onOpen(bee.cwd, { kind: "bee", beeId: bee.id });
 
-  const sorted = [...bees].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt);
-  const visible = sorted.filter((b) => (searching ? matchesQuery(b, query) : b.archived === showArchived || b.id === activeId));
+  const sorted = [...bees].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.createdAt - a.createdAt);
+  const visible = sorted.filter((b) => (searching ? matchesQuery(b, query) : b.archived === archived || b.id === activeId));
   // The archived list has no Settled group: everything there is put away already.
-  const settled = showArchived && !searching ? [] : visible.filter((b) => b.settledAt !== undefined);
+  const settled = archived && !searching ? [] : visible.filter((b) => b.settledAt !== undefined);
   const current = visible.filter((b) => !settled.includes(b));
-  const userBees = current.filter((b) => b.startedBy !== "queen");
-  const queenBees = current.filter((b) => b.startedBy === "queen");
-  const queenWorking = queenBees.find((b) => b.busy || b.permissionRequests.length > 0);
 
   return (
     <div>
-      {showArchived && !searching && (
+      {archived && !searching && (
         <div className="flex h-7 items-center justify-between pl-2 text-xs text-muted-foreground">
           <span>Archived sessions</span>
           <Button variant="quiet" size="xs" onClick={onShowActive}>Show active</Button>
         </div>
       )}
-      {visible.length === 0 && !searching && (showArchived ? (
-        <p className="flex h-8 items-center px-2 text-[0.8125rem] text-muted-foreground">No archived sessions</p>
-      ) : (
-        <button
-          className="flex h-8 w-full items-center px-2 text-left text-[0.8125rem] text-muted-foreground hover:text-foreground"
-          onClick={() => onOpen(newDraft(path))}
-        >
-          No sessions yet. Start one
-        </button>
-      ))}
-      <SessionList bees={userBees} activeId={activeId} onOpen={open} />
-      {/* While a group is folded, its open session stays visible under the header. */}
-      {queenBees.length > 0 && (
-        <div className="mt-2">
-          <GroupHeader open={queenOpen} disabled={searching} count={queenBees.length} onToggle={() => setQueenExpanded(path, !queenOpen)}>
-            <Crown className="size-3 shrink-0 text-primary" />
-            <span className="flex-1">Queen workers</span>
-            {!queenOpen && queenWorking && <StatusDot bee={queenWorking} />}
-          </GroupHeader>
-          <SessionList bees={queenBees} activeId={activeId} folded={!queenOpen} onOpen={open} />
+      {visible.length === 0 && !searching && !draftProject && (
+        <p className="flex h-8 items-center px-2 text-[0.8125rem] text-muted-foreground">{archived ? "No archived sessions" : "No sessions yet"}</p>
+      )}
+      {draftProject && selected && (
+        <div className="hive-session-hook relative mb-1 rounded-md px-2 py-1.5">
+          <button type="button" aria-current="page" aria-label={`New session in ${draftProject.name}`} onClick={() => onOpen(draftProject.path, selected)} className="absolute inset-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          <div className="pointer-events-none relative flex h-5 items-center gap-2 text-[0.8125rem]">
+            <Plus aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+            New session
+          </div>
+          {showProject && <ProjectLine project={draftProject} />}
         </div>
       )}
+      <Cards bees={current} activeId={activeId} projectOf={projectOf} onOpen={open} />
       {settled.length > 0 && (
         <div className="mt-2">
-          <GroupHeader open={settledOpen} disabled={searching} count={settled.length} onToggle={() => setSettledExpanded(path, !settledOpen)}>
+          <button type="button" aria-expanded={settledOpen} disabled={searching} onClick={() => setSettledExpanded(!settledOpen)} className="relative mb-1 flex h-8 w-full items-center gap-1.5 rounded-md pr-2 pl-2 text-left text-[0.8125rem] text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:hover:bg-transparent">
+            <ChevronRight className={cn("hive-disclosure-icon size-3 shrink-0", settledOpen && "rotate-90")} />
             <span className="flex-1">Settled</span>
-          </GroupHeader>
-          <SessionList bees={settled} activeId={activeId} folded={!settledOpen} onOpen={open} />
+            <span className="tabular-nums">{settled.length}</span>
+          </button>
+          <Cards bees={settled} activeId={activeId} folded={!settledOpen} limit={SHOWN} projectOf={projectOf} onOpen={open} />
         </div>
       )}
     </div>
   );
 }
 
-type GroupHeaderProps = {
-  open: boolean;
-  disabled: boolean; // a search keeps every group open
-  count: number;
-  onToggle: () => void;
-  children: React.ReactNode; // the label, and an icon or status if any
-};
+// How many settled sessions show before "Show more".
+const SHOWN = 8;
 
-// The row that folds and unfolds a group of sessions, like "Queen workers".
-function GroupHeader({ open, disabled, count, onToggle, children }: GroupHeaderProps) {
-  return (
-    <button type="button" aria-expanded={open} disabled={disabled} onClick={onToggle} className="hive-session-hook relative mb-1 flex h-8 w-full items-center gap-1.5 rounded-md pr-2 pl-3 text-left text-[0.8125rem] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground outline-none disabled:hover:bg-transparent">
-      <ChevronRight className={cn("hive-disclosure-icon size-3 shrink-0", open && "rotate-90")} />
-      {children}
-      <span className="tabular-nums">{count}</span>
-    </button>
-  );
-}
-
-// How many sessions a list shows before "Show more".
-const SHOWN = 6;
-
-type ListProps = {
+type CardsProps = {
   bees: Bee[];
   activeId: string | null;
   folded?: boolean; // show only the open session, for a folded group
-  onOpen: (beeId: string) => void;
+  limit?: number; // rows shown before "Show more"; unset shows all
+  projectOf: (bee: Bee) => Project | undefined; // the project to name on the card, if any
+  onOpen: (bee: Bee) => void;
 };
 
-// Each origin gets its own limit, so Queen activity can't crowd out user sessions.
 // Every row folds on its own. The open session never folds, so it stays in
 // place while the rows around it grow in or shrink away.
-function SessionList({ bees, activeId, folded = false, onOpen }: ListProps) {
+function Cards({ bees, activeId, folded = false, limit = Infinity, projectOf, onOpen }: CardsProps) {
   const [showAll, setShowAll] = useState(false);
-  const shown = (bee: Bee, i: number) => bee.id === activeId || (!folded && (i < SHOWN || showAll));
-  const hiddenCount = bees.slice(SHOWN).filter((b) => b.id !== activeId).length;
+  const shown = (bee: Bee, i: number) => bee.id === activeId || (!folded && (i < limit || showAll));
+  const hiddenCount = bees.slice(limit).filter((b) => b.id !== activeId).length;
   return (
     <div>
       {/* Each row has 4px on top, and -mt-1 cancels it for the first one. */}
@@ -155,7 +133,7 @@ function SessionList({ bees, activeId, folded = false, onOpen }: ListProps) {
           <Collapsible.Root key={bee.id} open={shown(bee, i)}>
             <Collapsible.Content className="hive-collapse">
               <div className="pt-1">
-                <SessionCard bee={bee} active={bee.id === activeId} onClick={() => onOpen(bee.id)} />
+                <SessionCard bee={bee} project={projectOf(bee)} active={bee.id === activeId} onClick={() => onOpen(bee)} />
               </div>
             </Collapsible.Content>
           </Collapsible.Root>
@@ -170,11 +148,18 @@ function SessionList({ bees, activeId, folded = false, onOpen }: ListProps) {
   );
 }
 
+// The small second line of a card: the project's badge and name.
+function ProjectLine({ project, branch }: { project: Project; branch?: string }) {
+  return (
+    <div className="pointer-events-none relative mt-0.5 flex min-w-0 items-center gap-1.5 pl-[1.375rem] text-[0.6875rem] text-muted-foreground">
+      <ProjectBadge name={project.name} path={project.path} className="size-3.5 rounded-[3px] text-[0.5rem]" />
+      <span className="truncate">{project.name}{branch && ` · ${branch}`}</span>
+    </div>
+  );
+}
+
 export type ProjectMenuProps = {
   project: Project;
-  archivedCount: number;
-  showArchived: boolean;
-  onToggleArchived: () => void;
   onOpen: (selection: Selection) => void;
   onRemove: () => void;
 };
@@ -185,7 +170,7 @@ export function ProjectMenu(props: ProjectMenuProps) {
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <IconButton title="More">
+        <IconButton title={`${props.project.name} actions`}>
           <MoreHorizontal />
         </IconButton>
       </DropdownMenuTrigger>
@@ -196,22 +181,9 @@ export function ProjectMenu(props: ProjectMenuProps) {
   );
 }
 
-// The same project menu on right-click. `children` is the project row.
-export function ProjectContextMenu({ children, ...props }: ProjectMenuProps & { children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <ContextMenu open={open} onOpenChange={setOpen}>
-      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-      <ContextMenuContent onClick={stop}>
-        <ProjectMenuItems {...props} parts={contextMenuParts} close={() => setOpen(false)} />
-      </ContextMenuContent>
-    </ContextMenu>
-  );
-}
-
-// The project menu's items. They mount only while a menu is open,
+// The project menu's items. They mount only while the menu is open,
 // so terminal sessions load only then.
-function ProjectMenuItems({ parts: M, project, archivedCount, showArchived, onToggleArchived, onOpen, onRemove, close }: ProjectMenuProps & { parts: MenuParts; close: () => void }) {
+function ProjectMenuItems({ parts: M, project, onOpen, onRemove, close }: ProjectMenuProps & { parts: MenuParts; close: () => void }) {
   const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const terminal = useTerminalSessions(project.path);
@@ -257,12 +229,6 @@ function ProjectMenuItems({ parts: M, project, archivedCount, showArchived, onTo
           </M.SubContent>
         </M.Sub>
       )}
-      {(archivedCount > 0 || showArchived) && (
-        <M.Item onSelect={onToggleArchived}>
-          {showArchived ? <ArchiveRestore /> : <Archive />}
-          {showArchived ? "Show active sessions" : `Show archived (${archivedCount})`}
-        </M.Item>
-      )}
       <M.Separator />
       <M.Item destructive onSelect={onRemove}>
         <X />
@@ -274,6 +240,7 @@ function ProjectMenuItems({ parts: M, project, archivedCount, showArchived, onTo
 
 type CardProps = {
   bee: Bee;
+  project?: Project; // named on a second line when set
   active: boolean;
   onClick: () => void;
 };
@@ -282,12 +249,12 @@ type CardProps = {
 // after it fails, and the call itself, kept so Retry can run it again.
 type Action = { pending: string; failed: string; run: () => Promise<unknown> };
 
-// One compact row: provider icon, title, then age or live status.
-// Model and branch details remain available in the session itself.
-// Its menu opens from the "..." button or by right-clicking the row.
+// One card: provider icon, title, then age or live status. A crown marks a
+// session the Queen started. With a project, a second line names it and the
+// session's branch. Its menu opens from the "..." button or by right-clicking.
 // Archive, delete and the rest show a spinner while they run. If one fails,
-// the row stays and says so, with Retry and Dismiss.
-function SessionCard({ bee, active, onClick }: CardProps) {
+// the card stays and says so, with Retry and Dismiss.
+function SessionCard({ bee, project, active, onClick }: CardProps) {
   const [armed, setArmed] = useState(false); // Delete was clicked once
   const [action, setAction] = useState<Action | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -325,16 +292,18 @@ function SessionCard({ bee, active, onClick }: CardProps) {
             aria-label={bee.title}
             aria-current={active ? "page" : undefined}
             onClick={onClick}
-            className="absolute inset-0 rounded-md outline-none"
+            className="absolute inset-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <div className="pointer-events-none relative flex h-5 min-w-0 items-center gap-2 text-xs text-muted-foreground">
             <ProviderIcon provider={bee.provider} className="size-3.5 shrink-0" />
             <span className={cn("min-w-0 flex-1 truncate text-[0.8125rem]", active ? "text-foreground" : "text-foreground/85")}>{bee.title}</span>
+            {bee.startedBy === "queen" && <Crown aria-label="Started by Queen Bee" className="size-3 shrink-0 text-primary" />}
             {bee.pinned && <Pin aria-label="Pinned" className="size-3 shrink-0" />}
             <span className="w-6 shrink-0 text-right text-[0.625rem] tabular-nums transition-opacity duration-100 group-hover/row:opacity-0 group-focus-within/row:opacity-0 group-has-[[data-state=open]]/row:opacity-0">
               {running ? <LoaderCircle aria-label={action?.pending} className="ml-auto size-3 motion-safe:animate-spin" /> : attention ? <StatusDot bee={bee} /> : timeAgo(bee.updatedAt)}
             </span>
           </div>
+          {project && <ProjectLine project={project} branch={bee.worktree?.branch} />}
           {action && error !== null && (
             <div role="alert" className="relative mt-1 text-xs">
               <p className="text-destructive">{action.failed}</p>
@@ -465,39 +434,6 @@ export const IconButton = forwardRef<HTMLButtonElement, React.ComponentProps<"bu
     </Button>
   );
 });
-
-// Sets of strings kept in localStorage. Every component that reads the same
-// key shares one copy, so a change in one list shows in all of them.
-// Returns the set and a function that adds (true) or removes (false) one value.
-const storedSets = new Map<string, Set<string>>();
-const storedSetListeners = new Set<() => void>();
-
-function readStoredSet(key: string) {
-  let set = storedSets.get(key);
-  if (!set) {
-    set = new Set<string>(JSON.parse(localStorage.getItem(key) ?? "[]"));
-    storedSets.set(key, set);
-  }
-  return set;
-}
-
-function subscribeStoredSets(listener: () => void) {
-  storedSetListeners.add(listener);
-  return () => void storedSetListeners.delete(listener);
-}
-
-function useStoredSet(key: string): [Set<string>, (value: string, on: boolean) => void] {
-  const set = useSyncExternalStore(subscribeStoredSets, () => readStoredSet(key));
-  function change(value: string, on: boolean) {
-    const next = new Set(readStoredSet(key));
-    if (on) next.add(value);
-    else next.delete(value);
-    storedSets.set(key, next);
-    localStorage.setItem(key, JSON.stringify([...next]));
-    storedSetListeners.forEach((listener) => listener());
-  }
-  return [set, change];
-}
 
 // Re-renders the component every `ms`, for labels that depend on the time.
 function useNow(ms: number) {

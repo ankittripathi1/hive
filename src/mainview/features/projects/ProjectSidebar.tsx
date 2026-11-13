@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronRight, Files, GitBranch, ListTodo, type LucideIcon } 
 import type { Project } from "@shared/bee";
 import type { GitChange, GitCommit, GitStatus } from "@shared/git";
 import type { Task, TaskSourceResult } from "@shared/tasks";
-import { IconButton } from "./ProjectSessions";
+import { IconButton } from "./SessionList";
 import { changedFiles, SourceControl, type OpenChange } from "@/features/changes/Changes";
 import { TaskList } from "@/features/tasks/Tasks";
 

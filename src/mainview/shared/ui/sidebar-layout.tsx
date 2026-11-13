@@ -31,6 +31,7 @@ export function SidebarLayout({ sidebar, children, storageKey, label, defaultWid
   return (
     <Group
       orientation="horizontal"
+      resizeTargetMinimumSize={{ coarse: 24, fine: 10 }}
       className={cn(
         "h-full min-h-0 min-w-0 flex-1",
         sliding && "hive-panel-sliding",
@@ -55,10 +56,17 @@ export function SidebarLayout({ sidebar, children, storageKey, label, defaultWid
       </Panel>
       <Separator
         disabled={collapsed}
+        disableDoubleClick
         aria-label={`Resize ${label}`}
         title={collapsed ? undefined : `Drag to resize ${label}; double-click to reset`}
         data-axis="horizontal"
-        className="hive-separator aria-disabled:pointer-events-none"
+        className="hive-sidebar-resize hive-separator aria-disabled:pointer-events-none"
+        onDoubleClick={() => {
+          if (collapsed) return;
+          expandedWidth.current = defaultWidth;
+          panel.current?.resize(defaultWidth);
+          localStorage.setItem(storageKey, String(defaultWidth));
+        }}
       />
       <Panel minSize={0} className="hive-workspace flex min-h-0 min-w-0">
         {children}

@@ -1,13 +1,14 @@
 import { useRef, useState } from "react";
-import { CheckCheck, CircleAlert, ChevronRight, Crown, FileText, Gauge, Inbox, NotebookPen, Plus, Search, Settings, X } from "lucide-react";
-import { Collapsible, Popover, Tooltip } from "radix-ui";
+import { Archive, ArchiveRestore, Check, CheckCheck, CircleAlert, ChevronDown, Crown, FileText, FolderPlus, Gauge, Inbox, Layers, NotebookPen, Plus, Search, Settings, X } from "lucide-react";
+import { Popover, Tooltip } from "radix-ui";
 import { cn } from "@/shared/utils";
 import type { Bee, PlanLimits, Project } from "@shared/bee";
 import { newDraft, type Selection, type View } from "@/view";
-import { IconButton, matchesQuery, ProjectContextMenu, ProjectMenu, ProjectSessions } from "@/features/projects/ProjectSessions";
+import { matchesQuery, ProjectMenu, SessionList } from "@/features/projects/SessionList";
 import { ProjectBadge } from "@/shared/ProjectBadge";
-import { SessionRail } from "@/features/projects/SessionRail";
 import { StatusDot } from "@/shared/StatusDot";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
+import { useStoredState } from "@/shared/useStoredState";
 import { SidebarTooltip } from "@/shared/ui/sidebar-tooltip";
 import { Button } from "@/shared/ui/button";
 import { usePanelTransition } from "@/shared/ui/usePanelTransition";
@@ -48,23 +49,20 @@ export function NavRail({ collapsed, view, onView, queen, queenOpen, onOpenQueen
   // The session search. null while the search field is closed.
   const [query, setQuery] = useState<string | null>(null);
   const searching = !collapsed && !!query?.trim();
-  const projectBees = (path: string) => bees.filter((b) => b.role === "worker" && b.cwd === path);
-  const shownProjects = searching ? projects.filter((p) => projectBees(p.path).some((b) => matchesQuery(b, query!))) : projects;
+  // The project the session list shows, or null for all of them. It is kept
+  // across restarts. A removed project falls back to all.
+  const [filterPath, setFilterPath] = useStoredState<string | null>("hive.sessionFilter", null);
+  const filter = projects.find((p) => p.path === filterPath);
+  const [archived, setArchived] = useState(false); // list only the archived sessions
+  // Sessions of removed projects can't open, so they stay out of the list.
+  const listBees = bees.filter((b) => b.role === "worker" && (filter ? b.cwd === filter.path : projects.some((p) => p.path === b.cwd)));
+  const noMatches = searching && !listBees.some((b) => matchesQuery(b, query!));
+  // The collapsed rail shows projects, not sessions. Settled ones sit in their own folded group.
   const [settledOpen, setSettledOpen] = useState(false);
-  const settledProjects = searching ? [] : projects.filter((p) => p.path !== activePath && isSettledProject(p.path, bees));
-  const currentProjects = shownProjects.filter((p) => !settledProjects.includes(p));
+  const settledProjects = collapsed ? projects.filter((p) => p.path !== activePath && isSettledProject(p.path, bees)) : [];
+  const currentProjects = projects.filter((p) => !settledProjects.includes(p));
   const inboxAnchor = useRef<HTMLDivElement>(null);
-  // Paths of the projects folded open. Every project starts closed when the app opens.
-  // It lives here so folding survives the rail collapsing and searches.
-  const [openProjects, setOpenProjects] = useState<ReadonlySet<string>>(new Set());
-  function setProjectOpen(path: string, open: boolean) {
-    setOpenProjects((current) => {
-      const next = new Set(current);
-      if (open) next.add(path);
-      else next.delete(path);
-      return next;
-    });
-  }
+  const newSession = (path: string) => onOpenSession(path, newDraft(path));
   function openAttention(item: AttentionItem) {
     setInboxOpen(false);
     if (item.bee.role === "queen") onOpenQueen();
@@ -73,19 +71,9 @@ export function NavRail({ collapsed, view, onView, queen, queenOpen, onOpenQueen
   }
   function renderProject(project: Project) {
     const bee = working(project.path);
-    return collapsed ? <NavItem key={project.path} label={project.name} tooltip={`${project.name} · ${project.path}`} collapsed active={activePath === project.path} onClick={() => onOpenProject(project.path)} status={bee && <StatusDot bee={bee} />}>
+    return <NavItem key={project.path} label={project.name} tooltip={`${project.name} · ${project.path}`} collapsed active={activePath === project.path} onClick={() => onOpenProject(project.path)} status={bee && <StatusDot bee={bee} />}>
       <ProjectBadge name={project.name} path={project.path} className="size-5" />
-    </NavItem> : <ProjectTree
-      key={project.path}
-      project={project}
-      bees={projectBees(project.path)}
-      query={searching ? query! : ""}
-      selected={activePath === project.path ? selected ?? null : null}
-      expanded={openProjects.has(project.path)}
-      onExpanded={(open) => setProjectOpen(project.path, open)}
-      onSession={(session) => onOpenSession(project.path, session)}
-      onRemove={() => onRemoveProject(project.path)}
-    />;
+    </NavItem>;
   }
   const highUsage = limits.some((limit) => limit.fiveHour >= 0.8 || limit.sevenDay >= 0.8);
 
@@ -130,16 +118,22 @@ export function NavRail({ collapsed, view, onView, queen, queenOpen, onOpenQueen
         {collapsed ? (
           <div className="my-3 h-px shrink-0" />
         ) : (
-          <div className="mx-2 mt-2 mb-0.5 flex h-6 shrink-0 items-center justify-between pl-2">
-            <span className="text-[0.6875rem] font-medium tracking-wide text-muted-foreground">Projects</span>
-            <div className="flex items-center">
-              <Button variant="quiet" size="icon-sm" aria-label="Search sessions" title="Search sessions" aria-pressed={query !== null} onClick={() => setQuery(query === null ? "" : null)}>
-                <Search className="size-3.5" />
-              </Button>
-              <Button variant="quiet" size="icon-sm" aria-label="Add project" title="Add project" onClick={onAddProject}>
-                <Plus className="size-4" />
-              </Button>
-            </div>
+          <div className="mx-2 mt-2 mb-1 flex h-7 shrink-0 items-center gap-0.5">
+            <ProjectFilter
+              projects={projects}
+              filter={filter}
+              onFilter={(path) => { setFilterPath(path); setArchived(false); }}
+              status={(path) => working(path)}
+              archived={archived}
+              archivedCount={listBees.filter((b) => b.archived).length}
+              onToggleArchived={() => setArchived(!archived)}
+              onAddProject={onAddProject}
+            />
+            {filter && <ProjectMenu project={filter} onOpen={(session) => onOpenSession(filter.path, session)} onRemove={() => onRemoveProject(filter.path)} />}
+            <Button variant="quiet" size="icon-sm" aria-label="Search sessions" title="Search sessions" aria-pressed={query !== null} onClick={() => setQuery(query === null ? "" : null)}>
+              <Search className="size-3.5" />
+            </Button>
+            <NewSessionButton projects={projects} filter={filter} onNew={newSession} onAddProject={onAddProject} />
           </div>
         )}
         {!collapsed && query !== null && (
@@ -158,7 +152,7 @@ export function NavRail({ collapsed, view, onView, queen, queenOpen, onOpenQueen
             </Button>
           </div>
         )}
-        <div className={cn("min-h-0 flex-1 overflow-y-auto px-2 pb-2", sliding && "hive-nav-project-transition")} aria-label="Projects">
+        <div className={cn("min-h-0 flex-1 overflow-y-auto px-2 pb-2", sliding && "hive-nav-project-transition")} aria-label={collapsed ? "Projects" : "Sessions"}>
           {projectError && (collapsed ? (
             <NavItem label={`${projectError.message}. Click to retry.`} collapsed active={false} onClick={projectError.retry}>
               <CircleAlert className="text-destructive" />
@@ -175,31 +169,38 @@ export function NavRail({ collapsed, view, onView, queen, queenOpen, onOpenQueen
           {!collapsed && !projectsLoading && projects.length === 0 && (
             <button className="w-full rounded-md px-2.5 py-2 text-left text-xs text-muted-foreground hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring" onClick={onAddProject}>Add your first project</button>
           )}
-          {searching && shownProjects.length === 0 && (
+          {noMatches && (
             <p className="px-2.5 py-2 text-xs text-muted-foreground">No session titles match "{query!.trim()}".</p>
           )}
-          <div className={cn(collapsed ? "space-y-0.5" : "space-y-2")}>
-            {currentProjects.map(renderProject)}
-          </div>
-          {collapsed && (
+          {collapsed ? <>
+            <div className="space-y-0.5">{currentProjects.map(renderProject)}</div>
             <SidebarTooltip label="Add project">
               <Button variant="quiet" size="icon-sm" aria-label="Add project" onClick={onAddProject} className="mx-auto mt-1 flex size-8">
                 <Plus className="size-4" />
               </Button>
             </SidebarTooltip>
+          </> : projects.length > 0 && !noMatches && (
+            <SessionList
+              bees={listBees}
+              projects={projects}
+              showProject={!filter}
+              archived={archived}
+              onShowActive={() => setArchived(false)}
+              query={searching ? query! : ""}
+              activePath={activePath && (!filter || filter.path === activePath) ? activePath : null}
+              selected={selected ?? null}
+              onOpen={onOpenSession}
+            />
           )}
         </div>
 
         {settledProjects.length > 0 && <section aria-label="Settled projects" className="mx-2 flex max-h-[45%] min-h-0 shrink-0 flex-col">
-          {settledOpen && <div id="settled-project-list" className={cn("min-h-0 overflow-y-auto overscroll-contain pb-1", collapsed ? "space-y-0.5" : "space-y-2")}>
+          {settledOpen && <div id="settled-project-list" className="min-h-0 space-y-0.5 overflow-y-auto overscroll-contain pb-1">
             {settledProjects.map(renderProject)}
           </div>}
-          <SidebarTooltip label={`Settled projects (${settledProjects.length})`} enabled={collapsed}>
-            <button type="button" aria-label={`Settled projects (${settledProjects.length})`} aria-expanded={settledOpen} aria-controls={settledOpen ? "settled-project-list" : undefined} onClick={() => setSettledOpen(!settledOpen)} className={cn("flex shrink-0 items-center rounded-md text-xs text-muted-foreground hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring", collapsed ? "mx-auto size-9 justify-center" : "h-8 w-full gap-2 px-2")}>
-              {collapsed ? <CheckCheck className="size-4" /> : <>
-                <ChevronRight className={cn("hive-disclosure-icon size-3.5", settledOpen && "-rotate-90")} />
-                <span className="flex-1 text-left">Settled projects</span><span className="tabular-nums">{settledProjects.length}</span>
-              </>}
+          <SidebarTooltip label={`Settled projects (${settledProjects.length})`}>
+            <button type="button" aria-label={`Settled projects (${settledProjects.length})`} aria-expanded={settledOpen} aria-controls={settledOpen ? "settled-project-list" : undefined} onClick={() => setSettledOpen(!settledOpen)} className="mx-auto flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring">
+              <CheckCheck className="size-4" />
             </button>
           </SidebarTooltip>
         </section>}
@@ -251,40 +252,91 @@ function NavItem({ active, collapsed, label, tooltip = label, onClick, children,
   );
 }
 
-// Sessions stay attached to their project, including when another project is open.
-// Clicking the project row only folds or unfolds its sessions; + starts a new one.
-function ProjectTree({ project, bees, query, selected, expanded, onExpanded: setExpanded, onSession, onRemove }: {
-  project: Project; bees: Bee[]; query: string; selected: Selection | null;
-  expanded: boolean; onExpanded: (open: boolean) => void;
-  onSession: (selection: Selection) => void; onRemove: () => void;
+type ProjectFilterProps = {
+  projects: Project[];
+  filter: Project | undefined; // the project the list shows; unset shows all
+  onFilter: (path: string | null) => void;
+  status: (path: string) => Bee | undefined; // a project's busiest session, for its dot
+  archived: boolean;
+  archivedCount: number; // archived sessions in the list's projects
+  onToggleArchived: () => void;
+  onAddProject: () => void;
+};
+
+// The session list's header button. It picks one project or all of them,
+// switches to the archived sessions, and adds projects.
+function ProjectFilter({ projects, filter, onFilter, status, archived, archivedCount, onToggleArchived, onAddProject }: ProjectFilterProps) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" aria-label={`Show sessions from: ${filter?.name ?? "All projects"}`} className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-left text-xs font-medium text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-sidebar-accent">
+          {filter && <ProjectBadge name={filter.name} path={filter.path} className="size-4 text-[0.5625rem]" />}
+          <span className="truncate">{filter?.name ?? "All projects"}{archived && " · Archived"}</span>
+          <ChevronDown aria-hidden="true" className="size-3 shrink-0" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-64">
+        <DropdownMenuItem onSelect={() => onFilter(null)}>
+          <Layers />
+          <span className="flex-1">All projects</span>
+          {!filter && <Check aria-label="Showing" />}
+        </DropdownMenuItem>
+        {projects.map((project) => {
+          const bee = status(project.path);
+          return (
+            <DropdownMenuItem key={project.path} title={project.path} onSelect={() => onFilter(project.path)}>
+              <ProjectBadge name={project.name} path={project.path} className="size-4 text-[0.5625rem]" />
+              <span className="min-w-0 flex-1 truncate">{project.name}</span>
+              {bee && <StatusDot bee={bee} />}
+              {filter?.path === project.path && <Check aria-label="Showing" />}
+            </DropdownMenuItem>
+          );
+        })}
+        <DropdownMenuSeparator />
+        {(archivedCount > 0 || archived) && (
+          <DropdownMenuItem onSelect={onToggleArchived}>
+            {archived ? <ArchiveRestore /> : <Archive />}
+            {archived ? "Show active sessions" : `Show archived (${archivedCount})`}
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={onAddProject}>
+          <FolderPlus />
+          Add project
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+// Starts a new session. With one project in view it starts there right away;
+// with all projects in view it asks which one first.
+function NewSessionButton({ projects, filter, onNew, onAddProject }: {
+  projects: Project[]; filter: Project | undefined; onNew: (path: string) => void; onAddProject: () => void;
 }) {
-  const [showArchived, setShowArchived] = useState(false); // list only the archived sessions
-  const attention = bees.find((bee) => !bee.archived && bee.permissionRequests.length> 0)
-    ?? bees.find((bee) => !bee.archived && (bee.busy || bee.compacting));
-  const open = expanded || query !== ""; // a search opens every project with matches
-  // The "..." button and right-click open the same menu.
-  const menu = { project, archivedCount: bees.filter((bee) => bee.archived).length, showArchived, onToggleArchived: () => { setShowArchived((value) => !value); setExpanded(true); }, onOpen: onSession, onRemove };
-  return <Collapsible.Root asChild open={open} onOpenChange={setExpanded}><section aria-label={`${project.name} sessions`}>
-    <ProjectContextMenu {...menu}><div className={cn("hive-project-heading group/project relative flex h-8 min-w-0 items-center gap-1 rounded-md", selected ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/50 data-[state=open]:bg-sidebar-accent/50")}>
-      <SidebarTooltip label={project.path} delay={700}><Collapsible.Trigger aria-label={`${open ? "Collapse" : "Expand"} ${project.name}`} className="absolute inset-0 rounded-md outline-none" /></SidebarTooltip>
-      <span aria-hidden="true" className="pointer-events-none relative grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground group-hover/project:text-foreground">
-        {/* The project initial turns into its disclosure chevron on hover or focus. */}
-        <ProjectBadge name={project.name} path={project.path} className="col-start-1 row-start-1 group-hover/project:invisible group-focus-within/project:invisible" />
-        <ChevronRight className={cn("hive-disclosure-icon invisible col-start-1 row-start-1 size-3.5 group-hover/project:visible group-focus-within/project:visible", open && "rotate-90")} />
-      </span>
-      {/* While the + and ... show, the name fades out under them instead of getting shorter.
-          The open-menu check looks for an open menu button, since the folder toggle also has data-state=open. */}
-      <span className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-2 px-1 py-1.5 text-left text-[0.8125rem] font-medium group-hover/project:[mask-image:linear-gradient(to_left,transparent_60px,black_76px)] group-focus-within/project:[mask-image:linear-gradient(to_left,transparent_60px,black_76px)] group-has-[[aria-haspopup=menu][aria-expanded=true]]/project:[mask-image:linear-gradient(to_left,transparent_60px,black_76px)]"><span className="truncate">{project.name}</span></span>
-      {!open && attention && <span className="pointer-events-none relative mr-1 transition-opacity duration-100 group-hover/project:opacity-0 group-focus-within/project:opacity-0 group-has-[[aria-haspopup=menu][aria-expanded=true]]/project:opacity-0"><StatusDot bee={attention} /></span>}
-      {/* Actions fade in over the row's right end on hover or focus, and stay while the menu is open. */}
-      <div className="pointer-events-none absolute top-0.5 right-1 flex items-center gap-1 opacity-0 transition-opacity duration-100 group-hover/project:pointer-events-auto group-hover/project:opacity-100 group-focus-within/project:pointer-events-auto group-focus-within/project:opacity-100 has-[[data-state=open]]:pointer-events-auto has-[[data-state=open]]:opacity-100">
-        <IconButton title={`New session in ${project.name}`} onClick={() => { setExpanded(true); onSession(newDraft(project.path)); }}><Plus /></IconButton>
-        <ProjectMenu {...menu} />
-      </div>
-    </div></ProjectContextMenu>
-    <Collapsible.Content className="hive-collapse"><SessionRail>
-      {selected?.kind === "new" && <button type="button" aria-current="page" className="hive-session-hook relative mb-1 flex h-8 w-full items-center gap-2 rounded-md bg-sidebar-accent px-2 text-left text-[0.8125rem]" onClick={() => onSession(selected)}><Plus aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />New session</button>}
-      <ProjectSessions path={project.path} bees={bees} selected={selected} showArchived={showArchived} onShowActive={() => setShowArchived(false)} query={query} onOpen={onSession} />
-    </SessionRail></Collapsible.Content>
-  </section></Collapsible.Root>;
+  const only = filter ?? (projects.length === 1 ? projects[0] : undefined);
+  if (only || projects.length === 0) {
+    const label = only ? `New session in ${only.name}` : "Add project";
+    return (
+      <Button variant="quiet" size="icon-sm" aria-label={label} title={label} onClick={() => (only ? onNew(only.path) : onAddProject())}>
+        <Plus className="size-4" />
+      </Button>
+    );
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="quiet" size="icon-sm" aria-label="New session" title="New session">
+          <Plus className="size-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        {projects.map((project) => (
+          <DropdownMenuItem key={project.path} title={project.path} onSelect={() => onNew(project.path)}>
+            <ProjectBadge name={project.name} path={project.path} className="size-4 text-[0.5625rem]" />
+            <span className="min-w-0 flex-1 truncate">{project.name}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
