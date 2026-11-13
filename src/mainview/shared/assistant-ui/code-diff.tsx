@@ -11,7 +11,7 @@ export function CodeDiff({ path, text }: { path: string; text: string }) {
       <span className="shrink-0 font-mono tabular-nums" aria-label={`${added} additions, ${removed} deletions`}><span className="text-added">+{added}</span> <span className="text-removed">−{removed}</span></span>
     </div>
     <div tabIndex={0} aria-label={`Code changes for ${path || "file"}`} className="max-h-80 overflow-auto font-mono text-[0.6875rem] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-      <pre className="w-max min-w-full py-2 leading-5">{lines.map((line, i) => <span key={i} className={cn("block px-3", line.startsWith("+") && !line.startsWith("+++") && "bg-added/10 text-added", line.startsWith("-") && !line.startsWith("---") && "bg-removed/10 text-removed", line.startsWith("@@") && "bg-muted text-muted-foreground")}>{line || " "}</span>)}</pre>
+      <pre className="code-syntax w-max min-w-full py-2 leading-relaxed">{lines.map((line, i) => <span key={i} className={cn("block px-3", line.startsWith("+") && !line.startsWith("+++") && "bg-added/10 text-added", line.startsWith("-") && !line.startsWith("---") && "bg-removed/10 text-removed", line.startsWith("@@") && "bg-muted text-muted-foreground")}>{line || " "}</span>)}</pre>
     </div>
   </section>;
 }

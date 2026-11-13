@@ -51,7 +51,9 @@ test("file approvals show proposed changes and preserve request-wide permission 
 test("shell approval and failed terminal output have explicit states and escape commands", () => {
   const html = renderToStaticMarkup(<PermissionPrompt request={{ id: "shell", toolName: "shell", title: "Run command", input: { command: "echo <unsafe>", cwd: "/project" }, canAlwaysAllow: true }} onAnswer={() => {}} />);
   expect(html).toContain("Awaiting approval");
-  expect(html).toContain("echo &lt;unsafe&gt;");
+  expect(html.replace(/<[^>]*>/g, "")).toContain("echo &lt;unsafe&gt;");
+  expect(html).toContain("hljs-built_in");
+  expect(html).not.toContain("<unsafe>");
   expect(html).toContain("Always allow in this session");
   const failed = renderToStaticMarkup(<TerminalBlock command="bun test" output="Assertion failed" status="error" />);
   expect(failed).toContain("Failed");

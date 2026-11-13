@@ -1,5 +1,4 @@
-import { isValidElement, useContext, useEffect, useId, useRef, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { isValidElement, useContext, useEffect, useId, useState } from "react";
 import { OpenFileContext } from "@/features/files/FilePreview";
 import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
@@ -7,13 +6,13 @@ import remarkGfm from "remark-gfm";
 import { CITATION_TAG, remarkCitations } from "./citations";
 import { InlineCitation } from "./InlineCitation";
 import { rpc } from "@/rpc";
-import { Button } from "@/shared/ui/button";
+import { CopyableCode } from "./CopyableCode";
 
 // Shared document typography with room between paragraphs and sections.
 const components: Components = {
-  h1: ({ children }) => <h1 className="mt-6 mb-3 first:mt-0 font-heading text-xl font-semibold">{children}</h1>,
-  h2: ({ children }) => <h2 className="mt-6 mb-3 first:mt-0 font-heading text-lg font-semibold">{children}</h2>,
-  h3: ({ children }) => <h3 className="mt-5 mb-2 first:mt-0 font-heading text-base font-semibold">{children}</h3>,
+  h1: ({ children }) => <h1 className="mt-6 mb-3 first:mt-0 text-[1.5em] font-semibold">{children}</h1>,
+  h2: ({ children }) => <h2 className="mt-6 mb-3 first:mt-0 text-[1.25em] font-semibold">{children}</h2>,
+  h3: ({ children }) => <h3 className="mt-5 mb-2 first:mt-0 text-[1.125em] font-semibold">{children}</h3>,
   p: ({ children }) => <p className="mb-4 leading-relaxed last:mb-0">{children}</p>,
   ul: ({ children }) => <ul className="mb-4 list-disc space-y-2 pl-5 last:mb-0">{children}</ul>,
   ol: ({ children }) => <ol className="mb-4 list-decimal space-y-2 pl-5 last:mb-0">{children}</ol>,
@@ -75,45 +74,6 @@ function MermaidDiagram({ source, fallback }: { source: string; fallback: React.
 
   if (!svg) return fallback;
   return <div className="mb-2 flex justify-center overflow-x-auto last:mb-0" dangerouslySetInnerHTML={{ __html: svg }} />;
-}
-
-// Copy the rendered code's text, keeping whitespace and excluding the toolbar.
-function CopyableCode({ children }: React.ComponentProps<"pre">) {
-  const code = useRef<HTMLPreElement>(null);
-  const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
-
-  useEffect(() => {
-    if (status === "idle") return;
-    const timer = setTimeout(() => setStatus("idle"), 2000);
-    return () => clearTimeout(timer);
-  }, [status]);
-
-  return (
-    <div className="mb-2 min-w-0 rounded-md bg-muted last:mb-0">
-      <div className="flex justify-end px-2 pt-1.5">
-        <Button
-          type="button"
-          variant="quiet"
-          size="xs"
-          aria-label="Copy code block"
-          title="Copy code block"
-          className="px-1.5 font-normal hover:bg-background/60"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(code.current?.textContent ?? "");
-              setStatus("copied");
-            } catch {
-              setStatus("error");
-            }
-          }}
-        >
-          {status === "copied" ? <Check aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}
-          <span role="status">{status === "copied" ? "Copied" : status === "error" ? "Couldn't copy. Try again" : "Copy"}</span>
-        </Button>
-      </div>
-      <pre ref={code} className="overflow-x-auto px-4 pt-1 pb-4 font-mono text-xs">{children}</pre>
-    </div>
-  );
 }
 
 // Renders a markdown string as styled HTML. Used for assistant text and hive reports.

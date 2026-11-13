@@ -6,7 +6,7 @@ const extensions: Record<string, string> = {
   htm: "xml", xml: "xml", svg: "xml", vue: "xml", svelte: "xml",
   py: "python", rb: "ruby", rs: "rust", go: "go", java: "java",
   c: "c", h: "c", cpp: "cpp", hpp: "cpp", cs: "csharp", swift: "swift",
-  sh: "bash", zsh: "bash", bash: "bash", yml: "yaml", yaml: "yaml",
+  sh: "bash", zsh: "bash", bash: "bash", shell: "bash", shellscript: "bash", yml: "yaml", yaml: "yaml",
   md: "markdown", mdx: "markdown", sql: "sql", php: "php", ini: "ini", toml: "ini",
 };
 
@@ -20,15 +20,21 @@ function escapeCode(code: string): string {
   return code.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
 }
 
-// Only highlighter-generated, escaped markup reaches the code viewer.
-// Balance spans at each newline so multiline strings/comments survive row rendering.
-export function highlightLines(code: string, path: string): string[] {
-  const language = codeLanguage(path);
-  let html = escapeCode(code);
-  if (language && hljs.getLanguage(language) && code.length <= 100_000) {
-    try { html = hljs.highlight(code, { language, ignoreIllegals: true }).value; }
+// Language comes from a fence or file extension; never guess a language for plain output.
+// Only escaped source and highlighter-generated spans reach the UI.
+export function highlightCode(code: string, language?: string): string {
+  const normalized = language?.toLowerCase();
+  const supported = normalized && (extensions[normalized] ?? normalized);
+  if (supported && hljs.getLanguage(supported) && code.length <= 100_000) {
+    try { return hljs.highlight(code, { language: supported, ignoreIllegals: true }).value; }
     catch { /* Unsupported syntax remains readable as escaped plain text. */ }
   }
+  return escapeCode(code);
+}
+
+// Balance spans at each newline so multiline strings/comments survive row rendering.
+export function highlightLines(code: string, path: string): string[] {
+  const html = highlightCode(code, codeLanguage(path));
   const lines: string[] = [];
   const spans: string[] = [];
   let line = "";
