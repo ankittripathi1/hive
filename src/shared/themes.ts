@@ -84,6 +84,15 @@ export const PALETTES: Palette[] = [
     added: "#1a7f37",
     removed: "#d1242f",
   }),
+  // Linear-inspired neutrals with a restrained indigo accent.
+  palette("linear-light", "Linear Light", "light", {
+    background: "#ffffff", foreground: "#222326", card: "#ffffff", popover: "#ffffff",
+    primary: "#5e6ad2", primaryForeground: "#ffffff", secondary: "#eeeef0",
+    muted: "#f4f5f8", mutedForeground: "#65666d", accent: "#e9e9ed",
+    destructive: "#c03642", border: "#e2e2e6", input: "#c9c9d0",
+    sidebar: "#f7f7f8", sidebarForeground: "#4b4c53", sidebarAccent: "#e9e9ed",
+    ask: "#515fc0", bubble: "#eeeef4", added: "#287b49", removed: "#c03642",
+  }),
   palette("solarized-light", "Solarized Light", "light", {
     background: "#fdf6e3",
     foreground: "#073642",
@@ -196,6 +205,31 @@ export const PALETTES: Palette[] = [
     added: "#006800",
     removed: "#a60000",
   }),
+  // Reading palettes: tinted surfaces, dark text and restrained accents.
+  palette("paper-light", "Paper", "light", {
+    background: "#f7f3e8", foreground: "#302c25", card: "#fcf9f2", popover: "#fcf9f2",
+    primary: "#7b542d", primaryForeground: "#ffffff", secondary: "#e8e1d2",
+    muted: "#eee8dc", mutedForeground: "#615d57", accent: "#e5dccb",
+    destructive: "#aa3b3b", border: "#d7cebd", input: "#b9ad97",
+    sidebar: "#efe9dd", sidebarForeground: "#504a40", sidebarAccent: "#e1d8c8",
+    ask: "#2f6394", bubble: "#eae1d2", added: "#386e46", removed: "#aa3b3b",
+  }),
+  palette("sage-light", "Sage", "light", {
+    background: "#f1f5ee", foreground: "#27362c", card: "#f8faf5", popover: "#f8faf5",
+    primary: "#37604a", primaryForeground: "#ffffff", secondary: "#dfe7db",
+    muted: "#e7ede3", mutedForeground: "#586452", accent: "#dae4d6",
+    destructive: "#a73c43", border: "#cbd7c7", input: "#a4b69f",
+    sidebar: "#e8eee3", sidebarForeground: "#3a4b3d", sidebarAccent: "#d7e2d4",
+    ask: "#38628c", bubble: "#dfe8d9", added: "#346b42", removed: "#a73c43",
+  }),
+  palette("mist-light", "Mist", "light", {
+    background: "#f2f4f7", foreground: "#253244", card: "#fafbfd", popover: "#fafbfd",
+    primary: "#365c89", primaryForeground: "#ffffff", secondary: "#dfe5ed",
+    muted: "#e8edf3", mutedForeground: "#536176", accent: "#dce3ed",
+    destructive: "#af394c", border: "#cbd4e0", input: "#a3b1c5",
+    sidebar: "#e9edf3", sidebarForeground: "#3d4c61", sidebarAccent: "#d9e1ec",
+    ask: "#63508c", bubble: "#dfe7f2", added: "#2e704b", removed: "#af394c",
+  }),
   // Beeswax at night: warm brown-black surfaces, cream text and a brighter
   // honey. The default dark palette; index.css repeats these values in .dark.
   palette("beeswax-dark", "Beeswax Dark", "dark", {
@@ -214,6 +248,38 @@ export const PALETTES: Palette[] = [
     destructive: "#f28b82", border: "#2d2d2d", input: "#454545",
     sidebar: "#0d0d0d", sidebarForeground: "#cccccc", sidebarAccent: "#242424",
     ask: "#8ab4f8", bubble: "#232323", added: "#81c995", removed: "#f28b82",
+  }),
+  palette("linear-dark", "Linear Dark", "dark", {
+    background: "#19191b", foreground: "#f4f5f8", card: "#202022", popover: "#262629",
+    primary: "#9298ed", primaryForeground: "#19191b", secondary: "#2c2c30",
+    muted: "#242427", mutedForeground: "#a1a1aa", accent: "#303034",
+    destructive: "#f08088", border: "#343438", input: "#48484e",
+    sidebar: "#141416", sidebarForeground: "#b5b5bd", sidebarAccent: "#29292d",
+    ask: "#a2a8f5", bubble: "#292930", added: "#7bc49b", removed: "#f08088",
+  }),
+  palette("slate-dark", "Slate Night", "dark", {
+    background: "#1b222d", foreground: "#e4eaf2", card: "#222c39", popover: "#293444",
+    primary: "#9cbef0", primaryForeground: "#182130", secondary: "#2c3747",
+    muted: "#252f3d", mutedForeground: "#a6b4c7", accent: "#334054",
+    destructive: "#ef9b9f", border: "#3a475b", input: "#53647d",
+    sidebar: "#171d27", sidebarForeground: "#bac8dc", sidebarAccent: "#2c384a",
+    ask: "#c0b0ed", bubble: "#29374b", added: "#9dcea8", removed: "#ef9b9f",
+  }),
+  palette("forest-dark", "Forest Night", "dark", {
+    background: "#17241e", foreground: "#e2ede3", card: "#1d2c24", popover: "#24372c",
+    primary: "#a4c49a", primaryForeground: "#17241e", secondary: "#2b3d31",
+    muted: "#233329", mutedForeground: "#adbfaf", accent: "#324739",
+    destructive: "#efa5a2", border: "#354b3d", input: "#526d59",
+    sidebar: "#132019", sidebarForeground: "#bdcdbd", sidebarAccent: "#2a3d30",
+    ask: "#a5c9e0", bubble: "#293f2f", added: "#a4d29a", removed: "#efa5a2",
+  }),
+  palette("dusk-dark", "Dusk", "dark", {
+    background: "#25212a", foreground: "#eee6ee", card: "#2d2733", popover: "#352e3c",
+    primary: "#cdb1df", primaryForeground: "#251e2c", secondary: "#3b3243",
+    muted: "#312a37", mutedForeground: "#c0afc6", accent: "#44394c",
+    destructive: "#eda5af", border: "#4b4053", input: "#6c5b75",
+    sidebar: "#201c25", sidebarForeground: "#d0bed5", sidebarAccent: "#3c3245",
+    ask: "#b0c9ef", bubble: "#3b3045", added: "#b1cfa3", removed: "#eda5af",
   }),
 ];
 

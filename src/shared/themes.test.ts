@@ -16,7 +16,7 @@ test("retired dark selections resolve to Beeswax Dark and saved selections still
   expect(paletteFor("light", "beeswax").id).toBe("beeswax");
 });
 
-for (const palette of PALETTES.filter((palette) => palette.mode === "dark")) {
+for (const palette of PALETTES.filter((palette) => palette.mode === "dark" || ["linear-light", "paper-light", "sage-light", "mist-light"].includes(palette.id))) {
   test(`${palette.name} keeps text readable on its surfaces`, () => {
     const pairs = [
       ["foreground", "background"],
