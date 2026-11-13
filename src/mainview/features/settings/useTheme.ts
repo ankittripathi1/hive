@@ -1,5 +1,6 @@
-import { useEffect } from "react";
-import { UI_FONTS, type Config } from "@shared/config";
+import { useEffect, useMemo } from "react";
+import type { Config } from "@shared/config";
+import { typographyStyle } from "@shared/typography";
 import { paletteFor, PALETTES } from "@shared/themes";
 
 // Every CSS variable any palette sets, so switching palettes clears the old ones.
@@ -43,19 +44,18 @@ export function useTheme(settings: Pick<Config, "theme" | "lightTheme" | "darkTh
 // Applies the font and text size to the whole window. Sizes are in rem, so
 // changing the root font size scales text and spacing together. Like the
 // theme, a local cache lets index.html apply them before the RPC responds.
-export function useTypography(settings: Pick<Config, "uiFont" | "uiSize"> | undefined) {
-  const font = settings?.uiFont;
-  const size = settings?.uiSize;
+export function useTypography(settings: Config | undefined) {
+  const type = useMemo(() => settings ? typographyStyle(settings) : undefined, [settings?.uiFont, settings?.uiSize, settings?.chatFont, settings?.chatSize, settings?.codeFont, settings?.codeSize, settings?.terminalFont, settings?.terminalSize]);
 
   useEffect(() => {
-    if (!font || !size) return;
-    const type = { fontFamily: (UI_FONTS[font] ?? UI_FONTS.manrope).stack, fontSize: `${size}%` };
-    Object.assign(document.documentElement.style, type);
-    document.documentElement.style.setProperty("--font-sans", type.fontFamily);
+    if (!type) return;
+    const root = document.documentElement;
+    Object.assign(root.style, { fontFamily: type.fontFamily, fontSize: type.fontSize });
+    for (const [name, value] of Object.entries(type.variables)) root.style.setProperty(name, value);
     try {
       localStorage.setItem("hive-type", JSON.stringify(type));
     } catch {
       /* Fonts still work without storage. */
     }
-  }, [font, size]);
+  }, [type]);
 }

@@ -90,7 +90,7 @@ const markdownStyle = HighlightStyle.define([
 
 // Makes CodeMirror look like the rest of Hive and follow its light and dark themes.
 const theme = EditorView.theme({
-  "&": { height: "100%", backgroundColor: "transparent", color: "var(--foreground)", fontSize: "14px" },
+  "&": { height: "100%", backgroundColor: "transparent", color: "var(--foreground)", fontSize: "var(--code-font-size, 12px)" },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.6" },
   ".cm-content": { padding: "40px 32px", caretColor: "var(--foreground)" },

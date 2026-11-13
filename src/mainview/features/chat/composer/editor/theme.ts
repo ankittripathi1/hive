@@ -6,8 +6,9 @@ import { EditorView } from "@codemirror/view";
 // index.css under `.hive-prompt-editor`.
 export const promptTheme = EditorView.theme({
     "&": {
-        fontSize: "0.875rem",
-        lineHeight: "1.25rem",
+        fontFamily: "var(--font-chat, var(--font-sans))",
+        fontSize: "var(--chat-font-size, 14px)",
+        lineHeight: "1.6",
         backgroundColor: "transparent",
     },
     "&.cm-focused": {

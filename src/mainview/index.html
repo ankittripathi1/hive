@@ -17,8 +17,9 @@
       try {
         // Set by useTypography: the last font and text size.
         const type = JSON.parse(localStorage.getItem("hive-type"));
-        Object.assign(document.documentElement.style, type);
+        Object.assign(document.documentElement.style, { fontFamily: type.fontFamily, fontSize: type.fontSize });
         if (type?.fontFamily) document.documentElement.style.setProperty("--font-sans", type.fontFamily);
+        for (const name in type?.variables) document.documentElement.style.setProperty(name, type.variables[name]);
       } catch { /* Config applies them once Hive loads. */ }
     </script>
   </head>

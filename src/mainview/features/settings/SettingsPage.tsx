@@ -30,8 +30,13 @@ import {
   type SettingsChange,
   type Theme,
   type UiFont,
+  type CodeFont,
   UI_FONTS,
-  UI_SIZES,
+  CODE_FONTS,
+  FONT_SIZE_MIN,
+  FONT_SIZE_MAX,
+  fontSizePixels,
+  uiSizePixels,
 } from "@shared/config";
 import { paletteFor, PALETTES } from "@shared/themes";
 import {
@@ -96,6 +101,7 @@ export function SettingsPage({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const value = { ...settings, ...draft };
+  const uiSize = uiSizePixels(settings.uiSize);
   const claudeModels = providers.find((p) => p.id === "claude")?.models ?? [];
   function change<K extends keyof SettingsChange>(
     key: K,
@@ -298,7 +304,7 @@ export function SettingsPage({
                       hint="100% is solid. Lower values reveal the desktop on macOS."
                     >
                       {(id, hint) => (
-                        <OpacityControl
+                        <SliderControl
                           id={id}
                           hint={hint}
                           value={settings.windowOpacity ?? 100}
@@ -313,7 +319,7 @@ export function SettingsPage({
                       hint="0% is clear; 100% uses the full macOS frosted material. Lower background opacity to see it. This adjusts the blend, not the blur radius."
                     >
                       {(id, hint) => (
-                        <OpacityControl
+                        <SliderControl
                           id={id}
                           hint={hint}
                           value={
@@ -337,71 +343,13 @@ export function SettingsPage({
                 </div>
                 <div className="mt-8">
                   <Section
-                    title="Text"
-                    hint="The font and size of all text in Hive. Code keeps its monospace font."
+                    title="Typography"
+                    hint="Choose independent fonts and sizes for the interface, agent conversations, code, and terminal."
                   >
-                    <>
-                      <Field
-                        label="Font"
-                        hint="Built into macOS, or bundled with Hive."
-                      >
-                        {(id, hint) => (
-                          <Select
-                            value={settings.uiFont ?? "manrope"}
-                            onValueChange={(v: UiFont) =>
-                              save({ uiFont: v }, true)
-                            }
-                          >
-                            <SelectTrigger
-                              id={id}
-                              aria-describedby={hint}
-                              className="w-full"
-                            >
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {(Object.keys(UI_FONTS) as UiFont[]).map((f) => (
-                                <SelectItem
-                                  key={f}
-                                  value={f}
-                                  style={{ fontFamily: UI_FONTS[f].stack }}
-                                >
-                                  {UI_FONTS[f].label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        )}
-                      </Field>
-                      <Field
-                        label="Size"
-                        hint="Spacing grows and shrinks with the text."
-                      >
-                        {(id, hint) => (
-                          <Select
-                            value={String(settings.uiSize ?? 100)}
-                            onValueChange={(v) =>
-                              save({ uiSize: Number(v) }, true)
-                            }
-                          >
-                            <SelectTrigger
-                              id={id}
-                              aria-describedby={hint}
-                              className="w-full"
-                            >
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {UI_SIZES.map((size) => (
-                                <SelectItem key={size} value={String(size)}>
-                                  {size === 100 ? "100% (default)" : `${size}%`}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        )}
-                      </Field>
-                    </>
+                    <FontSettings label="UI" hint="Navigation, settings, buttons and labels. Size also scales interface spacing." fonts={UI_FONTS} font={settings.uiFont ?? "manrope"} size={uiSize} onFont={(uiFont) => save({ uiFont: uiFont as UiFont }, true)} onSize={(uiSize) => save({ uiSize }, true)} />
+                    <FontSettings label="Agent / chat" hint="Conversation text and the composer, independent of UI text." fonts={{ ui: { label: "Follow UI font", stack: "var(--font-sans)" }, ...UI_FONTS }} font={settings.chatFont ?? "ui"} size={fontSizePixels(settings.chatSize, 14)} onFont={(chatFont) => save({ chatFont: chatFont as Config["chatFont"] }, true)} onSize={(chatSize) => save({ chatSize }, true)} />
+                    <FontSettings label="Code" hint="Code in chat, file previews, diffs and note source." fonts={CODE_FONTS} font={settings.codeFont ?? "geist-mono"} size={fontSizePixels(settings.codeSize, 12)} onFont={(codeFont) => save({ codeFont: codeFont as CodeFont }, true)} onSize={(codeSize) => save({ codeSize }, true)} />
+                    <FontSettings label="Terminal" hint="The interactive shell. Changing this keeps your running shell open." fonts={CODE_FONTS} font={settings.terminalFont ?? "geist-mono"} size={fontSizePixels(settings.terminalSize, 13)} onFont={(terminalFont) => save({ terminalFont: terminalFont as CodeFont }, true)} onSize={(terminalSize) => save({ terminalSize }, true)} />
                   </Section>
                 </div>
               </div>
@@ -696,16 +644,37 @@ function Field({
     </div>
   );
 }
-function OpacityControl({
+function FontSettings({ label, hint, fonts, font, size, onFont, onSize }: {
+  label: string; hint: string; fonts: Record<string, { label: string; stack: string }>;
+  font: string; size: number; onFont: (font: string) => Promise<void>; onSize: (size: number) => Promise<void>;
+}) {
+  return <>
+    <Field label={`${label} font`} hint={hint}>{(id, description) => <Select value={font} onValueChange={(value) => void onFont(value)}>
+      <SelectTrigger id={id} aria-describedby={description} className="w-full"><SelectValue /></SelectTrigger>
+      <SelectContent>{Object.entries(fonts).map(([id, option]) => <SelectItem key={id} value={id} style={{ fontFamily: option.stack }}>{option.label}</SelectItem>)}</SelectContent>
+    </Select>}</Field>
+    <Field label={`${label} size`} hint="In pixels. Drag the slider or use the arrow keys.">{(id, hint) => <SliderControl id={id} hint={hint} min={FONT_SIZE_MIN} max={FONT_SIZE_MAX} step={0.1} unit="px" value={size} onSave={onSize} />}</Field>
+  </>;
+}
+
+function SliderControl({
   id,
   hint,
   value,
   onSave,
+  min = 0,
+  max = 100,
+  step = 1,
+  unit = "%",
 }: {
   id: string;
   hint: string;
   value: number;
   onSave: (value: number) => Promise<void>;
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: string;
 }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
@@ -718,36 +687,18 @@ function OpacityControl({
         id={id}
         aria-describedby={hint}
         type="range"
-        min={0}
-        max={100}
-        step={1}
+        min={min}
+        max={max}
+        step={step}
         value={draft}
+        aria-valuetext={`${draft} ${unit}`}
         onChange={(e) => setDraft(Number(e.target.value))}
         onPointerUp={commit}
         onKeyUp={commit}
         onBlur={commit}
         className="min-w-0 flex-1 accent-primary"
       />
-      <div className="flex shrink-0 items-center gap-1 text-sm">
-        <input
-          aria-labelledby={`${id}-label`}
-          aria-describedby={hint}
-          type="number"
-          min={0}
-          max={100}
-          step={1}
-          value={draft}
-          onChange={(e) =>
-            setDraft(Math.min(100, Math.max(0, Number(e.target.value))))
-          }
-          onBlur={commit}
-          onKeyUp={(e) => {
-            if (e.key === "Enter") commit();
-          }}
-          className="w-16 rounded-md border bg-background px-2 py-1 tabular-nums"
-        />
-        %
-      </div>
+      <span aria-hidden="true" className="w-16 shrink-0 text-right text-sm tabular-nums">{draft} {unit}</span>
     </div>
   );
 }

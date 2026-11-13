@@ -3,19 +3,25 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/fraunces";
-/* ChaiUI's fonts: Manrope for text, Montserrat for muted buttons, Geist Mono for code. */
+/* Bundled UI font choices; code keeps Geist Mono. */
 @import "@fontsource-variable/manrope";
 @import "@fontsource-variable/montserrat";
 @import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/fira-code";
 
 @custom-variant dark (&:is(.dark *));
+
+/* Keep the UI font as a live variable so the picker updates every font-sans use. */
+@theme {
+    --font-sans: 'Manrope Variable', -apple-system, system-ui, sans-serif;
+    --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+}
 
 @theme inline {
     /* Headings and controls follow the same font choice. */
     --font-heading: var(--font-sans);
-    --font-sans: 'Manrope Variable', -apple-system, system-ui, sans-serif;
-    --font-montserrat: 'Montserrat Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
     --animate-chai-fade: chai-fade 0.15s ease;
     /* Hive's own colors, beyond shadcn's set. */
     --color-ask: var(--ask);
@@ -318,6 +324,45 @@ button:active:not(:disabled) {
 /* Syntax accents retain diff backgrounds and adapt to the active palette. */
 .code-syntax {
     tab-size: 4;
+    font-family: var(--font-mono);
+    font-size: var(--code-font-size, 12px);
+    line-height: 1.65;
+}
+
+.hive-chat-column {
+    font-family: var(--font-chat, var(--font-sans));
+    font-size: var(--chat-font-size, 14px);
+}
+
+.code-syntax .hljs-section,
+.code-syntax .hljs-strong {
+    color: var(--foreground);
+    font-weight: 700;
+}
+
+.code-syntax .hljs-emphasis {
+    font-style: italic;
+}
+
+.code-syntax .hljs-bullet {
+    color: var(--primary);
+    font-weight: 600;
+}
+
+.code-syntax .hljs-link,
+.code-syntax .hljs-variable,
+.code-syntax .hljs-template-variable,
+.code-syntax .hljs-code {
+    color: var(--ask);
+}
+
+.code-syntax .hljs-link {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.code-syntax .hljs-deletion {
+    color: var(--removed);
 }
 
 .code-syntax .hljs-comment,

@@ -19,7 +19,7 @@ const buttonVariants = cva(
         soft: "bg-primary font-semibold text-primary-foreground hover:bg-primary/90",
         solid: "bg-foreground text-background hover:bg-foreground/90",
         outline: "border border-border bg-background text-foreground shadow-xs hover:bg-accent aria-expanded:bg-accent",
-        muted: "bg-secondary font-montserrat text-secondary-foreground hover:bg-accent aria-expanded:bg-accent",
+        muted: "bg-secondary text-secondary-foreground hover:bg-accent aria-expanded:bg-accent",
         ghost: "text-foreground hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent dark:hover:bg-accent/50",
         quiet: "text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground disabled:opacity-30",
         danger: "bg-red-600 font-semibold text-white hover:bg-red-600/90 dark:bg-red-500 dark:hover:bg-red-500/90",

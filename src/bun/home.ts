@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { AUTO_SETTLE_MAX_HOURS, AUTO_SETTLE_MIN_HOURS, DEFAULT_MODELS, type Config, type SettingsChange } from "../shared/config";
+import { AUTO_SETTLE_MAX_HOURS, AUTO_SETTLE_MIN_HOURS, DEFAULT_MODELS, DEFAULT_UI_SIZE, uiSizePixels, type Config, type SettingsChange } from "../shared/config";
 
 export type { Config };
 
@@ -19,7 +19,13 @@ const defaults: Config = {
   windowBlur: true,
   windowBlurAmount: 100,
   uiFont: "manrope",
-  uiSize: 100,
+  uiSize: DEFAULT_UI_SIZE,
+  chatFont: "ui",
+  chatSize: 14,
+  codeFont: "geist-mono",
+  codeSize: 12,
+  terminalFont: "geist-mono",
+  terminalSize: 13,
   projectsDir: join(homedir(), "Developer"),
   notesDir: join(HIVE_DIR, "notes"),
   docsDir: join(HIVE_DIR, "docs"),
@@ -46,6 +52,7 @@ export async function loadConfig(): Promise<Config> {
   const file = Bun.file(CONFIG_PATH);
   const saved: Partial<Config> = (await file.exists()) ? await file.json() : {};
   const config = { ...defaults, ...saved };
+  config.uiSize = uiSizePixels(config.uiSize);
   if (!Number.isFinite(config.windowOpacity) || config.windowOpacity < 0 || config.windowOpacity > 100)
     config.windowOpacity = defaults.windowOpacity;
   if (!Number.isFinite(config.windowBlurAmount) || config.windowBlurAmount < 0 || config.windowBlurAmount > 100)
@@ -64,6 +71,13 @@ export async function saveConfig(config: Config) {
 // The config object is changed in place, because the rest of Hive holds on
 // to it and reads the new values from there. New folders are created.
 export async function changeSettings(config: Config, change: SettingsChange): Promise<Config> {
+  if (change.uiSize !== undefined && uiSizePixels(change.uiSize) !== change.uiSize)
+    throw new Error("UI font size must be between 12 px and 24 px.");
+  for (const key of ["chatSize", "codeSize", "terminalSize"] as const) {
+    const size = change[key];
+    if (size !== undefined && (!Number.isFinite(size) || size < 12 || size > 24))
+      throw new Error("Font size must be between 12 px and 24 px.");
+  }
   if (change.windowOpacity !== undefined &&
       (!Number.isFinite(change.windowOpacity) || change.windowOpacity < 0 || change.windowOpacity > 100))
     throw new Error("Background opacity must be between 0% and 100%.");

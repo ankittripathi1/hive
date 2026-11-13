@@ -30,6 +30,7 @@ export function TerminalPane({ cwd, active, resizing = false, onHide }: { cwd: s
     let disposed = false;
     let ready = false;
     let stopped = false;
+    let requestFontFit = () => {};
     setStatus("Starting shell…");
     setRunning(false);
     const error = (reason: unknown) => {
@@ -42,7 +43,13 @@ export function TerminalPane({ cwd, active, resizing = false, onHide }: { cwd: s
         background: css.getPropertyValue("--background").trim(), foreground,
         cursor: foreground, selectionBackground: css.getPropertyValue("--muted").trim(),
       };
-      term.options.fontFamily = css.getPropertyValue("--font-mono").trim() || "monospace";
+      const fontFamily = css.getPropertyValue("--font-terminal").trim() || css.getPropertyValue("--font-mono").trim() || "monospace";
+      const fontSize = Number.parseFloat(css.getPropertyValue("--terminal-font-size")) || 13;
+      if (term.options.fontFamily !== fontFamily || term.options.fontSize !== fontSize) {
+        term.options.fontFamily = fontFamily;
+        term.options.fontSize = fontSize;
+        requestFontFit();
+      }
     };
     theme();
     const themes = new MutationObserver(theme);
@@ -56,6 +63,8 @@ export function TerminalPane({ cwd, active, resizing = false, onHide }: { cwd: s
       initialSize,
     );
     fitVisible.current = resizer.now;
+    requestFontFit = resizer.request;
+    document.fonts.addEventListener("loadingdone", requestFontFit);
     const observer = new ResizeObserver(resizer.request);
     observer.observe(element);
     resizer.now();
@@ -93,6 +102,7 @@ export function TerminalPane({ cwd, active, resizing = false, onHide }: { cwd: s
     return () => {
       disposed = true;
       themes.disconnect();
+      document.fonts.removeEventListener("loadingdone", requestFontFit);
       observer.disconnect();
       resizer.dispose();
       fitVisible.current = () => {};
