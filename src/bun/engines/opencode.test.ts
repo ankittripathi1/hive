@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test";
 import type { Part } from "@opencode-ai/sdk/v2";
-import { modelRef, partEvents, permissionRules } from "./opencode";
+import { modelRef, partEvents, permissionRules, pickOpencode } from "./opencode";
+
+test("the first OpenCode 1.x on the PATH wins over 2.x", () => {
+  const v2 = { path: "/home/.opencode/bin/opencode", version: "2.2.1" };
+  const v1 = { path: "/opt/homebrew/bin/opencode", version: "1.18.31" };
+  expect(pickOpencode([v2, { path: "/broken/opencode" }, v1])).toBe(v1.path);
+  expect(pickOpencode([v2])).toBeUndefined();
+});
 
 // OpenCode applies the last matching rule.
 function action(access: Parameters<typeof permissionRules>[0], permission: string, pattern = "src/a.ts") {

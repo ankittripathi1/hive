@@ -26,7 +26,7 @@ const fallback = [join(homedir(), ".local/bin"), "/opt/homebrew/bin", "/usr/loca
 const parts = [...(loginShellPath() ?? "").split(":"), ...(process.env.PATH ?? "").split(":"), ...fallback];
 process.env.PATH = [...new Set(parts.filter(Boolean))].join(":");
 
-// Finds a command on the login shell PATH.
-export function which(name: string): string | null {
-  return Bun.which(name, { PATH: process.env.PATH });
+// Finds a command on the login shell PATH, or on `path` when given.
+export function which(name: string, path = process.env.PATH): string | null {
+  return Bun.which(name, { PATH: path });
 }

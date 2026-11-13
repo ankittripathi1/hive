@@ -50,8 +50,7 @@ function server(): Promise<Server> {
 }
 
 async function launch(): Promise<Server> {
-  const bin = which("opencode");
-  if (!bin) throw new Error("OpenCode is not installed. Install it with brew install sst/tap/opencode, then run opencode auth login.");
+  const bin = findOpencode();
   const probe = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response() });
   const port = probe.port;
   void probe.stop(true);
@@ -76,6 +75,35 @@ async function launch(): Promise<Server> {
     }),
   ]);
   return { url, password, process: proc };
+}
+
+// Hive talks to the server API of OpenCode 1.x. OpenCode 2 serves a new API
+// that the SDK can't read, so 2.x installs are skipped. Returns the first 1.x
+// `opencode` on the PATH, or throws an error that says what to install.
+function findOpencode(): string {
+  const dirs = [...new Set((process.env.PATH ?? "").split(":").filter(Boolean))];
+  const bins = [...new Set(dirs.map((dir) => which("opencode", dir)).filter((bin): bin is string => bin !== null))];
+  const found = bins.map((path) => ({ path, version: opencodeVersion(path) }));
+  const bin = pickOpencode(found);
+  if (bin) return bin;
+  const newer = found.find((f) => f.version);
+  if (newer) throw new Error(`Hive needs OpenCode 1.x, but found only OpenCode ${newer.version} at ${newer.path}. Install 1.x with brew install sst/tap/opencode.`);
+  throw new Error("OpenCode is not installed. Install it with brew install sst/tap/opencode, then run opencode auth login.");
+}
+
+// The version an `opencode` binary prints, like "1.18.31", or undefined if it doesn't run.
+function opencodeVersion(bin: string): string | undefined {
+  try {
+    const out = Bun.spawnSync([bin, "--version"], { env: process.env, stdin: "ignore", stderr: "ignore", timeout: 5000 });
+    return out.stdout.toString().match(/\d+\.\d+\.\d+/)?.[0];
+  } catch {
+    return undefined;
+  }
+}
+
+// The first install with a 1.x version, in PATH order.
+export function pickOpencode(found: { path: string; version?: string }[]): string | undefined {
+  return found.find((f) => f.version?.startsWith("1."))?.path;
 }
 
 // Reads stdout until the "listening on http://..." line, then keeps draining
