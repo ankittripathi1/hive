@@ -1,65 +1,69 @@
-# React + Tailwind + Vite Electrobun Template
+# Hive
 
-A fast Electrobun desktop app template with React, Tailwind CSS, and Vite for hot module replacement (HMR).
+A macOS desktop app that runs a team of coding agents.
 
-## Getting Started
+You talk to one planner agent, the **Queen**. She plans the work with you, then
+hands each task to a **worker agent** (a "bee"). Every bee runs in its own git
+worktree and branch, so many bees can work in parallel without touching each
+other's files. When a bee is done, the Queen reviews it and merges the branch.
+
+Built with TypeScript, Bun, Electrobun, React, Tailwind, the Claude Agent SDK and MCP.
+
+## How it works
+
+```
+ you ──chat──▶ Queen (planner agent)
+                 │  MCP tools: start_bee, message_bee, read_bee,
+                 │             stop_bee, merge_bee, list_bees, ...
+                 ▼
+        ┌────────┼────────┐
+       bee      bee      bee        each on its own git worktree + branch
+        │        │        │
+   Claude Code  Codex  Ollama       one engine layer, any provider
+```
+
+- **Planning and delegation.** The Queen is an agent with MCP tools to start,
+  message, read, stop and merge bees. She can read any project, but asks the
+  user before anything that writes.
+- **Isolation.** Each bee gets its own git worktree, so parallel work never
+  collides. Merging is an explicit step.
+- **One engine layer, many providers.** Claude Code, Codex, OpenCode and local
+  Ollama models sit behind one interface (`src/bun/engines/`). Sessions stream,
+  ask for tool approval, resume after a restart, and can hand off from one
+  provider to another mid-task.
+- **Memory (skill learning).** After a finished task, a short background
+  reflection saves any reusable procedure as a "skill". Later requests that
+  match it get that skill as context. See [Shared Hive skills](#shared-hive-skills).
+- **Local models.** Runs fully offline with Ollama. See
+  [Local coding with Ollama](#local-coding-with-ollama).
+
+## Code map
+
+| Path | What it does |
+|---|---|
+| `src/bun/queen.ts` | The Queen agent and her MCP tools |
+| `src/bun/beeManager.ts` | Starts, tracks and stops bees |
+| `src/bun/engines/` | Claude Code, Codex, OpenCode and Ollama engines |
+| `src/bun/handoff.ts` | Moves a session from one provider to another |
+| `src/bun/skillLearning.ts`, `skills.ts` | Background skill learning and retrieval |
+| `src/bun/git.ts` | Worktrees, branches and merges |
+| `src/mainview/` | React UI |
+| `src/shared/` | Types and RPC shared by the main process and the UI |
+
+## Run it
+
+Needs macOS, [Bun](https://bun.sh), and Claude Code or Codex installed (or
+Ollama for local models).
 
 ```bash
-# Install dependencies
 hutch run install
-
-# Development without HMR (uses bundled assets)
-hutch run dev
-
-# Development with HMR (recommended)
-hutch run dev:hmr
-
-# Build for production
+hutch run dev:hmr   # dev with hot reload
 hutch run build:canary
 ```
 
-## How HMR Works
-
-When you run `hutch run dev:hmr`:
-
-1. **Vite dev server** starts on `http://localhost:5173` with HMR enabled
-2. **Electrobun** starts and detects the running Vite server
-3. The app loads from the Vite dev server instead of bundled assets
-4. Changes to React components update instantly without full page reload
-
-When you run `hutch run dev` (without HMR):
-
-1. Electrobun starts and loads from `views://mainview/index.html`
-2. Vite rebuilds the bundled assets before Electrobun starts
-
-Neither mode watches `src/bun`. Hive edits its own code when you use it to work
-on Hive, and a watcher would restart the app on every save and kill the running
-bee. Restart Hive yourself to pick up main-process changes.
-
-## Project Structure
-
-```
-├── src/
-│   ├── bun/
-│   │   └── index.ts        # Main process (Electrobun/Cottontail)
-│   └── mainview/
-│       ├── App.tsx         # React app component
-│       ├── main.tsx        # React entry point
-│       ├── index.html      # HTML template
-│       └── index.css       # Tailwind CSS
-├── electrobun.config.ts    # Electrobun configuration
-├── vite.config.ts          # Vite configuration
-├── tailwind.config.js      # Tailwind configuration
-└── package.json
-```
-
-## Customizing
-
-- **React components**: Edit files in `src/mainview/`
-- **Tailwind theme**: Edit `tailwind.config.js`
-- **Vite settings**: Edit `vite.config.ts`
-- **Window settings**: Edit `src/bun/index.ts`
-- **App metadata**: Edit `electrobun.config.ts`
+Dev mode does not watch `src/bun`. Hive can edit its own code, and a watcher
+would restart the app and kill the running bee. Restart Hive yourself to pick
+up main-process changes.
 
 ## Shared Hive skills
 
